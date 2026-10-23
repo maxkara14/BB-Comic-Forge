@@ -4,6 +4,11 @@
 
 ## Русский
 
+### Автоматические размеры GPT Image — 2026-10-23 (без изменения версии)
+
+- Автоматический размер GPT Image 2/2.5 теперь учитывает верхний лимит площади: выбор 4K для 3:4, 4:3 и квадратных страниц больше не приводит к локальной ошибке размера. Стороны округляются до кратности 16.
+- Ручной точный размер сохраняется без изменений и отклоняется, если выходит за ограничения. Обновлены подсказка и документация, добавлены проверки пропорций и отправки размера с референсами и без них.
+
 ### Реплики рядом с планом панели — 2026-10-11 (без изменения версии)
 
 - В запросе цельной страницы реплики, вставки и SFX теперь расположены внутри блока соответствующей панели. Последовательные реплики одного говорящего сгруппированы с сохранением текста, порядка и позиций.
@@ -85,6 +90,11 @@
 История начата с этого файла. Ранние изменения не реконструируются полностью; даты и ссылки на коммиты выше взяты из Git.
 
 ## English
+
+### Automatic GPT Image dimensions — 2026-10-23 (no version change)
+
+- Automatic GPT Image 2/2.5 dimensions now respect the maximum pixel count: selecting 4K for portrait, landscape and square pages no longer produces a local size error. Dimensions are rounded to multiples of 16.
+- Explicit custom dimensions remain unchanged and are rejected when outside the limits. Updated the hint and documentation, with regression checks for aspect ratios and requests with and without references.
 
 ### Dialogue alongside panel directions — 2026-10-11 (no version change)
 

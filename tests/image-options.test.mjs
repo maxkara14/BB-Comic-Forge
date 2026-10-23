@@ -191,6 +191,41 @@ test('all offered GPT ratios produce valid 1K sizes above the API pixel minimum'
     }
 });
 
+test('GPT 4K fits every offered supported ratio within the pixel cap', async () => {
+    const api = await load('../src/providers/image-options.js');
+    for (const mode of ['gpt-image-2', 'gpt-image-2.5']) {
+        for (const ratio of api.IMAGE_ASPECT_RATIOS) {
+            const [w, h] = ratio.split(':').map(Number);
+            if (Math.max(w, h) / Math.min(w, h) > 3) continue;
+            const { size } = api.buildImageRequestOptions({ ...base, openaiImageMode: mode, imageSize: '4K', imageAspectRatio: ratio }, panel);
+            const [width, height] = size.split('x').map(Number);
+            assert.ok(width * height <= 8294400, `${ratio}: ${size}`);
+            assert.ok(Math.max(width, height) <= 3840);
+            assert.equal(width % 16, 0);
+            assert.equal(height % 16, 0);
+            assert.ok(Math.abs(width - height * w / h) <= 16 * (1 + w / h), `${ratio}: ${size}`);
+        }
+    }
+    for (const [ratio, expected] of [['16:9', '3840x2160'], ['9:16', '2160x3840'], ['1:1', '2880x2880'], ['3:4', '2480x3312'], ['4:3', '3312x2480']]) {
+        assert.equal(api.buildImageRequestOptions({ ...base, openaiImageMode: 'gpt-image-2', imageSize: '4K', imageAspectRatio: ratio }, panel).size, expected);
+    }
+});
+
+test('GPT capped 4K dimensions reach generations and edits without changing quality or references', async () => {
+    for (const refs of [[], [reference]]) {
+        const { calls, generate } = await generator({ ...base, openaiImageMode: 'gpt-image-2.5', imageSize: '4K', imageAspectRatio: '3:4', openaiQuality: 'max' });
+        assert.equal(await generate(refs), 'data:image/png;base64,aGVsbG8=');
+        assert.equal(calls.length, 1);
+        const body = refs.length ? Object.fromEntries(calls[0].body) : JSON.parse(calls[0].body);
+        assert.equal(body.size, '2480x3312');
+        assert.equal(body.quality, 'max');
+        if (refs.length) assert.equal(await calls[0].body.get('image').text(), 'hello');
+    }
+    const { calls, generate } = await generator({ ...base, openaiImageMode: 'gpt-image-2', openaiCustomSize: '2496x3328' });
+    await assert.rejects(generate(), /2496x3328/);
+    assert.equal(calls.length, 0);
+});
+
 test('profiles normalize legacy data and retain new image parameters', async () => {
     const api = await load('../src/providers/profiles.js');
     const [legacy, modern, grok] = api.normalizeImageConnectionProfiles([

@@ -158,7 +158,7 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                     <div class="bbcf-row bbcf-custom-size-row bbcf-hidden">
                         <label for="bbcf-openai-custom-size">Точный размер GPT (необязательно)</label>
                         <input id="bbcf-openai-custom-size" class="text_pole" type="text" value="${escapeHtml(settings.openaiCustomSize || '')}" placeholder="Например, 2560x1440">
-                        <small>Заменяет выбранные разрешение и пропорции. Стороны кратны 16, до 3840 px; до 8 294 400 пикселей. Размеры выше 2560×1440 по площади экспериментальные; 4K подходит не для всех пропорций.</small>
+                        <small>Заменяет выбранные разрешение и пропорции. Стороны кратны 16, до 3840 px; до 8 294 400 пикселей. Размеры выше 2560×1440 по площади экспериментальные. Автоматический размер 4K уменьшается до лимита площади.</small>
                     </div>
                     <div class="bbcf-grid-2">
                         <div class="bbcf-row bbcf-image-size-row">
