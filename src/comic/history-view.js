@@ -1,12 +1,12 @@
 import { escapeHtml } from '../ui/html.js';
 import { formatComicDate, getComicHistorySourceLabel, getComicHistoryThumbnail } from './history.js';
 
-export function renderComicHistoryHtml(history) {
+export function renderComicHistoryHtml(history, scope) {
     if (!history.length) return '<p class="bbcf-hint">История пуста.</p>';
     return `
         <div class="bbcf-history-header">
             <b>История кузницы</b>
-            <button class="menu_button" type="button" data-bbcf-history-clear><i class="fa-solid fa-trash-can"></i><span>Очистить</span></button>
+            ${history.some(item => item.profileKey === scope) ? '<button class="menu_button" type="button" data-bbcf-history-clear><i class="fa-solid fa-trash-can"></i><span>Очистить текущую историю</span></button>' : ''}
         </div>
         ${history.map(record => {
             const thumbnail = getComicHistoryThumbnail(record);
@@ -19,7 +19,7 @@ export function renderComicHistoryHtml(history) {
                 <span>${escapeHtml(formatComicDate(record.createdAt))} · ${escapeHtml(record.mode === 'illustration' ? 'иллюстрация' : record.mode === 'single' ? 'одним запросом' : 'по панелям')} · ${escapeHtml(sourceLabel)}</span>
                 <div class="bbcf-history-actions">
                     <button class="menu_button" type="button" data-bbcf-history-preview><i class="fa-solid fa-eye"></i><span>Показать</span></button>
-                    <button class="menu_button" type="button" data-bbcf-history-delete><i class="fa-solid fa-trash-can"></i></button>
+                    ${record.profileKey === scope ? '<button class="menu_button" type="button" data-bbcf-history-delete><i class="fa-solid fa-trash-can"></i></button>' : '<span>Старый профиль</span>'}
                 </div>
             </div>
         </div>

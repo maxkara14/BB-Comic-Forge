@@ -185,6 +185,8 @@ export function createDraftStateController(dependencies) {
 
     function saveDraftFromModal(root, options = {}) {
         if (!root?.isConnected) return;
+        // Opening and closing an untouched editor must not shadow a legacy draft.
+        if (options.onlyExisting && !getSettings().savedDraft) return;
         try {
             saveDraftToSettings(readDraftFromModal(root), options);
         } catch (error) {

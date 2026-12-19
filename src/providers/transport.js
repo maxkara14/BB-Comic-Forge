@@ -35,7 +35,7 @@ export async function requestJson(url, options = {}, timeoutMs = 0) {
     }
 }
 
-function combineAbortSignals(...signals) {
+export function combineAbortSignals(...signals) {
     const active = signals.filter(Boolean);
     if (!active.length) return { signal: undefined, cleanup: () => {} };
     if (active.length === 1) return { signal: active[0], cleanup: () => {} };

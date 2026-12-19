@@ -126,6 +126,49 @@ test('reference UI saves edits, clipboard and upload, synchronizes both surfaces
     assert.equal(settings.references[0].path, '/person');
 });
 
+test('a late character upload cannot follow the user to another chat or undo a clear', async () => {
+    const state = { chatController: new AbortController() };
+    const settings = { references: [{ id: 'char', path: '' }], referenceProfiles: {} };
+    let scope = 'A', release;
+    const { createWardrobeController } = await load('wardrobe/controller.js', {
+        fetch: () => new Promise(resolve => {
+            release = (path = '/new.png') => resolve({ ok: true, json: async () => ({ path }) });
+        }),
+    });
+    const input = { files: [new File(['test'], 'ref.png', { type: 'image/png' })], addEventListener(_, fn) { this.change = fn; } };
+    const clear = { addEventListener(_, fn) { this.click = fn; } };
+    const card = {
+        getAttribute: () => 'char', addEventListener() {}, querySelectorAll: () => [],
+        querySelector: selector => ({ '.bbcf-ref-file': input, '.bbcf-ref-clear': clear })[selector],
+    };
+    createWardrobeController({
+        state, getSettings: () => settings, getReferenceProfileKey: () => scope,
+        getContext: () => ({ getRequestHeaders: () => ({}) }), saveSettingsImmediately() {},
+        notifySuccess() {}, notifyInfo() {}, notifyError: assert.fail,
+    }).bindReferenceSettings({ querySelectorAll: () => [card] });
+    async function upload(whilePending) {
+        release = null;
+        const pending = input.change();
+        await new Promise(resolve => setImmediate(resolve));
+        whilePending();
+        release();
+        await pending;
+    }
+    await upload(() => { scope = 'B'; });
+    assert.deepEqual(settings.referenceProfiles, {});
+    await upload(() => { state.chatController.abort(); state.chatController = new AbortController(); });
+    assert.deepEqual(settings.referenceProfiles, {});
+    await upload(() => clear.click());
+    assert.equal(settings.referenceProfiles.B[0].path, '');
+    const older = input.change();
+    await new Promise(resolve => setImmediate(resolve));
+    const finishOlder = release;
+    await upload(() => {});
+    finishOlder('/outdated.png');
+    await older;
+    assert.equal(settings.referenceProfiles.B[0].path, '/new.png');
+});
+
 test('UI output escapes style names and descriptions and keeps references in their settings section', async () => {
     const { buildStyleReferenceSettingsHtml } = await load('wardrobe/view.js');
     const html = buildStyleReferenceSettingsHtml({ styleReferences: [{ id: 'style_1', name: '<script>', description: '<img>', path: '/page.png' }] });

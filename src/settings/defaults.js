@@ -160,6 +160,7 @@ export const DEFAULT_SETTINGS = {
     activeCharacterLockProfileKey: '',
     savedDraftProfiles: {},
     illustrationDrafts: {},
+    linkedLegacyProfiles: {},
     activeSavedDraftProfileKey: '',
     savedDraft: null,
     comicHistory: [],

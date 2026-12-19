@@ -1,16 +1,61 @@
 import { MAX_COMIC_HISTORY } from '../core/constants.js';
 import {
     hasAnyWardrobeAssignment,
-    hasReferenceProfileData,
     normalizeReferences,
     normalizeWardrobeAssignments,
 } from '../wardrobe/normalizers.js';
-import { findProfileSeed, hasOwn, normalizeSavedDraft } from './normalizers.js';
+import { hasOwn, normalizeSavedDraft } from './normalizers.js';
+import { buildLegacyProfileKey, buildScopedProfileFallbackKeys, buildScopedProfileKey } from './scope.js';
 
 const LEGACY_UNSCOPED_PROFILE_KEY = 'legacy:unscoped';
 
-export function hydrateScopedSettings(settings, profileKey, getFallbackKeys = () => []) {
+const PROFILE_FIELDS = {
+    savedDraftProfiles: 'комикс',
+    illustrationDrafts: 'иллюстрация',
+    referenceProfiles: 'референсы',
+    wardrobeProfiles: 'гардероб',
+    characterLockProfiles: 'персонажи',
+};
+
+export function legacyProfileChoices(settings, context) {
+    const scope = buildScopedProfileKey(context);
+    if (settings.linkedLegacyProfiles?.[scope]) return [];
+    const chatKey = buildLegacyProfileKey(context);
+    const keys = new Set([chatKey, ...buildScopedProfileFallbackKeys(context)]);
+    const choices = [];
+    for (const key of keys) {
+        const fields = Object.keys(PROFILE_FIELDS).filter(field => hasOwn(settings[field], key)
+            && !hasOwn(settings[field], scope) && settings[field][key] != null);
+        const labels = fields.map(field => PROFILE_FIELDS[field]);
+        const count = settings.comicHistory?.filter(record => record?.profileKey === key).length;
+        if (count) labels.push(`история (${count})`);
+        if (!labels.length) continue;
+        const owner = key === chatKey ? 'Чат'
+            : key === LEGACY_UNSCOPED_PROFILE_KEY ? 'Без привязки' : 'Общий профиль';
+        choices.push({ key, fields, label: `${owner} · ${labels.join(', ')}` });
+    }
+    return choices;
+}
+
+// Only called after confirmation. Never rewrite a source record or a current draft.
+export function linkLegacyProfile(settings, context, key) {
+    const choice = legacyProfileChoices(settings, context).find(item => item.key === key);
+    if (!choice) return false;
+    const scope = buildScopedProfileKey(context);
+    for (const field of choice.fields) {
+        settings[field][scope] = structuredClone(settings[field][key]);
+    }
+    settings.linkedLegacyProfiles ??= {};
+    settings.linkedLegacyProfiles[scope] = key;
+    return true;
+}
+
+export function hydrateScopedSettings(settings, profileKey) {
     let dirty = false;
+    if (!settings.linkedLegacyProfiles || typeof settings.linkedLegacyProfiles !== 'object' || Array.isArray(settings.linkedLegacyProfiles)) {
+        settings.linkedLegacyProfiles = {};
+        dirty = true;
+    }
     if (!settings.characterLockProfiles || typeof settings.characterLockProfiles !== 'object' || Array.isArray(settings.characterLockProfiles)) {
         settings.characterLockProfiles = {};
         dirty = true;
@@ -38,18 +83,7 @@ export function hydrateScopedSettings(settings, profileKey, getFallbackKeys = ()
         settings.activeWardrobeProfileKey = profileKey;
         dirty = true;
     }
-    const hasActiveWardrobeProfile = hasOwn(settings.wardrobeProfiles, profileKey);
-    let wardrobeAssignments = normalizeWardrobeAssignments(settings.wardrobeProfiles[profileKey] || {});
-    if (!hasActiveWardrobeProfile && !hasAnyWardrobeAssignment(wardrobeAssignments)) {
-        const seed = findProfileSeed(settings.wardrobeProfiles, getFallbackKeys(), hasAnyWardrobeAssignment);
-        if (seed) {
-            wardrobeAssignments = normalizeWardrobeAssignments(seed.value);
-            settings.wardrobeProfiles[profileKey] = structuredClone(wardrobeAssignments);
-            dirty = true;
-            console.info('[BB Comic Forge] restored wardrobe assignment profile from', seed.key);
-        }
-    }
-    settings.wardrobeAssignments = wardrobeAssignments;
+    settings.wardrobeAssignments = normalizeWardrobeAssignments(settings.wardrobeProfiles[profileKey] || {});
     if (settings.savedDraft && typeof settings.savedDraft !== 'object') {
         settings.savedDraft = null;
         dirty = true;
@@ -88,18 +122,7 @@ export function hydrateScopedSettings(settings, profileKey, getFallbackKeys = ()
         settings.activeReferenceProfileKey = profileKey;
         dirty = true;
     }
-    const hasActiveReferenceProfile = hasOwn(settings.referenceProfiles, profileKey);
-    let references = normalizeReferences(settings.referenceProfiles[profileKey] || []);
-    if (!hasActiveReferenceProfile && !hasReferenceProfileData(references)) {
-        const seed = findProfileSeed(settings.referenceProfiles, getFallbackKeys(), hasReferenceProfileData);
-        if (seed) {
-            references = normalizeReferences(seed.value);
-            settings.referenceProfiles[profileKey] = structuredClone(references);
-            dirty = true;
-            console.info('[BB Comic Forge] restored reference profile from', seed.key);
-        }
-    }
-    settings.references = references;
+    settings.references = normalizeReferences(settings.referenceProfiles[profileKey] || []);
     return dirty;
 }
 

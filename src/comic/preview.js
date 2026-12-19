@@ -1,5 +1,15 @@
 import { makeShareHtml } from './artifacts.js';
 
+export function pendingPreview(draft, preview, result) {
+    const failed = result?.failed ?? preview.querySelectorAll('.bbcf-panel-error').length;
+    const completed = result?.completed ?? preview.querySelectorAll('img').length;
+    return {
+        draft, completed, failed, sent: false,
+        html: completed ? makeShareHtml(preview.innerHTML) : '',
+        previewHtml: failed ? preview.innerHTML : '',
+    };
+}
+
 export function createComicPreviewController(dependencies) {
     const {
         state,
@@ -29,8 +39,10 @@ export function createComicPreviewController(dependencies) {
         const pending = isHistoryPreviewMode(root) ? state.historyPreviewPreviousPendingComic : state.pendingComic;
         state.pendingComic = pending || null;
         state.historyPreviewPreviousPendingComic = null;
-        if (pending?.html && !pending.sent) {
-            preview.innerHTML = pending.html;
+        if ((pending?.previewHtml || pending?.html) && !pending.sent) {
+            preview.innerHTML = pending.previewHtml || pending.html;
+            preview.querySelectorAll('.bbcf-comic-action').forEach(button => button.remove());
+            preview.querySelectorAll('[data-bbcf-bound]').forEach(button => button.removeAttribute('data-bbcf-bound'));
             bindComicActions(preview);
             attachForgePreviewPanelControls(root);
         } else if (root.dataset.kind === 'illustration') {
@@ -63,7 +75,7 @@ export function createComicPreviewController(dependencies) {
 
     function attachForgePreviewPanelControls(root) {
         const preview = root?.querySelector('#bbcf-preview-content');
-        if (!preview || !state.pendingComic?.html) return;
+        if (!preview || !state.pendingComic) return;
         preview.querySelectorAll('.bbcf-preview-panel-regen').forEach(button => button.remove());
         preview.querySelectorAll('.bbcf-preview-panel-delete').forEach(button => button.remove());
         const draft = state.pendingComic.draft || readDraftFromModal(root);
@@ -117,11 +129,7 @@ export function createComicPreviewController(dependencies) {
         } else {
             cleanupRenderedComics(preview);
             bindComicActions(preview);
-            state.pendingComic = {
-                draft: state.pendingComic?.draft || readDraftFromModal(root),
-                html: makeShareHtml(preview.innerHTML),
-                sent: false,
-            };
+            state.pendingComic = pendingPreview(state.pendingComic?.draft || readDraftFromModal(root), preview);
             attachForgePreviewPanelControls(root);
         }
         updateSendToChatButton(root);

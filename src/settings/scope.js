@@ -19,6 +19,18 @@ export function buildScopedProfileFallbackKeys(context = {}) {
 
 export function buildScopedProfileKey(context = {}) {
     const groupId = context.groupId ?? context.group_id ?? context.selected_group;
+    const character = context.characters?.[context.characterId];
+    const group = groupId != null && groupId !== '';
+    const owner = group ? groupId : character?.avatar || (context.characterId ?? character?.name ?? context.name2);
+    const metadata = context.chatMetadata;
+    const chat = [context.chatId, context.chat_id, metadata?.chat_id, metadata?.file_name, metadata?.chat_name, metadata?.name]
+        .find(value => value != null && value !== '');
+    // JSON keeps component boundaries, case and the complete Unicode identifiers.
+    return 'v2:' + JSON.stringify([group ? 'group' : 'character', owner == null ? null : String(owner), chat == null ? null : String(chat)]);
+}
+
+export function buildLegacyProfileKey(context = {}) {
+    const groupId = context.groupId ?? context.group_id ?? context.selected_group;
     const group = groupId !== undefined && groupId !== null && groupId !== ''
         ? (Array.isArray(context.groups) ? context.groups.find(item => String(item?.id) === String(groupId)) : null)
         : null;

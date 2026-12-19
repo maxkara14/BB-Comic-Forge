@@ -22,11 +22,11 @@ export function createComicHistoryStore(dependencies) {
             source = '',
         } = options && typeof options === 'object' ? options : { messageId: options };
         const existingHistory = Array.isArray(settings.comicHistory) ? settings.comicHistory : [];
-        const existing = historyId ? existingHistory.find(record => record?.id === historyId) : null;
+        const existing = historyId ? existingHistory.find(record => record?.id === historyId && record.profileKey === profileKey) : null;
         const nextSavedPngPath = savedPngPath || existing?.savedPngPath || '';
         const nextMessageId = messageId ?? existing?.messageId ?? null;
         const record = {
-            id: existing?.id || historyId || makeId('bbcf-comic'),
+            id: existing?.id || makeId('bbcf-comic'),
             profileKey,
             title: String(draft.title || existing?.title || 'Comic page'),
             createdAt: existing?.createdAt || new Date().toISOString(),
@@ -52,7 +52,10 @@ export function createComicHistoryStore(dependencies) {
     }
 
     function getScopedComicHistory(settings = getSettings()) {
-        return (settings.comicHistory || []).filter(isComicRecordForCurrentScope);
+        const scope = getScopedProfileKey();
+        const linked = settings.linkedLegacyProfiles?.[scope];
+        return (settings.comicHistory || []).filter(record => record?.profileKey &&
+            (record.profileKey === scope || record.profileKey === linked));
     }
 
     function isComicRecordForCurrentScope(record) {

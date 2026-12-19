@@ -46,7 +46,7 @@ export function renderIllustrationForm() {
     </form>`;
 }
 
-export function createIllustrationEditor(root, { getSettings, getScope, getChat, hashText, saveSettings, openWardrobeModal, onChange, onDraft, onGenerate, cancel }) {
+export function createIllustrationEditor(root, { getSettings, getScope, getChat, hasLegacyDraft, hashText, saveSettings, openWardrobeModal, onChange, onDraft, onGenerate, cancel }) {
     const form = root.querySelector('#bbcf-illustration-form');
     const ai = form.querySelector('#bbcf-art-ai');
     const status = form.querySelector('#bbcf-art-status');
@@ -74,7 +74,8 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         form.querySelector('.bbcf-form-content').scrollTop = 0;
         refreshReferences();
         updateBusy(false);
-        if (messageId != null) save();
+        // Leave the slot available for manual recovery until the first edit.
+        if (messageId != null && (saved || !hasLegacyDraft?.(settings))) save();
     }
 
     function refreshFormat() {

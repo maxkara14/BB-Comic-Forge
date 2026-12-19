@@ -1,3 +1,19 @@
+export function resolveDraftApiKey(settings) {
+    const explicit = String(settings.draftApiKey || '').trim();
+    if (explicit) return explicit;
+    if (!settings.draftEndpoint) return settings.apiKey || '';
+    try {
+        const image = new URL(settings.endpoint);
+        const draft = new URL(settings.draftEndpoint);
+        if (['https:', 'http:'].includes(image.protocol) && image.origin === draft.origin) {
+            return settings.apiKey || '';
+        }
+    } catch {
+        // An unknown origin must never inherit a credential.
+    }
+    return '';
+}
+
 export function imageApiHeaders(settings) {
     return {
         'Authorization': `Bearer ${settings.apiKey || ''}`,

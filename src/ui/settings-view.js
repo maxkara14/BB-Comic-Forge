@@ -65,6 +65,11 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                         <div class="bbcf-dashboard-preferences-body">
                             <label class="checkbox_label"><input type="checkbox" id="bbcf-show-fab" ${settings.showFab ? 'checked' : ''}> <span>Показывать плавающую кнопку</span></label>
                             <label class="checkbox_label"><input type="checkbox" id="bbcf-auto-mode" ${settings.autoMode ? 'checked' : ''}> <span>Автоматически после ответа бота</span></label>
+                            <div id="bbcf-legacy-profile" class="bbcf-field bbcf-hidden">
+                                <label for="bbcf-legacy-choice">Прежние данные чата</label>
+                                <select id="bbcf-legacy-choice" class="text_pole"></select>
+                                <button type="button" class="menu_button" id="bbcf-link-legacy">Подключить старый профиль</button>
+                            </div>
                         </div>
                     </details>
                 </section>
@@ -242,7 +247,7 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                         </div>
                         <div class="bbcf-row">
                             <label for="bbcf-draft-api-key">API key</label>
-                            <input id="bbcf-draft-api-key" class="text_pole" type="password" value="${escapeHtml(settings.draftApiKey)}" placeholder="Можно оставить пустым, если совпадает с API картинок">
+                            <input id="bbcf-draft-api-key" class="text_pole" type="password" value="${escapeHtml(settings.draftApiKey)}" placeholder="Для другого сервера нужен отдельный ключ">
                         </div>
                     </div>
                     <div class="bbcf-row bbcf-draft-connection-row">

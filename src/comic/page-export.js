@@ -20,7 +20,11 @@ export function createPageExporter(dependencies) {
         const previousHtml = button?.innerHTML;
         try {
             const page = root.querySelector('#bbcf-preview-content .bbcf-comic-page');
-            if (!page) {
+            if (page?.querySelector('.bbcf-panel-error')) {
+                notifyInfo('Сначала повтори или удали неудачные панели.');
+                return;
+            }
+            if (!page || !page.querySelector('img') || state.generating) {
                 notifyInfo('Сначала создай изображение или открой его из истории.');
                 return;
             }
@@ -31,7 +35,7 @@ export function createPageExporter(dependencies) {
             const pending = state.pendingComic;
             const dataUrl = await renderComicPageToPng(page);
             if (state.pendingComic !== pending || !page.isConnected) return;
-            const path = await saveImageToFile(dataUrl, 'page');
+            const path = await saveImageToFile(dataUrl, 'page', state.chatController.signal);
             if (state.pendingComic !== pending || !page.isConnected) return;
             const previewHtml = root.querySelector('#bbcf-preview-content')?.innerHTML || state.pendingComic?.html || state.lastComic?.html || '';
             const html = makeShareHtml(previewHtml);
@@ -59,6 +63,7 @@ export function createPageExporter(dependencies) {
             showSavedPageImageNotice(root, path);
             notifySuccess('Изображение сохранено как PNG.');
         } catch (error) {
+            if (error?.name === 'AbortError') return;
             console.error('[BB Comic Forge] page export failed', error);
             notifyError(error?.message || String(error));
         } finally {

@@ -151,6 +151,8 @@ The draft can be written by:
 
 Draft connection profiles are shared across chats. Selecting one restores its connection mode, endpoint, key, model, temperature, and selected SillyTavern profile. Editing fields does not overwrite the saved profile until you explicitly update it.
 
+Enter a separate API key if the draft server uses a different scheme, host, or port. Comic Forge reuses the image key only on the same origin.
+
 ### Saving image and draft connection profiles
 
 Both sections use the same actions:
@@ -224,6 +226,14 @@ History does not save every experimental generation. An entry is created only wh
 - save the page as PNG.
 
 History holds up to 24 entries across all contexts and displays only the current context's work. Open an image, send it to chat, delete an entry, or clear the list from history.
+
+Retry failed panels in the preview or manually send the finished panels. Automatic posting and PNG export require a complete page. Switching chats cancels generation. Connection changes apply to the next run.
+
+### Connecting an older profile
+
+Open the intended chat and expand **Поведение расширения** in Comic Forge settings. If older data is available, choose a profile, click **Подключить старый профиль** and confirm. Older versions could shorten different chat names to the same identifier, so profiles are never connected automatically.
+
+Linking copies only missing sections and leaves the originals intact. Link before creating a new draft if possible. Older history entries can be viewed or sent again. Clearing the current chat's history leaves them intact. The shared 24-entry limit still applies.
 
 ## 🔒 Storage and privacy
 

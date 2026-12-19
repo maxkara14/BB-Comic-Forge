@@ -14,6 +14,7 @@ import {
     draftGeminiApiHeaders,
     normalizeGeminiGenerateUrl,
     normalizeOpenAiBase,
+    resolveDraftApiKey,
 } from '../providers/request.js';
 import { extractTextFromChatResult, extractTextFromGeminiResult } from '../providers/responses.js';
 import { createCancellationError, isAbortError, throwIfAborted } from '../providers/transport.js';
@@ -35,7 +36,7 @@ export function createAiDraftController(dependencies) {
         substituteParams,
     } = dependencies;
 
-    async function fillDraftFromAi(root, { throwErrors = false, signal = null, instruction = '' } = {}) {
+    async function fillDraftFromAi(root, { throwErrors = false, signal = null, instruction = '', target = null } = {}) {
         const revision = String(instruction).trim();
         const original = readDraftFromModal(root);
         const scope = getSavedDraftProfileKey();
@@ -52,6 +53,7 @@ export function createAiDraftController(dependencies) {
             const prompt = buildDraftPrompt(root) + (revision ? `\n\nRevise the current comic draft according to the user's request below. Use the chat context to select the requested moment, including a later part of the same message if requested. Preserve unaffected details and character continuity. Return the COMPLETE updated draft in the original JSON schema, not a patch. Use empty arrays for removed bubbles, inserts or SFX. The current editor fields below contain plain text and pipe-separated lines. Do not generate an image.\n\nCurrent draft:\n${JSON.stringify(original)}\n\nUser revision request:\n${revision}` : '');
             const raw = await runCancellableDraftPrompt(prompt, signal);
             throwIfAborted(signal);
+            if (target && !target(getContext())) throw createCancellationError();
             const draft = extractJsonObject(raw);
             if (!isCompleteDraft(draft)) {
                 throw new Error(revision
@@ -205,7 +207,7 @@ export function createAiDraftController(dependencies) {
 
     async function runOpenAiDraftPrompt(prompt, settings, signal = null) {
         const endpoint = settings.draftEndpoint || settings.endpoint;
-        const apiKey = settings.draftApiKey || settings.apiKey;
+        const apiKey = resolveDraftApiKey(settings);
         const model = settings.draftModel || (settings.draftEndpoint || settings.draftApiKey ? '' : settings.model);
         if (!endpoint) throw new Error('Endpoint черновика не настроен.');
         if (!apiKey) throw new Error('API key черновика не настроен.');
@@ -246,7 +248,7 @@ export function createAiDraftController(dependencies) {
 
     async function runGeminiDraftPrompt(prompt, settings, signal = null) {
         const endpoint = settings.draftEndpoint || settings.endpoint;
-        const apiKey = settings.draftApiKey || settings.apiKey;
+        const apiKey = resolveDraftApiKey(settings);
         const model = settings.draftModel || 'gemini-2.5-flash';
         if (!endpoint) throw new Error('Endpoint черновика не настроен.');
         if (!apiKey) throw new Error('API key черновика не настроен.');

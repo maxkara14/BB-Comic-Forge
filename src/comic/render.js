@@ -1,6 +1,6 @@
 import { makeId } from '../core/id.js';
 import { getBuiltinLayoutId } from '../presets/resolvers.js';
-import { encodeJsonAttr, escapeHtml } from '../ui/html.js';
+import { escapeHtml } from '../ui/html.js';
 
 export function buildComicHtml(draft, panels) {
     const pageId = makeId('bbcf-page');
@@ -38,21 +38,11 @@ ${html}
 }
 
 export function buildPanelHtml(panel, layout = 'webtoon') {
-    const instruction = encodeJsonAttr({
-        prompt: panel.prompt,
-        stylePrompt: panel.stylePrompt,
-        negativePrompt: panel.negativePrompt,
-        aspectRatio: panel.aspectRatio,
-        imageSize: panel.imageSize,
-        title: panel.title,
-        panelNumber: panel.number,
-        singlePage: Boolean(panel.singlePage),
-    });
     if (panel.error || !panel.imagePath) {
-        return `    <figure class="bbcf-panel bbcf-panel-error" data-bbcf-panel="${panel.number}" data-bbcf-instruction="${instruction}" style="${panelStyle(layout, panel.number)}; min-height:180px; display:grid; place-items:center; border-style:dashed;">
+        return `    <figure class="bbcf-panel bbcf-panel-error" data-bbcf-panel="${panel.number}" style="${panelStyle(layout, panel.number)}; min-height:180px; display:grid; place-items:center; border-style:dashed;">
       <div class="bbcf-panel-error-body" style="display:grid; gap:10px; justify-items:center; max-width:92%; padding:16px; color:#f4d6d6; text-align:center;">
         <b>Panel ${panel.number}</b>
-        <span style="color:#f0a8a8; font-size:0.84rem; line-height:1.35; overflow-wrap:anywhere;">${escapeHtml(panel.error || 'Панель не сгенерировалась.')}</span>
+        <span>Не удалось создать изображение.</span>
         <button type="button" class="menu_button bbcf-panel-retry" data-bbcf-regen="1"><i class="fa-solid fa-rotate"></i><span>Повторить</span></button>
       </div>
     </figure>`;

@@ -102,6 +102,17 @@ export function createWardrobeController(dependencies) {
         bindWardrobeModalEvents(body);
     }
 
+    // A clear or a newer selection invalidates the previous upload for the slot.
+    const uploads = new Map();
+    function beginUpload(id) {
+        const shared = normalizeStyleReferences(getSettings().styleReferences).some(item => item.id === id);
+        const scope = getReferenceProfileKey();
+        const session = state?.chatController?.signal;
+        const token = Symbol(id);
+        uploads.set(id, token);
+        return () => uploads.get(id) === token && (shared || (!session?.aborted && scope === getReferenceProfileKey()));
+    }
+
     function bindReferenceSettings(root) {
         root.querySelectorAll('.bbcf-ref-card').forEach(card => {
             bindReferenceImageFallbacks(card);
@@ -127,11 +138,7 @@ export function createWardrobeController(dependencies) {
                 const file = fileInput.files?.[0];
                 if (!file) return;
                 try {
-                    const dataUrl = await readFileAsDataUrl(file);
-                    const path = await saveReferenceImageToFile(dataUrl, id);
-                    const ref = updateReference(id, { path }, { immediate: true });
-                    syncReferenceCard(card, ref);
-                    notifySuccess('Референс сохранен.');
+                    await saveReferenceImageFile(file, id, card);
                 } catch (error) {
                     console.error('[BB Comic Forge] reference upload failed', error);
                     notifyError(error?.message || String(error));
@@ -140,6 +147,7 @@ export function createWardrobeController(dependencies) {
                 }
             });
             card.querySelector('.bbcf-ref-clear')?.addEventListener('click', () => {
+                uploads.delete(id);
                 const ref = updateReference(id, { path: '' }, { immediate: true });
                 syncReferenceCard(card, ref);
                 notifyInfo('Референс очищен.');
@@ -159,8 +167,9 @@ export function createWardrobeController(dependencies) {
     async function pasteReferenceImageFromClipboard(id, card, button = null) {
         try {
             await withBusyButton(button, '<i class="fa-solid fa-spinner fa-spin"></i><span>Вставляю...</span>', async () => {
+                const current = beginUpload(id);
                 const file = await readClipboardImageFile();
-                await saveReferenceImageFile(file, id, card);
+                if (current()) await saveReferenceImageFile(file, id, card, current);
             });
         } catch (error) {
             console.error('[BB Comic Forge] reference paste failed', error);
@@ -168,9 +177,11 @@ export function createWardrobeController(dependencies) {
         }
     }
 
-    async function saveReferenceImageFile(file, id, card) {
+    async function saveReferenceImageFile(file, id, card, current = beginUpload(id)) {
         const dataUrl = await readFileAsDataUrl(file);
+        if (!current()) return;
         const path = await saveReferenceImageToFile(dataUrl, id);
+        if (!current()) return;
         const ref = updateReference(id, { path }, { immediate: true });
         syncReferenceCard(card, ref);
         notifySuccess('Референс сохранён.');

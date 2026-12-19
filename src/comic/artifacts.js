@@ -2,9 +2,8 @@ import { escapeHtml } from '../ui/html.js';
 
 export function makeShareHtml(html) {
     const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
-    doc.querySelectorAll('[data-bbcf-instruction]').forEach(node => {
-        if (!node.classList.contains('bbcf-panel-error')) node.removeAttribute('data-bbcf-instruction');
-    });
+    doc.querySelectorAll('[data-bbcf-instruction]').forEach(node => node.removeAttribute('data-bbcf-instruction'));
+    doc.querySelectorAll('.bbcf-panel-error, .custom-bbcf-panel-error, [data-bbcf-regen]').forEach(node => node.remove());
     doc.querySelectorAll('.bbcf-export-notice').forEach(node => node.remove());
     doc.querySelectorAll('.bbcf-panel-action').forEach(node => node.remove());
     doc.querySelectorAll('.bbcf-comic-action').forEach(node => node.remove());

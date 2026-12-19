@@ -14,6 +14,7 @@ import {
     imageApiHeaders,
     normalizeGeminiModelsUrl,
     normalizeOpenAiBase,
+    resolveDraftApiKey,
 } from './request.js';
 import {
     buildDraftConnectionProfileOptionsHtml,
@@ -441,7 +442,7 @@ export function createProviderSettingsController(dependencies) {
 
     async function fetchDraftModels(settings) {
         const endpoint = settings.draftEndpoint || settings.endpoint;
-        const apiKey = settings.draftApiKey || settings.apiKey;
+        const apiKey = resolveDraftApiKey(settings);
         if (!endpoint) throw new Error('Endpoint черновика не настроен.');
         if (!apiKey) throw new Error('API key черновика не настроен.');
         if (settings.draftConnectionMode === 'openai-chat') {

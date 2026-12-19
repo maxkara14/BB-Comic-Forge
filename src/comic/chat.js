@@ -1,9 +1,10 @@
 import { MODULE_NAME } from '../core/constants.js';
-import { makeShareHtml } from './artifacts.js';
+import { extractImagePathsFromHtml, makeShareHtml } from './artifacts.js';
 
 export function createComicChatGateway(dependencies) {
     const {
         state,
+        captureOwner,
         addOneMessage,
         cleanupRenderedComics,
         eventSource,
@@ -25,6 +26,7 @@ export function createComicChatGateway(dependencies) {
     } = dependencies;
 
     async function insertComicIntoChat(html, mode = 'new', targetMessageId = null) {
+        const checkOwner = captureOwner();
         const context = getContext();
         if (!Array.isArray(context.chat)) throw new Error('Чат не открыт.');
         if (mode === 'append_last' && context.chat.length) {
@@ -38,6 +40,7 @@ export function createComicChatGateway(dependencies) {
                 updateMessageBlock(messageId, message);
                 cleanupRenderedComics(document.getElementById('chat') || document.body);
                 await eventSource.emit(eventTypes.MESSAGE_UPDATED, messageId);
+                checkOwner();
                 await saveCurrentChat(context);
                 return messageId;
             }
@@ -55,9 +58,11 @@ export function createComicChatGateway(dependencies) {
         context.chat.push(message);
         const messageId = context.chat.length - 1;
         await eventSource.emit(eventTypes.MESSAGE_RECEIVED, messageId);
+        checkOwner();
         addOneMessage(message);
         cleanupRenderedComics(document.getElementById('chat') || document.body);
         await eventSource.emit(eventTypes.CHARACTER_MESSAGE_RENDERED, messageId);
+        checkOwner();
         await saveCurrentChat(context);
         return messageId;
     }
@@ -87,6 +92,10 @@ export function createComicChatGateway(dependencies) {
             }
             const previewHtml = root.querySelector('#bbcf-preview-content')?.innerHTML || state.pendingComic.html;
             const html = makeShareHtml(previewHtml);
+            if (!extractImagePathsFromHtml(html).length) {
+                notifyInfo('Нет готовых изображений для отправки.');
+                return;
+            }
             const currentDraft = readDraftFromModal(root);
             const pending = state.pendingComic;
             const pendingDraft = pending.draft || {};
@@ -94,7 +103,9 @@ export function createComicChatGateway(dependencies) {
             const historyDraft = state.pendingComic.fromHistory
                 ? { ...pendingDraft, generationMode: pendingDraft.generationMode || pendingDraft.mode, insertMode }
                 : { ...pendingDraft, ...currentDraft, insertMode };
+            const checkOwner = captureOwner();
             const messageId = await insertComicIntoChat(html, insertMode, targetMessageId);
+            checkOwner();
             if (state.pendingComic !== pending) return;
             const record = rememberComic(historyDraft, html, {
                 historyId: state.pendingComic.historyId,
@@ -108,6 +119,7 @@ export function createComicChatGateway(dependencies) {
             updateFloatingButton();
             notifySuccess(historyDraft.generationMode === 'illustration' ? 'Иллюстрация добавлена в чат.' : 'Комикс добавлен в чат.');
         } catch (error) {
+            if (error?.name === 'AbortError') return;
             console.error('[BB Comic Forge] chat send failed', error);
             notifyError(error?.message || String(error));
         } finally {
@@ -120,6 +132,7 @@ export function createComicChatGateway(dependencies) {
     }
 
     async function saveCurrentChat(context = getContext()) {
+        const checkOwner = captureOwner();
         if (typeof context.saveChat === 'function') {
             try {
                 await context.saveChat();
@@ -128,6 +141,7 @@ export function createComicChatGateway(dependencies) {
                 console.warn('[BB Comic Forge] context.saveChat failed, trying exported saveChat', error);
             }
         }
+        checkOwner();
         await saveChat({ force: true });
     }
 
