@@ -12,13 +12,13 @@ import {
 export function renderWardrobeShellHtml() {
     return `
         <div class="bbcf-wardrobe-backdrop" data-bbcf-wardrobe-close></div>
-        <div class="bbcf-wardrobe-modal" role="dialog" aria-modal="true">
+        <div class="bbcf-wardrobe-modal" role="dialog" aria-modal="true" aria-labelledby="bbcf-wardrobe-title" tabindex="-1">
             <header class="bbcf-wardrobe-modal-header">
                 <div>
-                    <h3><i class="fa-solid fa-shirt"></i> Гардероб Comic Forge</h3>
+                    <h3 id="bbcf-wardrobe-title"><i class="fa-solid fa-shirt"></i> Гардероб Comic Forge</h3>
                     <p>Сохраняй сеты, детали одежды и аксессуары. Потом надевай их на нужного героя.</p>
                 </div>
-                <button type="button" class="bbcf-modal-close" title="Закрыть" data-bbcf-wardrobe-close><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="bbcf-modal-close" title="Закрыть" aria-label="Закрыть гардероб" data-bbcf-wardrobe-close><i class="fa-solid fa-xmark"></i></button>
             </header>
             <div class="bbcf-wardrobe-modal-body"></div>
         </div>

@@ -3,6 +3,27 @@ import { createCancellationError, requestJson, throwIfAborted } from '../provide
 import { getWardrobeActiveEntries } from '../wardrobe/selectors.js';
 import { createReferenceService } from './references.js';
 
+const IMAGE_OPTIONS = [
+    'activeImageConnectionProfileId', 'apiType', 'endpoint', 'model', 'openaiImageMode',
+    'openaiSize', 'openaiQuality', 'openaiCustomSize', 'imageAspectRatio', 'imageSize', 'aspectRatio',
+    'naisteraModel', 'naisteraPreset', 'naisteraAspectRatio', 'previousImageCount',
+    'injectChatContextToImagePrompt', 'contextMessages', 'wardrobeEnabled', 'wardrobeSendImages',
+    'wardrobeSendDescription', 'references', 'styleReferences', 'wardrobeAssignments', 'wardrobeItems',
+];
+
+// Only the live preview holds this closure. History, HTML and exports never receive the plan.
+export function capturePanelRetry(settings, draft, failedPlans, previousImagePaths) {
+    const snapshot = current => JSON.stringify(IMAGE_OPTIONS.map(key => current[key]));
+    const options = snapshot(settings);
+    const key = settings.apiKey;
+    const original = JSON.stringify(draft);
+    return (current, edited, numbers) => {
+        if (JSON.stringify(edited) !== original || current.apiKey !== key || snapshot(current) !== options) return null;
+        const plans = failedPlans.filter(plan => numbers.has(plan.number));
+        return plans.length ? { plans, previousImagePaths } : null;
+    };
+}
+
 // Keep credentials in the request closure, never in the draft or the generated HTML.
 export function createImageJob(current, checkOwner) {
     const settings = { ...current };

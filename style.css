@@ -800,6 +800,15 @@
     min-height: 180px;
 }
 
+.bbcf-modal-root,
+.bbcf-wardrobe-modal-root {
+    /* Host controls inherit the palette of the dark editor even under a light chat theme. */
+    color-scheme: dark;
+    --SmartThemeBodyColor: #eef2f7;
+    --SmartThemeBlurTintColor: #222b35;
+    --SmartThemeBorderColor: #495566;
+}
+
 .bbcf-modal-root {
     position: fixed;
     inset: 0;
@@ -848,6 +857,11 @@
 
 .bbcf-modal-root.bbcf-minimized {
     display: none;
+}
+
+:is(.bbcf-modal-root, .bbcf-wardrobe-modal-root) :is(button, input, textarea, select, [tabindex="0"]):focus-visible {
+    outline: 2px solid #65dfdb;
+    outline-offset: 2px;
 }
 
 .bbcf-kind {
@@ -1029,6 +1043,10 @@
 
 .bbcf-preview-actions .menu_button {
     min-width: 0;
+    width: auto;
+    min-height: 34px;
+    margin: 0;
+    padding: 6px 10px;
 }
 
 .bbcf-final-prompt {
@@ -1059,6 +1077,24 @@
     color: var(--bbcf-muted);
     font-size: 12px;
     line-height: 1.45;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.bbcf-final-prompt-note::first-line {
+    color: var(--bbcf-text);
+    font-weight: 600;
+}
+
+.bbcf-preview-actions #bbcf-retry-failed {
+    color: var(--bbcf-gold);
+    border-color: rgba(244, 201, 93, 0.45);
+    background: #2a251c;
+    white-space: normal;
+}
+
+.bbcf-preview-actions #bbcf-retry-failed:hover {
+    background: #403522;
 }
 
 .bbcf-final-prompt-list {
@@ -2410,8 +2446,14 @@ body.bbcf-lightbox-open {
     background: repeating-linear-gradient(135deg, #141821, #141821 12px, #1b202b 12px, #1b202b 24px);
 }
 
+.bbcf-modal .bbcf-panel-error {
+    background-color: #141821 !important;
+    background-image: repeating-linear-gradient(135deg, #141821, #141821 12px, #1b202b 12px, #1b202b 24px) !important;
+}
+
 .bbcf-panel-error-body {
     display: grid;
+    line-height: 1.4;
     gap: 10px;
     justify-items: center;
     max-width: 92%;
@@ -2420,11 +2462,17 @@ body.bbcf-lightbox-open {
     text-align: center;
 }
 
-.bbcf-panel-error-body span {
+.bbcf-panel-error-body > span {
     color: #f0a8a8;
     font-size: 0.84rem;
     line-height: 1.35;
     overflow-wrap: anywhere;
+}
+
+.bbcf-modal .bbcf-panel-retry {
+    width: auto;
+    min-height: 34px;
+    padding: 6px 12px;
 }
 
 .bbcf-panel-action {

@@ -9,15 +9,15 @@ export function renderForgeHtml(settings, savedDraft) {
     const activeDraftPromptPreset = getActiveDraftPromptPreset(settings);
     return `
         <div class="bbcf-modal-backdrop" data-bbcf-close></div>
-        <div class="bbcf-modal" role="dialog" aria-modal="true">
+        <div class="bbcf-modal" role="dialog" aria-modal="true" aria-labelledby="bbcf-forge-title" tabindex="-1">
             <header class="bbcf-modal-header">
-                <h3 class="bbcf-modal-title"><i class="fa-solid fa-book-open"></i> BB Comic Forge</h3>
+                <h3 class="bbcf-modal-title" id="bbcf-forge-title"><i class="fa-solid fa-book-open"></i> BB Comic Forge</h3>
                 <div class="bbcf-kind" role="group" aria-label="Что создать">
                     <button type="button" data-bbcf-kind="comic" aria-pressed="true">Комикс</button>
                     <button type="button" data-bbcf-kind="illustration" aria-pressed="false">Иллюстрация</button>
                 </div>
                 <div class="bbcf-modal-header-actions">
-                    <button class="bbcf-modal-action bbcf-modal-presets" type="button" title="Открыть библиотеку пресетов" data-bbcf-open-preset-library><i class="fa-solid fa-palette"></i><span>Пресеты</span></button>
+                    <button class="bbcf-modal-action bbcf-modal-presets" type="button" title="Открыть библиотеку пресетов" aria-label="Открыть библиотеку пресетов" data-bbcf-open-preset-library><i class="fa-solid fa-palette"></i><span>Пресеты</span></button>
                     <button class="bbcf-modal-action bbcf-modal-minimize" type="button" title="Свернуть кузницу, генерация продолжится" aria-label="Свернуть кузницу" id="bbcf-modal-minimize"><i class="fa-solid fa-window-minimize"></i><span>Свернуть</span></button>
                     <button class="bbcf-modal-action bbcf-modal-dismiss" type="button" title="Закрыть окно кузницы" aria-label="Закрыть кузницу" data-bbcf-close><i class="fa-solid fa-xmark"></i><span>Закрыть</span></button>
                 </div>
@@ -201,6 +201,7 @@ export function renderForgeHtml(settings, savedDraft) {
                 ${renderIllustrationForm()}
                 <div class="bbcf-preview" id="bbcf-preview-panel">
                     <div class="bbcf-preview-actions">
+                        <button class="menu_button bbcf-hidden" type="button" id="bbcf-retry-failed"><i class="fa-solid fa-rotate"></i><span>Повторить неудачные</span></button>
                         <button class="menu_button bbcf-primary bbcf-hidden" type="button" id="bbcf-send-to-chat" title="Отправить текущий комикс в чат"><i class="fa-solid fa-paper-plane"></i><span>Отправить в чат</span></button>
                         <button class="menu_button" type="button" id="bbcf-save-page-image" title="Сохранить изображение в PNG"><i class="fa-solid fa-file-image"></i><span>Сохранить PNG</span></button>
                         <button class="menu_button" type="button" id="bbcf-show-history" title="Показать сохранённые работы"><i class="fa-solid fa-images"></i><span>История</span></button>
@@ -214,7 +215,7 @@ export function renderForgeHtml(settings, savedDraft) {
                                 <button class="menu_button" type="button" id="bbcf-refresh-final-prompt"><i class="fa-solid fa-rotate"></i><span>Обновить</span></button>
                                 <button class="menu_button" type="button" id="bbcf-copy-final-prompt"><i class="fa-solid fa-copy"></i><span>Копировать всё</span></button>
                             </div>
-                            <div class="bbcf-final-prompt-note">Показывает текстовый prompt image-запроса. Референс-картинки прикладываются отдельно, если провайдер их поддерживает.</div>
+                            <div class="bbcf-final-prompt-note" id="bbcf-image-destination"></div>
                             <div id="bbcf-final-prompt-list" class="bbcf-final-prompt-list">
                                 <pre class="bbcf-final-prompt-placeholder">Открой блок, чтобы собрать prompt изображения из текущего черновика.</pre>
                             </div>

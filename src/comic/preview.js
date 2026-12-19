@@ -4,7 +4,7 @@ export function pendingPreview(draft, preview, result) {
     const failed = result?.failed ?? preview.querySelectorAll('.bbcf-panel-error').length;
     const completed = result?.completed ?? preview.querySelectorAll('img').length;
     return {
-        draft, completed, failed,
+        draft, completed, failed, retry: failed ? result?.retry : undefined,
         html: completed ? makeShareHtml(preview.innerHTML) : '',
         previewHtml: failed ? preview.innerHTML : '',
     };
@@ -129,7 +129,7 @@ export function createComicPreviewController(dependencies) {
         } else {
             cleanupRenderedComics(preview);
             bindComicActions(preview);
-            state.pendingComic = pendingPreview(state.pendingComic?.draft || readDraftFromModal(root), preview);
+            state.pendingComic = pendingPreview(state.pendingComic?.draft || readDraftFromModal(root), preview, { retry: state.pendingComic?.retry });
             attachForgePreviewPanelControls(root);
         }
         updateSendToChatButton(root);

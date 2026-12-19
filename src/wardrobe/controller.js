@@ -17,6 +17,7 @@ import {
 } from '../providers/request.js';
 import { parseImageDataUrl } from '../providers/responses.js';
 import { escapeHtml } from '../ui/html.js';
+import { activateDialog } from '../ui/dialog-focus.js';
 import {
     REFERENCE_SLOTS,
     WARDROBE_CATEGORIES,
@@ -48,13 +49,14 @@ export function createWardrobeController(dependencies) {
         notifyInfo,
         notifySuccess,
         notifyWarning,
+        onWardrobeClose,
         persistWardrobeAssignments,
         saveSettings,
         saveSettingsImmediately,
         state,
     } = dependencies;
 
-    function openWardrobeModal() {
+    function openWardrobeModal(event) {
         if (state.wardrobeModal?.isConnected) return;
         const root = document.createElement('div');
         root.className = 'bbcf-wardrobe-modal-root';
@@ -63,14 +65,21 @@ export function createWardrobeController(dependencies) {
         state.wardrobeModal = root;
         root.querySelectorAll('[data-bbcf-wardrobe-close]').forEach(node => node.addEventListener('click', closeWardrobeModal));
         renderWardrobeModal();
+        activateDialog(root, {
+            initial: '.bbcf-modal-close', trigger: event?.currentTarget, close: closeWardrobeModal,
+            covered: () => Boolean(state.lightboxPopup),
+        });
     }
 
     function closeWardrobeModal() {
-        state.wardrobeModal?.remove();
+        const root = state.wardrobeModal;
+        root?.remove();
         state.wardrobeModal = null;
         state.wardrobeEditingId = null;
         state.wardrobeTempPath = '';
         refreshSettingsUi();
+        onWardrobeClose?.();
+        root?.releaseFocus?.();
     }
 
     function renderWardrobeModal() {

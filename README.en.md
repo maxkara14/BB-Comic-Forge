@@ -229,7 +229,13 @@ History holds up to 24 entries across all contexts and displays only the current
 
 After adding an image, Comic Forge asks SillyTavern to save the chat. The host does not confirm the write to disk. If saving fails, click **Повторить сохранение** in the same preview. Retrying saves the chat without adding a second message or image.
 
-Retry failed panels in the preview or manually send the finished panels. Automatic posting and PNG export require a complete page. Switching chats cancels generation. Connection changes apply to the next run.
+Expand **Prompt изображения** to check the image profile, model, selected reference count and chat text usage. This summary describes the planned request. An unavailable file can reduce the number of images sent.
+
+Before posting, click **Повторить неудачные** to retry only the remaining failed panels using the original plan. Completed panels stay in place. After changing the draft, connection or references, retry individual panels with the current settings. Post the result manually after a retry.
+
+You can also send the finished panels without retrying. Automatic posting and PNG export require a complete page. Switching chats cancels generation. Connection changes apply to the next run.
+
+**Tab** and **Shift+Tab** move focus within the open dialog. **Escape** closes the topmost dialog. Closing or minimizing the forge returns focus to the launcher.
 
 ### Connecting an older profile
 

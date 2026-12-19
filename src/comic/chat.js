@@ -11,7 +11,6 @@ export function createComicChatGateway(dependencies) {
         state,
         captureOwner,
         addOneMessage,
-        cleanupRenderedComics,
         eventSource,
         eventTypes,
         getContext,
@@ -42,7 +41,7 @@ export function createComicChatGateway(dependencies) {
                 }
                 onInserted(messageId, message);
                 updateMessageBlock(messageId, message);
-                cleanupRenderedComics(document.getElementById('chat') || document.body);
+                scheduleComicActionRefresh(messageId);
                 await eventSource.emit(eventTypes.MESSAGE_UPDATED, messageId);
                 checkOwner();
                 return;
@@ -64,7 +63,7 @@ export function createComicChatGateway(dependencies) {
         await eventSource.emit(eventTypes.MESSAGE_RECEIVED, messageId);
         checkOwner();
         addOneMessage(message);
-        cleanupRenderedComics(document.getElementById('chat') || document.body);
+        scheduleComicActionRefresh(messageId);
         await eventSource.emit(eventTypes.CHARACTER_MESSAGE_RENDERED, messageId);
         checkOwner();
     }
@@ -116,7 +115,6 @@ export function createComicChatGateway(dependencies) {
                 pending.insertion = { messageId, message, html, checkOwner, historyDraft, recorded: false };
             });
             checkOwner();
-            scheduleComicActionRefresh();
             await saveInsertion(root, pending);
         } catch (error) {
             if (error?.name === 'AbortError') return;

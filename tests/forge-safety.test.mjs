@@ -336,3 +336,119 @@ test('provider and malformed draft errors expose only status and compatibility h
     assert.throws(() => extractJsonObject(marker), error => !error.message.includes(marker));
     assert.equal(extractJsonObject('{"scene":"safe"}').scene, 'safe');
 });
+
+test('one frame refreshes only touched chat rows with one shared chat lookup', async () => {
+    const frames = [];
+    let scans = 0, calls = 0, observe, observed;
+    const chat = [{}, {}], checked = [];
+    const rows = chat.map((_, id) => ({
+        matches: selector => selector === '#chat .mes[mesid]' || selector === '.mes[mesid]',
+        querySelectorAll: () => [], getAttribute: () => String(id),
+        querySelector: () => ({ querySelector: () => null }),
+    }));
+    const container = {
+        querySelectorAll(selector) { if (selector !== '.mes[mesid]') return []; scans++; return rows; },
+        querySelector: () => rows[1], contains: node => rows.includes(node),
+    };
+    const { createComicActions } = await load('comic/actions.js', {
+        document: { getElementById: () => container }, requestAnimationFrame: fn => frames.push(fn),
+        MutationObserver: class {
+            constructor(fn) { observe = fn; }
+            observe(_, opts) { observed = opts; }
+        },
+    });
+    const actions = createComicActions({
+        state: {}, getChat: () => { calls++; return chat; },
+        canOpenIllustration: (id, array) => { assert.equal(array, chat); checked.push(id); return false; },
+    });
+    actions.installChatObserver();
+    assert.ok(observed.attributeFilter.includes('mesid'));
+    actions.scheduleComicActionRefresh(1);
+    observe([{ type: 'attributes', target: rows[1] }]);
+    actions.scheduleComicActionRefresh(1);
+    assert.equal(frames.length, 1);
+    frames.shift()();
+    assert.deepEqual(checked, [1]);
+    assert.equal(scans, 0);
+    actions.scheduleComicActionRefresh();
+    actions.scheduleComicActionRefresh();
+    actions.scheduleComicActionRefresh(1);
+    frames.shift()();
+    assert.deepEqual(checked, [1, 0, 1]);
+    assert.equal(scans, 1);
+    assert.equal(calls, 2);
+
+    // Replacing a comic with plain text adds no element for the observer to inspect.
+    const text = { closest: selector => selector === '.mes_text' ? text : rows[0] };
+    observe([{ type: 'childList', target: text, addedNodes: [{ nodeType: 3 }] }]);
+    frames.shift()();
+    assert.deepEqual(checked, [1, 0, 1, 0]);
+    assert.equal(scans, 1);
+});
+
+test('only the top dialog wraps keyboard focus and releases it back to its trigger', async () => {
+    let handler, covered = false, closes = 0;
+    const document = {
+        addEventListener(_, fn) { handler = fn; }, removeEventListener() { handler = null; },
+        querySelector: () => null,
+    };
+    const element = () => ({
+        isConnected: true, tabIndex: 0, matches: () => false, closest: () => null,
+        getClientRects: () => [1], focus() { document.activeElement = this; },
+    });
+    const trigger = element(), first = element(), last = element(), hidden = { ...element(), closest: () => ({ inert: true }) };
+    const root = { querySelector: () => ({ querySelector: () => first, querySelectorAll: () => [first, last, hidden] }) };
+    const { activateDialog } = await load('ui/dialog-focus.js', { document, getComputedStyle: () => ({ visibility: 'visible' }) });
+    activateDialog(root, { trigger, covered: () => covered, close: () => { closes++; root.releaseFocus(); } });
+    const key = (key, shiftKey = false) => handler({ key, shiftKey, preventDefault() {}, stopImmediatePropagation() {} });
+    assert.equal(document.activeElement, first);
+    key('Tab', true);
+    assert.equal(document.activeElement, last);
+    key('Tab');
+    assert.equal(document.activeElement, first);
+    covered = true;
+    key('Escape');
+    assert.equal(closes, 0);
+    covered = false;
+    key('Escape');
+    assert.equal(closes, 1);
+    assert.equal(document.activeElement, trigger);
+    assert.equal(handler, null);
+});
+
+test('batch retry reuses only remaining failed plans and rejects changed inputs', async () => {
+    const { capturePanelRetry } = await load('generation/job.js');
+    const settings = { apiKey: 'secret', model: 'image', activeImageConnectionProfileId: 'original', references: [{ path: '/a' }] };
+    const draft = { scene: 'before', panelCount: 6 };
+    const plans = [{ number: 2, prompt: 'two' }, { number: 5, prompt: 'five' }];
+    const retry = capturePanelRetry(settings, draft, plans, ['/previous.png']);
+    const remaining = new Set([1, 5]);
+    const next = retry(settings, draft, remaining);
+    assert.equal(next.plans.length, 1);
+    assert.equal(next.plans[0], plans[1]);
+    assert.deepEqual(next.previousImagePaths, ['/previous.png']);
+    assert.equal(retry(settings, draft, new Set()), null);
+    assert.equal(retry(settings, { ...draft, scene: 'after' }, remaining), null);
+    for (const change of [{ apiKey: 'new' }, { model: 'other' }, { activeImageConnectionProfileId: 'other' }, { references: [] }]) {
+        assert.equal(retry({ ...settings, ...change }, draft, remaining), null);
+    }
+    assert.equal(JSON.stringify({ retry }), '{}');
+});
+
+test('image preview counts attached references and context without printing credentials or addresses', async () => {
+    const { describeImageRequest } = await load('providers/view.js');
+    const profile = { id: 'a', label: 'My preset', model: 'Art', apiType: 'openai-images', endpoint: 'https://private.test', apiKey: 'PRIVATE_KEY' };
+    const settings = { ...profile, imageConnectionProfiles: [profile], activeImageConnectionProfileId: 'a',
+        references: [{ enabled: true, path: '/one' }, { enabled: false, path: '/off' }],
+        styleReferences: [{ enabled: true, path: '/two' }, { enabled: true, description: 'text only' }],
+        wardrobeEnabled: true, wardrobeSendImages: true, wardrobeAssignments: { char: { full: 'coat' } },
+        wardrobeItems: [{ id: 'coat', path: '/coat' }], contextMessages: 8, injectChatContextToImagePrompt: true };
+    const summary = describeImageRequest(settings, 2);
+    assert.match(summary, /My preset.*Art/);
+    assert.match(summary, /референсов: 3.*Контекст: 2/);
+    assert.doesNotMatch(summary, /private.test|PRIVATE_KEY|\/coat/);
+    settings.wardrobeSendImages = settings.injectChatContextToImagePrompt = false;
+    profile.label = profile.endpoint;
+    assert.match(describeImageRequest(settings, 2), /референсов: 2.*Без текста чата/);
+    assert.doesNotMatch(describeImageRequest(settings, 2), /private.test/);
+});

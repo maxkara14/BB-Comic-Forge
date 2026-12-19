@@ -1,5 +1,7 @@
 import { uniqueStrings } from '../core/strings.js';
 import { escapeHtml, option } from '../ui/html.js';
+import { getWardrobeActiveEntries } from '../wardrobe/selectors.js';
+import { getImageApiLabel } from './profiles.js';
 import { filterDraftModelNames, filterModelNamesForProvider, getKnownModelsForProvider } from './models.js';
 
 export function getModelSuggestions(settings) {
@@ -30,6 +32,27 @@ export function getActiveDraftConnectionProfile(settings) {
 
 export function getActiveImageConnectionProfile(settings) {
     return settings.imageConnectionProfiles.find(profile => profile.id === settings.activeImageConnectionProfileId) || null;
+}
+
+export function describeImageRequest(settings, messageCount) {
+    const profile = getActiveImageConnectionProfile(settings);
+    const changed = profile && ['apiType', 'endpoint', 'apiKey', 'model', 'naisteraModel'].some(key => profile[key] !== settings[key]);
+    const safeName = name => {
+        if (!name || /https?:\/\//i.test(name) || [settings.apiKey, settings.endpoint, profile?.apiKey].some(value => value && name.includes(value))) return '';
+        return name.length > 48 ? name.slice(0, 47) + '…' : name;
+    };
+    const label = safeName(profile?.label) || 'Текущие настройки';
+    const model = safeName(settings.apiType === 'naistera' ? settings.naisteraModel : settings.model);
+    const refs = [...settings.references, ...settings.styleReferences].filter(item => item.enabled && item.path).length;
+    const outfits = settings.wardrobeEnabled && settings.wardrobeSendImages
+        ? getWardrobeActiveEntries(settings).filter(entry => entry.item.path).length : 0;
+    const context = settings.injectChatContextToImagePrompt ? Math.min(messageCount, settings.contextMessages) : 0;
+    const previous = settings.apiType !== 'openai-images' && settings.previousImageCount;
+    return [
+        [label + (changed ? ' (изменён)' : ''), getImageApiLabel(settings.apiType), model].filter(Boolean).join(' · '),
+        [`Выбрано референсов: ${refs + outfits}`, context ? `Контекст: ${context} сообщ.` : 'Без текста чата',
+            previous ? `Из чата до ${previous} изобр.` : ''].filter(Boolean).join(' · '),
+    ].join('\n');
 }
 
 export function getDraftModelSuggestions(settings) {
