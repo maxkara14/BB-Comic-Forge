@@ -33,7 +33,6 @@ export function renderWardrobeModalHtml({
     tag,
     tags,
     editingId,
-    tempPath,
     visibleItems,
 }) {
     return `
@@ -60,7 +59,7 @@ export function renderWardrobeModalHtml({
                 </div>
             </div>
             ${buildWardrobeTagFiltersHtml(tags, tag)}
-            ${editingId ? buildWardrobeEditorHtml(settings, owner.id, category, editingId, tempPath) : ''}
+            ${editingId ? buildWardrobeEditorHtml(settings, owner.id, category, editingId) : ''}
             <div class="bbcf-wardrobe-items">
                 ${visibleItems.length ? visibleItems.map(item => buildWardrobeItemCardHtml(settings, owner.id, item)).join('') : '<div class="bbcf-wardrobe-empty-large"><i class="fa-solid fa-shirt"></i><span>Здесь пока пусто</span></div>'}
             </div>
@@ -129,10 +128,10 @@ function buildWardrobeItemCardHtml(settings, ownerId, item) {
     `;
 }
 
-function buildWardrobeEditorHtml(settings, ownerId, selectedCategory, editingId, tempPath) {
+function buildWardrobeEditorHtml(settings, ownerId, selectedCategory, editingId) {
     const isNew = editingId === 'new';
     const item = isNew ? null : findWardrobeItem(settings, editingId);
-    const path = item?.path || tempPath || '';
+    const path = item?.path || '';
     const assignment = settings.wardrobeAssignments[ownerId] || normalizeWardrobeAssignment();
     const allowedCategories = getAllowedWardrobeCategories(assignment.mode);
     const category = item?.category || (allowedCategories.includes(selectedCategory) ? selectedCategory : allowedCategories[0] || 'full');

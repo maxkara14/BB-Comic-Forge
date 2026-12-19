@@ -173,6 +173,8 @@ Draft sets support recurring scenarios such as action, quiet dialogue, vertical 
 
 **Automatically after a bot reply** runs the full sequence only after a normal character reply preceded by a user message. First messages, system entries, and the extension's own comics do not retrigger automation.
 
+Automatic generation prepares the page separately and replaces the manual draft only when the entire page succeeds. Errors and cancellation preserve your work. For a partial result, check the preview and retry the failed panels. If you edit your draft while images are being generated, the finished page stays in the preview for manual posting.
+
 ### Portable presets
 
 Export creates a versioned `*.bbcf-preset.json` file containing:
@@ -211,6 +213,8 @@ Regular character, NPC, and user references belong to the current context. Uploa
 **Rendering** (`Рисовка`) is part of the shared **References** (`Референсы`) settings section alongside characters and wardrobe. Examples appear as compact rows; click an example to expand its fields. Upload or paste up to three examples, describe the features to transfer and disable examples individually. They are shared across chats and excluded from portable presets. Separate instructions transfer linework, color, shading and texture; character identity, clothing, story and layout come from their respective references and the draft. Appearance and wardrobe references do not define rendering style; rendering examples do not define identity or clothing. Disable previous examples when changing rendering styles.
 
 The wardrobe library is shared, while equipped items are saved separately for each character/chat context. Describe, tag, and edit items, then apply a complete outfit or select items by category.
+
+The editor uploads the new photo to SillyTavern for preview. **Сохранить** saves the photo and fields together. **Отмена** keeps the previous photo. The uploaded file may remain in storage.
 
 Comic Forge does not independently truncate the active reference list. It sends all successfully loaded, enabled images; the model and provider determine the actual limit.
 

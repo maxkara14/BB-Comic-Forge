@@ -198,6 +198,7 @@ export function createDraftStateController(dependencies) {
         const form = root.querySelector('#bbcf-draft-form');
         if (!form) return;
         const persist = event => {
+            root.bbcfDraftRevision = (root.bbcfDraftRevision || 0) + 1;
             if (event?.type === 'input' && !hasCommittedNumberInput(event?.target)) return;
             if (event?.type === 'change') normalizeDraftNumberInput(event?.target);
             const manualField = getDraftSyncFieldForInput(event?.target);

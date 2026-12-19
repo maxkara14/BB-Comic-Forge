@@ -1,4 +1,4 @@
-import { MAX_PANELS } from '../core/constants.js';
+import { DRAFT_SYNC_SELECTORS, MAX_PANELS } from '../core/constants.js';
 import { clampInt } from '../core/numbers.js';
 import {
     normalizeBubblePosition,
@@ -36,7 +36,7 @@ export function createAiDraftController(dependencies) {
         substituteParams,
     } = dependencies;
 
-    async function fillDraftFromAi(root, { throwErrors = false, signal = null, instruction = '', target = null } = {}) {
+    async function fillDraftFromAi(root, { throwErrors = false, signal = null, instruction = '', target = null, autoDefaults = null } = {}) {
         const revision = String(instruction).trim();
         const original = readDraftFromModal(root);
         const api = getSettings().draftConnectionMode;
@@ -51,7 +51,7 @@ export function createAiDraftController(dependencies) {
         }
         try {
             throwIfAborted(signal);
-            const prompt = buildDraftPrompt(root) + (revision ? `\n\nRevise the current comic draft according to the user's request below. Use the chat context to select the requested moment, including a later part of the same message if requested. Preserve unaffected details and character continuity. Return the COMPLETE updated draft in the original JSON schema, not a patch. Use empty arrays for removed bubbles, inserts or SFX. The current editor fields below contain plain text and pipe-separated lines. Do not generate an image.\n\nCurrent draft:\n${JSON.stringify(original)}\n\nUser revision request:\n${revision}` : '');
+            const prompt = buildDraftPrompt(root, autoDefaults) + (revision ? `\n\nRevise the current comic draft according to the user's request below. Use the chat context to select the requested moment, including a later part of the same message if requested. Preserve unaffected details and character continuity. Return the COMPLETE updated draft in the original JSON schema, not a patch. Use empty arrays for removed bubbles, inserts or SFX. The current editor fields below contain plain text and pipe-separated lines. Do not generate an image.\n\nCurrent draft:\n${JSON.stringify(original)}\n\nUser revision request:\n${revision}` : '');
             const raw = await runCancellableDraftPrompt(prompt, signal);
             throwIfAborted(signal);
             if (target && !target(getContext())) throw createCancellationError();
@@ -63,13 +63,16 @@ export function createAiDraftController(dependencies) {
             }
             if (!root.isConnected || scope !== getSavedDraftProfileKey() || chat !== getContext().chat) throw createCancellationError();
             if (JSON.stringify(readDraftFromModal(root)) !== JSON.stringify(original)) throw new Error('Черновик изменён во время запроса. Ответ не применён; ваши правки сохранены.');
-            applyAiDraft(root, draft);
+            const fields = getAiDraftFields(draft);
+            if (autoDefaults) return { ...autoDefaults, ...fields };
+            const selectors = { ...DRAFT_SYNC_SELECTORS, title: '#bbcf-draft-title', scene: '#bbcf-draft-scene' };
+            for (const [field, value] of Object.entries(fields)) setValue(root, selectors[field], value);
             saveDraftFromModal(root);
             refreshForgeWorkflowSummary(root);
             notifySuccess(revision ? 'Черновик скорректирован. Изображение можно сгенерировать отдельно.' : 'Черновик комикса собран.');
             return true;
         } catch (error) {
-            if (!signal?.aborted && !isAbortError(error)) dependencies.onDraftError?.(root, api, original.panelCount, error);
+            if (!signal?.aborted && !isAbortError(error)) dependencies.onDraftError?.(root, api, autoDefaults?.panelCount ?? original.panelCount, error);
             if (throwErrors) throw error;
             if (isAbortError(error)) {
                 console.info('[BB Comic Forge] draft generation cancelled');
@@ -125,11 +128,11 @@ export function createAiDraftController(dependencies) {
         finally { signal.removeEventListener('abort', cancel); }
     }
 
-    function buildDraftPrompt(root) {
+    function buildDraftPrompt(root, autoDefaults) {
         const settings = getSettings();
         const recentChat = collectRecentChat(settings.contextMessages);
-        const panelCount = clampInt(valueOf(root, '#bbcf-draft-count'), 1, MAX_PANELS, settings.panelCount);
-        const characterLock = valueOf(root, '#bbcf-draft-lock') || settings.characterLock || '';
+        const panelCount = autoDefaults?.panelCount ?? clampInt(valueOf(root, '#bbcf-draft-count'), 1, MAX_PANELS, settings.panelCount);
+        const characterLock = autoDefaults?.characterLock ?? (valueOf(root, '#bbcf-draft-lock') || settings.characterLock || '');
         const userPersona = resolveMacroText('{{persona}}') || 'No user persona description is available.';
         const characterContext = buildCharacterMacroContext() || 'No character card context is available.';
         return String(settings.draftPrompt || DEFAULT_DRAFT_PROMPT)
@@ -286,9 +289,8 @@ export function createAiDraftController(dependencies) {
         throw new Error('generateQuietPrompt не найден в SillyTavern.');
     }
 
-    function applyAiDraft(root, draft) {
-        setValue(root, '#bbcf-draft-title', draft.title || 'Comic page');
-        setValue(root, '#bbcf-draft-scene', draft.scene || '');
+    function getAiDraftFields(draft) {
+        const fields = { title: draft.title || 'Comic page', scene: draft.scene || '' };
         const characterLock = getDraftTextField(draft, [
             'character_lock',
             'characterLock',
@@ -298,9 +300,9 @@ export function createAiDraftController(dependencies) {
             'character_notes',
             'characterNotes',
         ]);
-        if (characterLock) setValue(root, '#bbcf-draft-lock', characterLock);
+        if (characterLock) fields.characterLock = characterLock;
         if (Array.isArray(draft.panel_notes)) {
-            setValue(root, '#bbcf-draft-notes', draft.panel_notes.map((note, index) => `${index + 1}. ${note}`).join('\n'));
+            fields.panelNotes = draft.panel_notes.map((note, index) => `${index + 1}. ${note}`).join('\n');
         }
         if (Array.isArray(draft.bubbles)) {
             const bubbleText = draft.bubbles.map((bubble) => {
@@ -313,14 +315,14 @@ export function createAiDraftController(dependencies) {
                     ? `${panel}|${type}|${position}|${speaker}|${text}`
                     : `${panel}|${type}|${position}|${text}`;
             }).filter(line => line.trim()).join('\n');
-            setValue(root, '#bbcf-draft-bubbles', bubbleText);
+            fields.bubbles = bubbleText;
         }
         if (Array.isArray(draft.sfx)) {
             const sfxText = draft.sfx.map(item => `${clampInt(item?.panel, 1, MAX_PANELS, 1)}|${item?.text || ''}`).join('\n');
-            setValue(root, '#bbcf-draft-sfx', sfxText);
+            fields.sfx = sfxText;
         }
-        const inserts = draftToInsertLines(draft.inserts);
-        if (Object.hasOwn(draft, 'inserts')) setValue(root, '#bbcf-draft-inserts', inserts);
+        if (Object.hasOwn(draft, 'inserts')) fields.inserts = draftToInsertLines(draft.inserts);
+        return fields;
     }
 
     function draftToInsertLines(value) {

@@ -72,6 +72,68 @@ test('Gemini receives all images with matching role instructions through existin
     assert.deepEqual(calls[0].body.generationConfig.imageConfig, { aspectRatio: '3:4', imageSize: '2K' });
 });
 
+test('wardrobe upload belongs to one open editor and remains a preview until submit', async () => {
+    class Control {
+        constructor() { this.events = {}; this.value = ''; this.isConnected = true; this.classList = { add() {} }; }
+        addEventListener(name, fn) { this.events[name] = fn; }
+        setAttribute() {}
+        removeAttribute() {}
+        replaceWith() {}
+        querySelector() { return new Control(); }
+    }
+    let form, finish, saved = 0;
+    const body = {
+        set innerHTML(_) {
+            if (form) form.isConnected = false;
+            form = new Control();
+            const fields = new Map();
+            form.querySelector = selector => {
+                if (!fields.has(selector)) fields.set(selector, new Control());
+                return fields.get(selector);
+            };
+        },
+        querySelectorAll: () => [],
+        querySelector: selector => selector === '#bbcf-wardrobe-editor' ? form : null,
+    };
+    const state = { wardrobeOwner: 'char', wardrobeEditingId: 'a', wardrobeModal: { querySelector: () => body } };
+    const settings = { wardrobeAssignments: {}, wardrobeItems: ['a', 'b'].map(id =>
+        ({ id, name: id, path: '/old.png', category: 'full', target: 'all', tags: [] })) };
+    const { createWardrobeController } = await load('wardrobe/controller.js', {
+        document: { ...dom, getElementById: () => null },
+        fetch: () => new Promise(resolve => { finish = path => resolve({ ok: true, json: async () => ({ path }) }); }),
+    });
+    const controller = createWardrobeController({
+        state, getSettings: () => settings, getContext: () => ({ getRequestHeaders: () => ({}) }),
+        createSettingsUi() {}, saveSettingsImmediately: () => saved++, notifyError: assert.fail,
+    });
+    const field = key => form.querySelector('#bbcf-wardrobe-editor-' + key);
+    const choose = () => { field('file').files = [{}]; return field('file').events.change(); };
+    controller.renderWardrobeModal();
+    const late = choose();
+    await Promise.resolve();
+    assert.ok(form.querySelector('[type="submit"]').disabled);
+    field('cancel').events.click();
+    state.wardrobeEditingId = 'b';
+    controller.renderWardrobeModal();
+    finish('/late.png');
+    await late;
+    assert.equal(settings.wardrobeItems[1].path, '/old.png');
+    field('name').value = 'New name';
+    field('description').value = 'Keep this description';
+    const active = choose();
+    await Promise.resolve();
+    finish('/new.png');
+    await active;
+    assert.equal(saved, 0);
+    assert.equal(field('path').value, '/new.png');
+    assert.equal(settings.wardrobeItems[1].path, '/old.png');
+    form.events.submit({ preventDefault() {} });
+    assert.equal(saved, 1);
+    assert.equal(settings.wardrobeItems[1].path, '/new.png');
+    assert.equal(settings.wardrobeItems[1].name, 'New name');
+    assert.equal(settings.wardrobeItems[1].description, 'Keep this description');
+});
+
 test('reference UI saves edits, clipboard and upload, synchronizes both surfaces and preserves character profiles', async () => {
     class Control {
         constructor() { this.value = ''; this.checked = true; this.events = new Map(); this.innerHTML = ''; this.classList = { toggle() {}, remove() {} }; }

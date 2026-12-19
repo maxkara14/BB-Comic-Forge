@@ -85,6 +85,22 @@ async function harness({ reply = async () => JSON.stringify(response), mode = 's
     };
 }
 
+test('automatic drafting uses page defaults without writing into the manual editor or its profile', async () => {
+    const h = await harness();
+    const before = JSON.stringify(h.settings.savedDraftProfiles);
+    const manual = h.draftState.readDraftFromModal(h.root);
+    const autoDefaults = { ...manual, panelCount: 4, characterLock: 'Auto cast', layout: 'grid' };
+    const draft = await h.ai.fillDraftFromAi(h.root, { autoDefaults, throwErrors: true });
+    assert.equal(draft.scene, response.scene);
+    assert.equal(draft.panelCount, 4);
+    assert.equal(draft.characterLock, 'Auto cast');
+    assert.match(h.prompts[0], /Auto cast/);
+    assert.equal(draft.panelNotes, '1. Close-up of the final fight');
+    assert.equal(draft.bubbles, '');
+    assert.deepEqual(h.draftState.readDraftFromModal(h.root), manual);
+    assert.equal(JSON.stringify(h.settings.savedDraftProfiles), before);
+});
+
 test('clear and undo include character descriptions while preserving settings and later prompt edits', async () => {
     const h = await harness(), before = h.draftState.readDraftFromModal(h.root);
     const originalManual = Array.from(h.draftState.getSavedDraft().manualFields);

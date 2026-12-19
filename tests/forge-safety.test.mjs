@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createContext, SourceTextModule } from 'node:vm';
+import { createContext, runInContext, SourceTextModule } from 'node:vm';
 
 async function load(path, globals = {}) {
     const context = createContext({
@@ -369,6 +369,84 @@ test('browsing another message leaves the saved illustration untouched until edi
     chat[1].mes = 'edited';
     editor.load(1);
     assert.equal(elements.scene.value, '');
+});
+
+test('history cannot take ownership of the preview during generation, including after a redraw', () => {
+    const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+    const start = source.indexOf('function renderComicHistory(root)');
+    const state = { generating: true, pendingComic: null };
+    const show = { addEventListener(_, fn) { this.click = fn; } };
+    const card = { dataset: { bbcfHistoryId: 'old' }, querySelector: key => key.includes('preview') ? show : null };
+    const panel = { querySelectorAll: () => [card], querySelector: () => null };
+    const root = { querySelector: key => key === '#bbcf-history-panel' ? panel : null };
+    const context = createContext({
+        state, getScopedComicHistory: () => [{ id: 'old', html: '<img>' }],
+        getScopedProfileKey: () => 'A', renderComicHistoryHtml: () => '', isHistoryPreviewMode: () => false,
+        makeShareHtml: value => value, setHistoryPreviewMode() {}, updateSendToChatButton() {}, updateFloatingButton() {},
+    });
+    runInContext(source.slice(start, source.indexOf('function offerDiagnostic(', start)), context);
+    context.renderComicHistory(root);
+    assert.equal(show.disabled, true);
+    show.click();
+    assert.equal(state.pendingComic, null);
+    const result = { html: 'new page' };
+    state.pendingComic = result;
+    state.generating = false;
+    context.renderComicHistory(root);
+    assert.equal(show.disabled, false);
+    show.click();
+    assert.equal(state.pendingComic.historyId, 'old');
+    assert.equal(state.historyPreviewPreviousPendingComic, result);
+});
+
+test('looking for previous images skips plain messages without losing mixed-case HTML tags', async () => {
+    let parses = 0;
+    class DOMParser {
+        parseFromString() {
+            parses++;
+            return { querySelectorAll: () => [{ getAttribute: () => '/image.png' }] };
+        }
+    }
+    const { extractImagePathsFromHtml } = await load('comic/artifacts.js', { DOMParser });
+    for (let i = 0; i < 5000; i++) {
+        extractImagePathsFromHtml('plain text ![image](/example.png)');
+        extractImagePathsFromHtml('');
+    }
+    assert.equal(parses, 0);
+    assert.deepEqual(Array.from(extractImagePathsFromHtml('<ImG src="/image.png">')), ['/image.png']);
+    assert.equal(parses, 1);
+});
+
+test('append skips system and user messages, falls back only for implicit targets', async () => {
+    class DOMParser {
+        parseFromString(html) {
+            return { body: { innerHTML: html }, querySelectorAll: selector => selector === 'img' ? [{ getAttribute: () => '/page.png' }] : [] };
+        }
+    }
+    const { createComicChatGateway } = await load('comic/chat.js', { DOMParser });
+    const noop = () => {};
+    for (const scenario of ['normal', 'no reply', 'invalid target']) {
+        const chat = [{ mes: 'user', is_user: true }, { mes: 'system', is_system: true }];
+        if (scenario !== 'no reply') chat.unshift({ mes: 'reply' });
+        const state = { pendingComic: { html: '<img src="/page.png">' } };
+        const errors = [];
+        const gateway = createComicChatGateway({
+            state, captureOwner: () => noop, getContext: () => ({ chat, saveChat: noop }),
+            getCurrentCharacterName: () => 'Fox', readDraftFromModal: () => ({ insertMode: 'append_last' }),
+            eventSource: { emit: noop }, eventTypes: {}, addOneMessage: noop, updateMessageBlock: noop,
+            rememberComic: () => ({ id: 'page' }), renderComicHistory: noop, scheduleComicActionRefresh: noop,
+            updateFloatingButton: noop, updateSendToChatButton: noop, notifyError: e => errors.push(e), notifyInfo: noop,
+        });
+        await gateway.sendPendingComicToChat({ querySelector: () => null }, {
+            targetMessageId: scenario === 'invalid target' ? 2 : null,
+        });
+        assert.equal(chat.length, 3);
+        assert.equal(chat.find(message => message.is_system).mes, 'system');
+        assert.equal(chat.find(message => message.is_user).mes, 'user');
+        assert.equal(errors.length, scenario === 'invalid target' ? 1 : 0);
+        if (scenario === 'invalid target') assert.equal(chat[0].mes, 'reply');
+        else assert.match(chat[scenario === 'normal' ? 0 : 2].mes, /<img/);
+    }
 });
 
 test('host save retries never reinsert an image, force a write or duplicate history', async () => {

@@ -5,6 +5,7 @@ export function pendingPreview(draft, preview, result) {
     const completed = result?.completed ?? preview.querySelectorAll('img').length;
     return {
         draft, completed, failed, retry: failed ? result?.retry : undefined,
+        editorSnapshot: result?.editorSnapshot,
         html: completed ? makeShareHtml(preview.innerHTML) : '',
         previewHtml: failed ? preview.innerHTML : '',
     };
@@ -129,7 +130,8 @@ export function createComicPreviewController(dependencies) {
         } else {
             cleanupRenderedComics(preview);
             bindComicActions(preview);
-            state.pendingComic = pendingPreview(state.pendingComic?.draft || readDraftFromModal(root), preview, { retry: state.pendingComic?.retry });
+            const { draft, retry, editorSnapshot } = state.pendingComic || {};
+            state.pendingComic = pendingPreview(draft || readDraftFromModal(root), preview, { retry, editorSnapshot });
             attachForgePreviewPanelControls(root);
         }
         updateSendToChatButton(root);

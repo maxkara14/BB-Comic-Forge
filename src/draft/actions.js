@@ -23,7 +23,7 @@ export function createDraftActionsController({ runAiDraft, cancelAiDraft, isBusy
         states.set(root, state);
         const busy = () => state.pending || isBusy();
         root.querySelector('#bbcf-draft-revise-cancel').addEventListener('click', () => { if (state.pending) cancelAiDraft(); });
-        const resetUndo = () => { state.undo = null; undo.hidden = true; status.textContent = ''; };
+        const resetUndo = () => discardUndo(root);
         const showEditor = show => {
             editor.hidden = !show;
             revise.setAttribute('aria-expanded', String(show));
@@ -93,15 +93,19 @@ export function createDraftActionsController({ runAiDraft, cancelAiDraft, isBusy
         root.querySelector('#bbcf-draft-revision-text').readOnly = busy;
         root.querySelector('#bbcf-draft-revise-cancel').hidden = !state.pending || !state.revision;
     }
-    function reset(root) {
+    function discardUndo(root) {
         const state = states.get(root);
         if (!state) return;
         state.undo = null;
         root.querySelector('#bbcf-draft-clear-undo').hidden = true;
         root.querySelector('#bbcf-draft-action-status').textContent = '';
+    }
+    function reset(root) {
+        if (!states.has(root)) return;
+        discardUndo(root);
         root.querySelector('#bbcf-draft-revision').hidden = true;
         root.querySelector('#bbcf-draft-revise').setAttribute('aria-expanded', 'false');
         root.querySelector('#bbcf-draft-revision-text').value = '';
     }
-    return { bind, reset, updateBusy };
+    return { bind, discardUndo, reset, updateBusy };
 }

@@ -15,7 +15,9 @@ export function makeShareHtml(html) {
 }
 
 export function extractImagePathsFromHtml(html) {
-    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    const text = String(html || '');
+    if (!/<img\b/i.test(text)) return [];
+    const doc = new DOMParser().parseFromString(text, 'text/html');
     return Array.from(doc.querySelectorAll('img'))
         .map(img => img.getAttribute('src') || '')
         .filter(Boolean);

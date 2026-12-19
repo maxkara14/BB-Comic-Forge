@@ -31,10 +31,12 @@ export function createComicChatGateway(dependencies) {
         const checkOwner = captureOwner();
         const context = getContext();
         if (!Array.isArray(context.chat)) throw new Error('Чат не открыт.');
-        if (mode === 'append_last' && context.chat.length) {
-            const messageId = Number.isInteger(targetMessageId) ? targetMessageId : findLastCharacterMessageId(context.chat);
+        if (mode === 'append_last') {
+            const explicit = Number.isInteger(targetMessageId);
+            const messageId = explicit ? targetMessageId : context.chat.findLastIndex(isCharacterMessage);
             const message = context.chat[messageId];
-            if (message && !message.is_user) {
+            if (explicit && !isCharacterMessage(message)) throw new Error('Исходный ответ недоступен.');
+            if (isCharacterMessage(message)) {
                 message.mes = `${String(message.mes || '').trim()}\n\n${html}`.trim();
                 if (message.extra?.display_text) {
                     message.extra.display_text = `${String(message.extra.display_text || '').trim()}\n\n${html}`.trim();
@@ -68,13 +70,8 @@ export function createComicChatGateway(dependencies) {
         checkOwner();
     }
 
-    function findLastCharacterMessageId(chat) {
-        if (!Array.isArray(chat)) return -1;
-        for (let index = chat.length - 1; index >= 0; index--) {
-            const message = chat[index];
-            if (message && !message.is_user) return index;
-        }
-        return chat.length - 1;
+    function isCharacterMessage(message) {
+        return message && !message.is_user && !message.is_system;
     }
 
     async function sendPendingComicToChat(root, { targetMessageId = null } = {}) {
@@ -105,7 +102,7 @@ export function createComicChatGateway(dependencies) {
             const currentDraft = readDraftFromModal(root);
             const pendingDraft = pending.draft || {};
             const insertMode = currentDraft.insertMode || pendingDraft.insertMode || getSettings().insertMode;
-            const historyDraft = pending.fromHistory
+            const historyDraft = pending.fromHistory || pending.editorSnapshot
                 ? { ...pendingDraft, generationMode: pendingDraft.generationMode || pendingDraft.mode, insertMode }
                 : { ...pendingDraft, ...currentDraft, insertMode };
             const checkOwner = captureOwner();

@@ -76,7 +76,6 @@ export function createWardrobeController(dependencies) {
         root?.remove();
         state.wardrobeModal = null;
         state.wardrobeEditingId = null;
-        state.wardrobeTempPath = '';
         refreshSettingsUi();
         onWardrobeClose?.();
         root?.releaseFocus?.();
@@ -105,7 +104,6 @@ export function createWardrobeController(dependencies) {
             tag: state.wardrobeTag,
             tags,
             editingId: state.wardrobeEditingId,
-            tempPath: state.wardrobeTempPath,
             visibleItems,
         });
         bindWardrobeModalEvents(body);
@@ -411,7 +409,6 @@ export function createWardrobeController(dependencies) {
         });
         root.querySelector('#bbcf-wardrobe-new')?.addEventListener('click', () => {
             state.wardrobeEditingId = 'new';
-            state.wardrobeTempPath = '';
             renderWardrobeModal();
         });
         root.querySelectorAll('[data-bbcf-wardrobe-equip]').forEach(button => {
@@ -429,7 +426,6 @@ export function createWardrobeController(dependencies) {
         root.querySelectorAll('[data-bbcf-wardrobe-edit]').forEach(button => {
             button.addEventListener('click', () => {
                 state.wardrobeEditingId = button.getAttribute('data-bbcf-wardrobe-edit');
-                state.wardrobeTempPath = '';
                 renderWardrobeModal();
             });
         });
@@ -446,77 +442,90 @@ export function createWardrobeController(dependencies) {
         const form = root.querySelector('#bbcf-wardrobe-editor');
         if (!form) return;
         const fileInput = form.querySelector('#bbcf-wardrobe-editor-file');
-        form.querySelector('#bbcf-wardrobe-editor-upload')?.addEventListener('click', () => fileInput?.click());
-        form.querySelector('#bbcf-wardrobe-editor-paste')?.addEventListener('click', async event => {
-            await pasteWardrobeEditorImageFromClipboard(event.currentTarget);
-        });
-        form.addEventListener('paste', async event => {
+        const submit = form.querySelector('[type="submit"]');
+        const describe = form.querySelector('#bbcf-wardrobe-editor-describe');
+        const pathInput = form.querySelector('#bbcf-wardrobe-editor-path');
+        const editingId = state.wardrobeEditingId;
+        let selection = 0;
+        let describing = false;
+
+        // A new form is a new editing session, even when reopening the same item.
+        async function selectImage(file) {
+            const request = ++selection;
+            const current = () => form.isConnected && state.wardrobeEditingId === editingId && selection === request;
+            submit.disabled = true;
+            describe.disabled = true;
+            form.setAttribute('aria-busy', 'true');
+            try {
+                const image = file ?? await readClipboardImageFile();
+                if (!current()) return;
+                const dataUrl = await readFileAsDataUrl(image);
+                if (!current()) return;
+                const path = await saveReferenceImageToFile(dataUrl, 'wardrobe_item');
+                if (!current()) return;
+                const preview = form.querySelector('.bbcf-wardrobe-editor-preview');
+                const thumbnail = document.createElement('img');
+                thumbnail.alt = '';
+                thumbnail.src = path;
+                preview.querySelector('img, i.fa-camera').replaceWith(thumbnail);
+                preview.classList.add('has-image');
+                pathInput.value = path;
+            } catch (error) {
+                if (current()) notifyError(error?.message || 'Не удалось загрузить фото вещи.');
+            } finally {
+                if (current()) {
+                    submit.disabled = false;
+                    describe.disabled = describing || !pathInput.value;
+                    form.removeAttribute('aria-busy');
+                }
+            }
+        }
+
+        form.querySelector('#bbcf-wardrobe-editor-upload').addEventListener('click', () => fileInput.click());
+        form.querySelector('#bbcf-wardrobe-editor-paste').addEventListener('click', event =>
+            withBusyButton(event.currentTarget, '<i class="fa-solid fa-spinner fa-spin"></i><span>Вставляю...</span>', () => selectImage()));
+        form.addEventListener('paste', event => {
             const file = getImageFileFromPasteEvent(event);
             if (!file) return;
             event.preventDefault();
-            try {
-                await saveWardrobeEditorImageFile(file);
-            } catch (error) {
-                console.error('[BB Comic Forge] wardrobe paste failed', error);
-                notifyError(error?.message || String(error));
-            }
+            return selectImage(file);
         });
-        fileInput?.addEventListener('change', async () => {
+        fileInput.addEventListener('change', () => {
             const file = fileInput.files?.[0];
-            if (!file) return;
-            try {
-                const dataUrl = await readFileAsDataUrl(file);
-                const path = await saveReferenceImageToFile(dataUrl, 'wardrobe_item');
-                if (state.wardrobeEditingId && state.wardrobeEditingId !== 'new') {
-                    updateWardrobeItem(state.wardrobeEditingId, { path }, { immediate: true });
-                } else {
-                    state.wardrobeTempPath = path;
-                }
-                renderWardrobeModal();
-            } catch (error) {
-                console.error('[BB Comic Forge] wardrobe upload failed', error);
-                notifyError(error?.message || String(error));
-            } finally {
-                fileInput.value = '';
-            }
+            fileInput.value = '';
+            if (file) return selectImage(file);
         });
-        form.querySelector('#bbcf-wardrobe-editor-cancel')?.addEventListener('click', () => {
+        form.querySelector('#bbcf-wardrobe-editor-cancel').addEventListener('click', () => {
             state.wardrobeEditingId = null;
-            state.wardrobeTempPath = '';
             renderWardrobeModal();
         });
-        form.querySelector('#bbcf-wardrobe-editor-describe')?.addEventListener('click', async () => {
-            await describeWardrobeEditor(form);
+        describe.addEventListener('click', async () => {
+            const request = selection;
+            const textarea = form.querySelector('#bbcf-wardrobe-editor-description');
+            const originalText = textarea.value;
+            const category = form.querySelector('#bbcf-wardrobe-editor-category').value || 'full';
+            const current = () => form.isConnected && selection === request;
+            describing = true;
+            try {
+                const description = await withBusyButton(describe, '<i class="fa-solid fa-spinner fa-spin"></i><span>Описываю</span>',
+                    () => describeWardrobeImage(pathInput.value, category));
+                if (current() && textarea.value === originalText) {
+                    textarea.value = description;
+                    notifySuccess('Описание готово.');
+                }
+            } catch (error) {
+                if (current()) notifyError(error?.message || String(error));
+            } finally {
+                describing = false;
+                describe.disabled = submit.disabled || !pathInput.value;
+            }
         });
         form.addEventListener('submit', event => {
             event.preventDefault();
+            if (submit.disabled || !form.isConnected || state.wardrobeEditingId !== editingId) return;
             saveWardrobeEditor(form);
             renderWardrobeModal();
         });
-    }
-
-    async function pasteWardrobeEditorImageFromClipboard(button = null) {
-        try {
-            await withBusyButton(button, '<i class="fa-solid fa-spinner fa-spin"></i><span>Вставляю...</span>', async () => {
-                const file = await readClipboardImageFile();
-                await saveWardrobeEditorImageFile(file);
-            });
-        } catch (error) {
-            console.error('[BB Comic Forge] wardrobe paste failed', error);
-            notifyError(error?.message || String(error));
-        }
-    }
-
-    async function saveWardrobeEditorImageFile(file) {
-        const dataUrl = await readFileAsDataUrl(file);
-        const path = await saveReferenceImageToFile(dataUrl, 'wardrobe_item');
-        if (state.wardrobeEditingId && state.wardrobeEditingId !== 'new') {
-            updateWardrobeItem(state.wardrobeEditingId, { path }, { immediate: true });
-        } else {
-            state.wardrobeTempPath = path;
-        }
-        renderWardrobeModal();
-        return path;
     }
 
     function updateReference(id, patch, options = {}) {
@@ -541,15 +550,6 @@ export function createWardrobeController(dependencies) {
         return ref;
     }
 
-    function updateWardrobeItem(id, patch, options = {}) {
-        const settings = getSettings();
-        const item = settings.wardrobeItems.find(entry => entry.id === id);
-        if (!item) return;
-        Object.assign(item, patch);
-        if (options.immediate) void saveSettingsImmediately();
-        else saveSettings();
-    }
-
     function saveWardrobeEditor(form) {
         const settings = getSettings();
         const isNew = state.wardrobeEditingId === 'new';
@@ -559,7 +559,7 @@ export function createWardrobeController(dependencies) {
             id,
             name,
             description: String(form.querySelector('#bbcf-wardrobe-editor-description')?.value || '').trim(),
-            path: String(form.querySelector('#bbcf-wardrobe-editor-path')?.value || state.wardrobeTempPath || '').trim(),
+            path: String(form.querySelector('#bbcf-wardrobe-editor-path')?.value || '').trim(),
             category: form.querySelector('#bbcf-wardrobe-editor-category')?.value || 'full',
             target: form.querySelector('#bbcf-wardrobe-editor-target')?.value || 'all',
             tags: String(form.querySelector('#bbcf-wardrobe-editor-tags')?.value || '').split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 8),
@@ -577,7 +577,6 @@ export function createWardrobeController(dependencies) {
             settings.wardrobeItems.unshift(item);
         }
         state.wardrobeEditingId = null;
-        state.wardrobeTempPath = '';
         void saveSettingsImmediately();
         refreshSettingsUi();
     }
@@ -638,36 +637,6 @@ export function createWardrobeController(dependencies) {
         persistWardrobeAssignments(settings);
         saveSettings();
         refreshSettingsUi();
-    }
-
-    async function describeWardrobeEditor(form) {
-        const button = form.querySelector('#bbcf-wardrobe-editor-describe');
-        const textarea = form.querySelector('#bbcf-wardrobe-editor-description');
-        const path = String(form.querySelector('#bbcf-wardrobe-editor-path')?.value || state.wardrobeTempPath || '').trim();
-        const category = form.querySelector('#bbcf-wardrobe-editor-category')?.value || 'full';
-        if (!path) {
-            notifyWarning('Сначала добавь картинку вещи.');
-            return;
-        }
-        const originalHtml = button?.innerHTML;
-        if (button) {
-            button.disabled = true;
-            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Описываю</span>';
-        }
-        try {
-            const description = await describeWardrobeImage(path, category);
-            if (description && textarea) {
-                textarea.value = description;
-                notifySuccess('Описание готово.');
-            }
-        } catch (error) {
-            notifyError(error?.message || String(error));
-        } finally {
-            if (button) {
-                button.disabled = false;
-                button.innerHTML = originalHtml;
-            }
-        }
     }
 
     async function describeWardrobeImage(path, category) {
