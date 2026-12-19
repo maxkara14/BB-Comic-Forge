@@ -171,3 +171,168 @@ test('one panel queue uses one provider snapshot even after live settings change
     await createImageJob(settings, () => {}).generatePanelImage(panel);
     assert.deepEqual(requests[2], ['https://b.test/v1/images/generations', 'Bearer two', 'second']);
 });
+
+test('draft model requests respect inherited settings, newer requests and manual selection', async () => {
+    const { createProviderSettingsController } = await load('providers/settings.js', { document: { getElementById: () => null } });
+    const settings = { draftConnectionMode: 'openai-chat', endpoint: 'https://a.test', apiKey: 'one', draftModel: '', availableDraftModels: ['old'] };
+    const queries = [];
+    let saves = 0;
+    const controller = createProviderSettingsController({
+        getSettings: () => settings, saveSettings: () => saves++, setSettingsControlValue() {},
+        fetchJson: () => new Promise(resolve => queries.push(resolve)),
+    });
+    const request = () => controller.loadDraftModels({ silent: true });
+    const result = { data: [{ id: 'gpt-4o' }] };
+    const first = request();
+    settings.apiKey = 'two';
+    queries.shift()(result);
+    await first;
+    const second = request();
+    controller.invalidateModelRequests('draftEndpoint');
+    controller.invalidateModelRequests('draftEndpoint');
+    queries.shift()(result);
+    await second;
+    const third = request(), fourth = request();
+    queries.shift()(result);
+    queries.shift()({ data: [] });
+    await Promise.all([third, fourth]);
+    assert.equal(saves, 0);
+    assert.deepEqual(settings.availableDraftModels, ['old']);
+    const last = request();
+    settings.draftModel = 'manual';
+    queries.shift()(result);
+    await last;
+    assert.equal(settings.draftModel, 'manual');
+    assert.equal(settings.availableDraftModels[0], 'gpt-4o');
+    assert.equal(saves, 1);
+});
+
+test('quoted titles survive attribute escaping without double encoding', async () => {
+    const document = { createElement: () => ({
+        set textContent(value) { this.innerHTML = value.replaceAll('&', '&amp;').replaceAll('<', '&lt;'); },
+    }) };
+    const { escapeHtml } = await load('ui/html.js', { document });
+    assert.equal(escapeHtml('Part "A" & Бета <'), 'Part &quot;A&quot; &amp; Бета &lt;');
+    assert.equal(escapeHtml('Part A'), 'Part A');
+});
+
+test('unscoped fields are backed up once and remain separate until explicitly linked', async () => {
+    const { hydrateScopedSettings, legacyProfileChoices, linkLegacyProfile } = await load('settings/profiles.js');
+    const { buildScopedProfileKey } = await load('settings/scope.js');
+    const context = { name2: 'Fox', chatId: 'A' };
+    const scope = buildScopedProfileKey(context);
+    const settings = { savedDraft: { scene: 'before' }, characterLock: 'look' };
+    hydrateScopedSettings(settings, scope);
+    assert.equal(settings.savedDraft, null);
+    assert.equal(settings.characterLock, '');
+    const key = legacyProfileChoices(settings, context)[0].key;
+    assert.equal(key, 'legacy:unscoped');
+    assert.equal(linkLegacyProfile(settings, context, key), true);
+    hydrateScopedSettings(settings, scope);
+    assert.equal(settings.savedDraft.scene, 'before');
+    assert.equal(settings.characterLock, 'look');
+    settings.savedDraftProfiles[scope].scene = 'after';
+    hydrateScopedSettings(settings, 'other');
+    assert.equal(settings.savedDraft, null);
+    assert.equal(settings.characterLock, '');
+    assert.equal(settings.savedDraftProfiles[key].scene, 'before');
+    assert.equal(settings.characterLockProfiles[key], 'look');
+    const active = { activeSavedDraftProfileKey: 'A', savedDraft: { scene: 'working' }, activeCharacterLockProfileKey: 'A', characterLock: 'working' };
+    hydrateScopedSettings(active, 'B');
+    assert.equal(legacyProfileChoices(active, context).length, 0);
+});
+
+test('browsing another message leaves the saved illustration untouched until edited', async () => {
+    const document = { createElement: () => ({
+        set innerHTML(value) { this.content = { textContent: value }; },
+        get innerHTML() { return this.textContent; },
+    }) };
+    const { createIllustrationEditor } = await load('ui/illustration.js', { document });
+    const chat = [{ name: 'Fox', mes: 'zero' }, { name: 'Fox', mes: 'one' }];
+    const saved = { sourceId: 1, sourceKey: '1:Fox\none', scene: 'one scene' };
+    const settings = { illustrationDrafts: { A: saved }, references: [], styleReferences: [], savedStyles: [] };
+    const elements = ['scene', 'instruction', 'aspectRatio', 'stylePreset'].map(name => ({ name }));
+    for (const element of elements) elements[element.name] = element;
+    const control = { addEventListener() {} };
+    const form = { elements, querySelector: () => control, addEventListener() {} };
+    const editor = createIllustrationEditor({ querySelector: () => form }, {
+        getSettings: () => settings, getChat: () => chat, getScope: () => 'A', hashText: text => text, saveSettings: assert.fail,
+    });
+    editor.load(1);
+    assert.equal(elements.scene.value, 'one scene');
+    editor.load(0);
+    assert.equal(elements.scene.value, '');
+    editor.load(undefined, true);
+    assert.equal(elements.scene.value, '');
+    editor.load(1);
+    assert.equal(elements.scene.value, 'one scene');
+    chat[1].mes = 'edited';
+    editor.load(1);
+    assert.equal(elements.scene.value, '');
+});
+
+test('host save retries never reinsert an image, force a write or duplicate history', async () => {
+    class DOMParser {
+        parseFromString(html) {
+            return { body: { innerHTML: html }, querySelectorAll: selector => selector === 'img' ? [{ getAttribute: () => '/page.png' }] : [] };
+        }
+    }
+    const { createComicChatGateway, isCurrentInsertion } = await load('comic/chat.js', { DOMParser, document: { getElementById: () => null } });
+    for (const insertMode of ['new', 'append_last']) {
+        const state = { pendingComic: { html: '<img src="/page.png">', draft: { insertMode } } };
+        const saves = [], errors = [], history = [];
+        const context = { groupId: insertMode === 'new' ? 1 : null, chat: [{ mes: 'reply' }],
+            async saveChat(...args) { saves.push(args); if (saves.length === 1) throw Error('private response'); },
+        };
+        const noop = () => {};
+        const gateway = createComicChatGateway({
+            state, captureOwner: () => noop, getContext: () => context, getCurrentCharacterName: () => 'Fox',
+            addOneMessage: noop, cleanupRenderedComics: noop, eventSource: { emit: noop }, eventTypes: {},
+            notifyError: error => errors.push(error), notifyInfo: noop, notifySuccess: assert.fail,
+            readDraftFromModal: () => ({ insertMode }), renderComicHistory: noop,
+            rememberComic: (_, html) => { history.push(html); return { id: 'page' }; },
+            scheduleComicActionRefresh: noop, updateFloatingButton: noop, updateMessageBlock: noop,
+            updateSendToChatButton: noop, saveChat: assert.fail,
+        });
+        const send = () => gateway.sendPendingComicToChat({ querySelector: () => null });
+        await send();
+        await send();
+        await send();
+        assert.equal(errors.length, 1);
+        assert.doesNotMatch(errors[0], /private response/);
+        assert.equal(context.chat.length, insertMode === 'new' ? 2 : 1);
+        assert.equal(context.chat.at(-1).mes.split('<img').length, 2);
+        assert.equal(history.length, 1);
+        assert.deepEqual(saves, [[], [], []]);
+        assert.ok(isCurrentInsertion(context.chat, state.pendingComic.insertion));
+        context.chat[context.chat.length - 1] = { ...context.chat.at(-1) };
+        assert.equal(isCurrentInsertion(context.chat, state.pendingComic.insertion), false);
+        await send();
+        context.chat.pop();
+        await send();
+        assert.equal(saves.length, 3);
+    }
+});
+
+test('provider and malformed draft errors expose only status and compatibility hints', async () => {
+    let status = 503;
+    const marker = 'PRIVATE_MARKER';
+    const { requestJson } = await load('providers/transport.js', {
+        fetch: async () => ({ ok: status === 200, status, text: async () => marker + ' response_format images[].image_url is required' }),
+    });
+    for (status of [503, 429, 400, 200]) {
+        await assert.rejects(requestJson('https://mock.test'), error => {
+            assert.doesNotMatch(error.message + JSON.stringify(error), /PRIVATE_MARKER/);
+            if (status !== 200) {
+                assert.equal(error.apiStatus, status);
+                assert.ok(error.message.includes(String(status)));
+                assert.equal(error.hints.responseFormat, true);
+                assert.equal(error.hints.imageUrlRequired, true);
+            }
+            return true;
+        });
+    }
+    const { extractJsonObject } = await load('draft/parser.js');
+    assert.throws(() => extractJsonObject(marker), error => !error.message.includes(marker));
+    assert.equal(extractJsonObject('{"scene":"safe"}').scene, 'safe');
+});

@@ -2,7 +2,6 @@ import {
     addOneMessage,
     eventSource,
     event_types,
-    saveChat,
     saveSettings as saveSillyTavernSettings,
     substituteParams,
     updateMessageBlock,
@@ -37,7 +36,7 @@ import { createComicLightbox } from './src/comic/lightbox.js';
 import { createComicPreviewController, pendingPreview } from './src/comic/preview.js';
 import { createComicActions } from './src/comic/actions.js';
 import { createPageExporter, showSavedPageImageNotice } from './src/comic/page-export.js';
-import { createComicChatGateway } from './src/comic/chat.js';
+import { createComicChatGateway, isCurrentInsertion } from './src/comic/chat.js';
 import {
     buildComicHtml,
     buildPanelHtml,
@@ -211,6 +210,7 @@ const {
     getDraftConnectionNote,
     getDraftTavernProfileLabel,
     getSupportedTavernDraftProfiles,
+    invalidateModelRequests,
     loadDraftModels,
     loadProviderModels,
     bindImageModelPicker,
@@ -339,11 +339,9 @@ const {
     getSettings,
     notifyError: message => toastr.error(message, 'Comic Forge'),
     notifyInfo: message => toastr.info(message, 'Comic Forge'),
-    notifySuccess: message => toastr.success(message, 'Comic Forge'),
     readDraftFromModal: readActiveDraft,
     rememberComic,
     renderComicHistory,
-    saveChat,
     scheduleComicActionRefresh,
     updateFloatingButton,
     updateMessageBlock,
@@ -468,7 +466,7 @@ async function runAutoComicAfterMessage(rawMessageId, renderType, target) {
         state.generating = false;
         finishGenerationSession(controller);
         const result = await handleGenerateFromModal(root, false, job);
-        if (result?.completed && !result.failed && result === state.pendingComic && !result.sent) {
+        if (result?.completed && !result.failed && result === state.pendingComic && !result.insertion) {
             job.checkOwner();
             if (!target(SillyTavern.getContext())) {
                 toastr.info('Ответ изменился. Комикс оставлен в превью без отправки.', 'Comic Forge');
@@ -480,7 +478,7 @@ async function runAutoComicAfterMessage(rawMessageId, renderType, target) {
         if (isAbortError(error) || state.generationCancelRequested) {
             console.info('[BB Comic Forge] auto comic cancelled');
         } else {
-            console.error('[BB Comic Forge] auto comic failed', error);
+            console.error('[BB Comic Forge] auto comic failed', { apiStatus: error?.apiStatus });
             toastr.error(error?.message || String(error), 'Comic Forge');
         }
     } finally {
@@ -687,14 +685,15 @@ function bindSettingsUi(root) {
     });
     root.addEventListener('change', () => setTimeout(() => refreshSettingsDashboard(root), 0));
     root.querySelector('#bbcf-test-api')?.addEventListener('click', testApiSettings);
-    root.querySelector('#bbcf-load-models')?.addEventListener('click', () => loadProviderModels({ button: root.querySelector('#bbcf-load-models') }));
-    root.querySelector('#bbcf-load-draft-models')?.addEventListener('click', async event => {
-        try {
-            await loadDraftModels({ button: event.currentTarget });
-        } catch {
-            // The controller already displayed the connection error.
-        }
-    });
+    for (const [selector, load] of [['#bbcf-load-models', loadProviderModels], ['#bbcf-load-draft-models', loadDraftModels]]) {
+        root.querySelector(selector)?.addEventListener('click', async event => {
+            try {
+                await load({ button: event.currentTarget });
+            } catch {
+                // The controller already displayed the connection error.
+            }
+        });
+    }
     root.querySelector('#bbcf-test-draft-api')?.addEventListener('click', testDraftSettings);
     root.querySelector('#bbcf-open-wardrobe')?.addEventListener('click', openWardrobeModal);
     bindWardrobeRecoveryButtons(root);
@@ -850,6 +849,7 @@ function bindSettingInput(root, selector, key, mode = 'value', after = null) {
         else if (mode === 'seconds') settings[key] = Math.max(30, Number(input.value) || 180) * 1000;
         else if (mode === 'cooldownSeconds') settings[key] = Math.max(0, Number(input.value) || 0) * 1000;
         else settings[key] = input.value;
+        invalidateModelRequests(key);
         if (key === 'characterLock') persistCharacterLockProfile(settings);
         const normalized = getSettings();
         if (mode === 'int') input.value = String(normalized[key]);
@@ -876,6 +876,7 @@ function bindSettingInput(root, selector, key, mode = 'value', after = null) {
         } else if (input.tagName === 'TEXTAREA' || input.type === 'text' || input.type === 'password') {
             const settings = getSettings();
             settings[key] = input.value;
+            invalidateModelRequests(key);
             saveSettings();
         }
         if (shouldRunAfter && typeof after === 'function') after();
@@ -934,7 +935,7 @@ function updateFloatingButton() {
     if (state.generating) {
         button.title = 'Comic Forge: генерация идёт';
         button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Comic</span>';
-    } else if (state.pendingComic?.html && !state.pendingComic.sent) {
+    } else if (state.pendingComic?.html && !state.pendingComic.insertion) {
         button.title = 'Comic Forge: изображение готово';
         button.innerHTML = '<i class="fa-solid fa-circle-check"></i><span>Comic</span>';
     } else {
@@ -942,7 +943,7 @@ function updateFloatingButton() {
         button.innerHTML = '<i class="fa-solid fa-book-open"></i><span>Comic</span>';
     }
     button.classList.toggle('bbcf-generating', state.generating);
-    button.classList.toggle('bbcf-ready', Boolean(state.pendingComic?.html && !state.pendingComic.sent));
+    button.classList.toggle('bbcf-ready', Boolean(state.pendingComic?.html && !state.pendingComic.insertion));
     button.classList.toggle('bbcf-chat-launcher', useChatLauncher);
     placeChatLauncherButton(button, host, wrapper);
 }
@@ -1085,8 +1086,13 @@ function selectEditor(root, kind, messageId) {
     }
     state.editorKind = root.dataset.kind = kind;
     if (art) {
-        root.artEditor.load(messageId);
-        if (state.pendingComic?.draft?.sourceKey !== root.artEditor.read().sourceKey) state.pendingComic = null;
+        root.artEditor.load(messageId, switching);
+        const draft = root.artEditor.read();
+        const pending = state.pendingComic;
+        // Appending an illustration to its source changes the source hash, but the save is still retryable.
+        const appended = pending?.insertion && pending.draft?.sourceId === draft.sourceId
+            && pending.insertion.messageId === draft.sourceId && isCurrentInsertion(SillyTavern.getContext().chat, pending.insertion);
+        if (pending?.draft?.sourceKey !== draft.sourceKey && !appended) state.pendingComic = null;
     }
     root.querySelectorAll('[data-bbcf-kind]').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.bbcfKind === kind));
@@ -1130,7 +1136,6 @@ function openForgeModal(options = {}) {
     }
     root.artEditor = createIllustrationEditor(root, {
         getSettings, getScope: getScopedProfileKey, getChat: () => SillyTavern.getContext().chat || [],
-        hasLegacyDraft: settings => legacyProfileChoices(settings, SillyTavern.getContext()).some(item => item.fields.includes('illustrationDrafts')),
         hashText, saveSettings, openWardrobeModal, cancel: cancelActiveGeneration,
         onChange: () => refreshActivePrompt(root),
         onDraft: () => handleGenerateFromModal(root, true),
@@ -1319,7 +1324,7 @@ async function handleGenerateFromModal(root, draftOnly = false, job = startImage
                 state.generationCancelNotified = true;
             }
         } else {
-            console.error('[BB Comic Forge] generation failed', error);
+            console.error('[BB Comic Forge] generation failed', { apiStatus: error?.apiStatus, run: controller.bbcfRunId });
             toastr.error(error?.message || String(error), 'Comic Forge');
         }
     } finally {
@@ -1708,9 +1713,15 @@ function buildProviderPromptPreview(panel, settings) {
 function updateSendToChatButton(root) {
     const button = root?.querySelector('#bbcf-send-to-chat');
     if (!button) return;
-    const canSend = Boolean(state.pendingComic?.html && !state.pendingComic.sent);
+    const retry = Boolean(state.pendingComic?.insertion);
+    const canSend = Boolean(state.pendingComic?.html);
     button.classList.toggle('bbcf-hidden', !canSend);
-    button.disabled = state.generating || !canSend;
+    button.disabled = state.generating || state.sending || !canSend;
+    if (!state.sending) {
+        button.title = retry ? 'Повторить сохранение чата без новой вставки' : 'Отправить изображение в чат';
+        button.querySelector('span').textContent = retry ? 'Повторить сохранение' : 'Отправить в чат';
+        button.querySelector('i').className = retry ? 'fa-solid fa-floppy-disk' : 'fa-solid fa-paper-plane';
+    }
 }
 
 async function regeneratePreviewPanel(root, panelNumber, button) {
@@ -1771,7 +1782,7 @@ async function regeneratePreviewPanel(root, panelNumber, button) {
             }
         } else {
             updateProgress(root.querySelector('#bbcf-progress'), panelNumber, 'error', error?.message || 'Ошибка');
-            console.error('[BB Comic Forge] preview panel regeneration failed', error);
+            console.error('[BB Comic Forge] preview panel regeneration failed', { apiStatus: error?.apiStatus, panelNumber });
             toastr.error(error?.message || String(error), 'Comic Forge');
         }
     } finally {
@@ -1811,7 +1822,6 @@ function renderComicHistory(root) {
             state.pendingComic = {
                 draft: record,
                 html: makeShareHtml(record.html),
-                sent: false,
                 historyId: record.id,
                 savedPngPath: record.savedPngPath || '',
                 fromHistory: true,
@@ -1930,7 +1940,6 @@ async function regeneratePanel(button) {
             state.pendingComic = {
                 draft: state.pendingComic?.draft || readDraftFromModal(state.modal),
                 html: makeShareHtml(preview.innerHTML),
-                sent: false,
             };
             attachForgePreviewPanelControls(state.modal);
             updateSendToChatButton(state.modal);
@@ -1938,7 +1947,7 @@ async function regeneratePanel(button) {
         toastr.success(`Панель ${panel.number} обновлена.`, 'Comic Forge');
     } catch (error) {
         if (isAbortError(error)) return;
-        console.error('[BB Comic Forge] panel regeneration failed', error);
+        console.error('[BB Comic Forge] panel regeneration failed', { apiStatus: error?.apiStatus });
         toastr.error(error?.message || String(error), 'Comic Forge');
     } finally {
         status.remove();
@@ -1949,12 +1958,12 @@ async function regeneratePanel(button) {
 async function testApiSettings() {
     try {
         validateGenerationSettings();
-        const models = await loadProviderModels({ button: document.querySelector('#bbcf-test-api'), silent: true });
-        const modelText = models.length ? ` Доступно моделей: ${models.length}.` : '';
-        toastr.success(`Подключение выглядит рабочим.${modelText}`, 'Comic Forge');
     } catch (error) {
         toastr.error(error?.message || String(error), 'Comic Forge');
+        return;
     }
+    // Let the controller report only requests that still belong to the selected profile.
+    await loadProviderModels({ button: document.querySelector('#bbcf-test-api') }).catch(() => {});
 }
 
 async function testDraftSettings() {

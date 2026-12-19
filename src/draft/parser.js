@@ -1,4 +1,4 @@
-import { stripHtmlForError, uniqueStrings } from '../core/strings.js';
+import { uniqueStrings } from '../core/strings.js';
 
 export function extractJsonObject(raw) {
     const text = String(raw || '').trim();
@@ -19,8 +19,7 @@ export function extractJsonObject(raw) {
             }
         }
     }
-    const sample = stripHtmlForError(text).slice(0, 220);
-    throw new Error(`Модель не вернула пригодный JSON для черновика. Первые символы ответа: ${sample || 'пусто'}`);
+    throw new Error('Модель не вернула пригодный JSON для черновика. Повтори запрос.');
 }
 
 function extractCodeFenceBodies(text) {

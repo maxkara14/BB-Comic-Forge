@@ -60,6 +60,12 @@ export function hydrateScopedSettings(settings, profileKey) {
         settings.characterLockProfiles = {};
         dirty = true;
     }
+    // Only unowned, pre-profile values qualify. Never back up a live chat's working copy.
+    if (!settings.activeCharacterLockProfileKey && !Object.keys(settings.characterLockProfiles).length
+        && typeof settings.characterLock === 'string' && settings.characterLock.trim()) {
+        settings.characterLockProfiles[LEGACY_UNSCOPED_PROFILE_KEY] = settings.characterLock;
+        dirty = true;
+    }
     if (settings.activeCharacterLockProfileKey !== profileKey) {
         settings.activeCharacterLockProfileKey = profileKey;
         dirty = true;
@@ -90,6 +96,11 @@ export function hydrateScopedSettings(settings, profileKey) {
     }
     if (!settings.savedDraftProfiles || typeof settings.savedDraftProfiles !== 'object' || Array.isArray(settings.savedDraftProfiles)) {
         settings.savedDraftProfiles = {};
+        dirty = true;
+    }
+    if (!settings.activeSavedDraftProfileKey && !Object.keys(settings.savedDraftProfiles).length
+        && settings.savedDraft && !Array.isArray(settings.savedDraft) && Object.keys(settings.savedDraft).length) {
+        settings.savedDraftProfiles[LEGACY_UNSCOPED_PROFILE_KEY] = structuredClone(settings.savedDraft);
         dirty = true;
     }
     if (settings.activeSavedDraftProfileKey !== profileKey) {

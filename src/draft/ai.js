@@ -17,7 +17,7 @@ import {
     resolveDraftApiKey,
 } from '../providers/request.js';
 import { extractTextFromChatResult, extractTextFromGeminiResult } from '../providers/responses.js';
-import { createCancellationError, isAbortError, throwIfAborted } from '../providers/transport.js';
+import { apiErrorHints, createCancellationError, isAbortError, throwIfAborted } from '../providers/transport.js';
 
 export function createAiDraftController(dependencies) {
     const {
@@ -68,13 +68,13 @@ export function createAiDraftController(dependencies) {
             notifySuccess(revision ? 'Черновик скорректирован. Изображение можно сгенерировать отдельно.' : 'Черновик комикса собран.');
             return true;
         } catch (error) {
+            if (throwErrors) throw error;
             if (isAbortError(error)) {
                 console.info('[BB Comic Forge] draft generation cancelled');
             } else {
-                console.error('[BB Comic Forge] draft generation failed', error);
+                console.error('[BB Comic Forge] draft generation failed', { apiStatus: error?.apiStatus });
                 notifyError(error?.message || String(error));
             }
-            if (throwErrors) throw error;
             return false;
         } finally {
             if (button) {
@@ -157,7 +157,7 @@ export function createAiDraftController(dependencies) {
             const resolved = String(result || '').replace(/\r/g, '').trim();
             return /\{\{[^}]+\}\}/.test(resolved) ? '' : resolved;
         } catch (error) {
-            console.warn('[BB Comic Forge] macro substitution failed', error);
+            console.warn('[BB Comic Forge] macro substitution failed');
             return '';
         }
     }
@@ -169,11 +169,16 @@ export function createAiDraftController(dependencies) {
         if (settings.draftTavernProfileId) return runTavernProfileDraftPrompt(prompt, settings, signal);
         throwIfAborted(signal);
         // Quiet prompts include the live chat, even messages after the selected moment.
-        const result = isolated && typeof getContext().generateRaw === 'function'
-            ? await getContext().generateRaw({ prompt, trimNames: false })
-            : await runQuietPrompt(prompt);
-        throwIfAborted(signal);
-        return result;
+        try {
+            const result = isolated && typeof getContext().generateRaw === 'function'
+                ? await getContext().generateRaw({ prompt, trimNames: false })
+                : await runQuietPrompt(prompt);
+            throwIfAborted(signal);
+            return result;
+        } catch (error) {
+            if (isAbortError(error) || signal?.aborted) throw createCancellationError();
+            throw new Error('SillyTavern не смог получить черновик. Проверь подключение модели.');
+        }
     }
 
     async function runTavernProfileDraftPrompt(prompt, settings, signal = null) {
@@ -200,8 +205,7 @@ export function createAiDraftController(dependencies) {
             return text;
         } catch (error) {
             if (isAbortError(error) || isAbortError(error?.cause)) throw createCancellationError();
-            const cause = error?.cause;
-            throw new Error(cause?.message || error?.message || String(error));
+            throw new Error('Не удалось получить черновик через выбранный профиль SillyTavern.');
         }
     }
 
@@ -231,7 +235,7 @@ export function createAiDraftController(dependencies) {
                 signal,
             });
         } catch (error) {
-            if (!/response_format|json_object/i.test(error?.message || '')) throw error;
+            if (!apiErrorHints(error).responseFormat) throw error;
             const fallbackBody = { ...body };
             delete fallbackBody.response_format;
             result = await fetchJson(`${normalizeOpenAiBase(endpoint)}/chat/completions`, {

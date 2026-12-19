@@ -28,11 +28,16 @@ import {
     getProviderNote,
 } from './view.js';
 import { option } from '../ui/html.js';
+import { apiErrorHints } from './transport.js';
 import { createImageModelPicker } from '../ui/model-picker.js';
 import { getImageParameterMode, getImageQualityOptions, GROK_ASPECT_RATIOS, IMAGE_ASPECT_RATIOS, normalizeImageParameterSettings } from './image-options.js';
 
 export function createProviderSettingsController(dependencies) {
     let modelRequestId = 0;
+    let draftModelRequestId = 0;
+    const imageKeys = ['apiType', 'endpoint', 'apiKey', 'activeImageConnectionProfileId'];
+    const draftKeys = ['draftConnectionMode', 'draftEndpoint', 'draftApiKey', 'activeDraftConnectionProfileId'];
+
     const {
         ConnectionManagerRequestService,
         fetchJson,
@@ -46,6 +51,16 @@ export function createProviderSettingsController(dependencies) {
         setSettingsControlValue,
         updateSelectOptions,
     } = dependencies;
+
+    function invalidateModelRequests(key) {
+        if (imageKeys.includes(key)) {
+            modelRequestId++;
+            const settings = getSettings();
+            if (!settings.draftEndpoint || !settings.draftApiKey) draftModelRequestId++;
+        } else if (draftKeys.includes(key)) {
+            draftModelRequestId++;
+        }
+    }
 
     function syncProviderRows() {
         const settings = getSettings();
@@ -90,6 +105,7 @@ export function createProviderSettingsController(dependencies) {
     }
 
     function applyImageConnectionProfile(root = document.getElementById(SETTINGS_ID)) {
+        invalidateModelRequests('activeImageConnectionProfileId');
         const settings = getSettings();
         const selectedId = String(root?.querySelector('#bbcf-image-connection-profile')?.value || '');
         const profile = settings.imageConnectionProfiles.find(item => item.id === selectedId);
@@ -234,6 +250,7 @@ export function createProviderSettingsController(dependencies) {
     }
 
     function applyDraftConnectionProfile(root = document.getElementById(SETTINGS_ID)) {
+        invalidateModelRequests('activeDraftConnectionProfileId');
         const settings = getSettings();
         const selectedId = String(root?.querySelector('#bbcf-draft-connection-profile')?.value || '');
         const profile = settings.draftConnectionProfiles.find(item => item.id === selectedId);
@@ -355,6 +372,7 @@ export function createProviderSettingsController(dependencies) {
         const settings = getSettings();
         const requestId = ++modelRequestId;
         const requestSettings = { ...settings };
+        const stale = current => requestId !== modelRequestId || imageKeys.some(key => current[key] !== requestSettings[key]);
         const previousHtml = button?.innerHTML;
         if (button) {
             button.disabled = true;
@@ -364,7 +382,7 @@ export function createProviderSettingsController(dependencies) {
             if (!settings.apiKey && settings.apiType !== 'naistera') throw new Error('API key не настроен.');
             const models = await fetchProviderModels(requestSettings);
             const current = getSettings();
-            if (requestId !== modelRequestId || ['apiType', 'endpoint', 'apiKey', 'activeImageConnectionProfileId'].some(key => current[key] !== requestSettings[key])) return [];
+            if (stale(current)) return [];
             current.availableModels = models.length ? models : getKnownModelsForProvider(current.apiType);
             if (!current.model && current.model === requestSettings.model && current.availableModels.length) current.model = current.availableModels[0];
             saveSettings();
@@ -375,6 +393,7 @@ export function createProviderSettingsController(dependencies) {
             }
             return current.availableModels;
         } catch (error) {
+            if (stale(getSettings())) return [];
             if (!silent) notifyError(error?.message || String(error));
             throw error;
         } finally {
@@ -386,7 +405,10 @@ export function createProviderSettingsController(dependencies) {
     }
 
     async function loadDraftModels({ button = null, silent = false } = {}) {
-        const settings = getSettings();
+        const settings = { ...getSettings() };
+        const requestId = ++draftModelRequestId;
+        const keys = settings.draftEndpoint && settings.draftApiKey ? draftKeys : [...draftKeys, ...imageKeys];
+        const stale = current => requestId !== draftModelRequestId || keys.some(key => current[key] !== settings[key]);
         const previousHtml = button?.innerHTML;
         if (settings.draftConnectionMode === 'sillytavern') {
             if (!silent) notifyInfo('Для этого режима используется модель SillyTavern.');
@@ -398,19 +420,24 @@ export function createProviderSettingsController(dependencies) {
         }
         try {
             const models = await fetchDraftModels(settings);
-            settings.availableDraftModels = models;
-            if (!settings.draftModel && settings.availableDraftModels.length) settings.draftModel = settings.availableDraftModels[0];
+            const current = getSettings();
+            if (stale(current)) return [];
+            if (!models.length) {
+                if (!silent) notifyInfo('Список моделей недоступен. Модель можно вписать вручную.');
+                return [];
+            }
+            current.availableDraftModels = models;
+            if (!current.draftModel && current.draftModel === settings.draftModel) {
+                current.draftModel = models[0];
+                setSettingsControlValue(document.getElementById(SETTINGS_ID), '#bbcf-draft-model', current.draftModel);
+            }
             saveSettings();
             syncDraftConnectionRows();
             syncDraftConnectionProfileUi();
-            if (!silent) {
-                const message = settings.availableDraftModels.length
-                    ? `Черновик подключён. Моделей: ${settings.availableDraftModels.length}.`
-                    : 'Список моделей недоступен. Модель можно вписать вручную.';
-                notifySuccess(message);
-            }
-            return settings.availableDraftModels;
+            if (!silent) notifySuccess(`Черновик подключён. Моделей: ${models.length}.`);
+            return models;
         } catch (error) {
+            if (stale(getSettings())) return [];
             if (!silent) notifyError(error?.message || String(error));
             throw error;
         } finally {
@@ -469,7 +496,7 @@ export function createProviderSettingsController(dependencies) {
     }
 
     function isUnsupportedModelListError(error) {
-        return /\bAPI (404|405|501)\b|method not allowed|not found|cannot get|unsupported/i.test(error?.message || '');
+        return [404, 405, 501].includes(error?.apiStatus) || apiErrorHints(error).modelListUnsupported;
     }
 
     return {
@@ -482,6 +509,7 @@ export function createProviderSettingsController(dependencies) {
         getDraftConnectionNote,
         getDraftTavernProfileLabel,
         getSupportedTavernDraftProfiles,
+        invalidateModelRequests,
         loadDraftModels,
         loadProviderModels,
         saveDraftConnectionProfile,

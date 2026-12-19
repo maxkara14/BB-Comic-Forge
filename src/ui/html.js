@@ -26,5 +26,6 @@ export function decodeJsonAttr(value) {
 export function escapeHtml(value) {
     const div = document.createElement('div');
     div.textContent = String(value ?? '');
-    return div.innerHTML;
+    // The same escaped values are used in both text nodes and quoted attributes.
+    return div.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }

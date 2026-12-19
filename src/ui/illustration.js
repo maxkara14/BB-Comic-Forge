@@ -46,20 +46,22 @@ export function renderIllustrationForm() {
     </form>`;
 }
 
-export function createIllustrationEditor(root, { getSettings, getScope, getChat, hasLegacyDraft, hashText, saveSettings, openWardrobeModal, onChange, onDraft, onGenerate, cancel }) {
+export function createIllustrationEditor(root, { getSettings, getScope, getChat, hashText, saveSettings, openWardrobeModal, onChange, onDraft, onGenerate, cancel }) {
     const form = root.querySelector('#bbcf-illustration-form');
     const ai = form.querySelector('#bbcf-art-ai');
     const status = form.querySelector('#bbcf-art-status');
     const submit = form.querySelector('[type=submit]');
     let scope, base, source;
 
-    function load(messageId) {
+    // Browsing another message is temporary until the first edit or a successful AI draft.
+    function load(messageId, resume = false) {
         const settings = getSettings();
+        const viewedId = resume && scope === getScope() ? source?.id : null;
         scope = getScope();
         const saved = settings.illustrationDrafts?.[scope];
         const chat = getChat();
-        source = getIllustrationSource(chat, messageId ?? saved?.sourceId, hashText);
-        if (messageId == null && saved?.sourceKey && source?.key !== saved.sourceKey) {
+        source = getIllustrationSource(chat, messageId ?? viewedId ?? saved?.sourceId, hashText);
+        if (messageId == null && viewedId == null && saved?.sourceKey && source?.key !== saved.sourceKey) {
             source = getIllustrationSource(chat, null, hashText);
         }
         base = illustrationDraft(settings, saved, source);
@@ -74,8 +76,6 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         form.querySelector('.bbcf-form-content').scrollTop = 0;
         refreshReferences();
         updateBusy(false);
-        // Leave the slot available for manual recovery until the first edit.
-        if (messageId != null && (saved || !hasLegacyDraft?.(settings))) save();
     }
 
     function refreshFormat() {

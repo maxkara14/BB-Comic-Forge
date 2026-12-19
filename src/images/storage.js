@@ -25,13 +25,7 @@ export async function uploadGeneratedImage(dataUrl, panelNumber = 0, signal = nu
             filename,
         }),
     });
-    if (!response.ok) {
-        const raw = await response.text().catch(() => '');
-        throw new Error(raw || `Upload failed: ${response.status}`);
-    }
-    const result = await response.json();
-    if (!result?.path) throw new Error('Upload response did not contain image path.');
-    return result.path;
+    return readUploadPath(response);
 }
 
 export async function uploadReferenceImage(dataUrl, slotId, dependencies = {}) {
@@ -52,11 +46,12 @@ export async function uploadReferenceImage(dataUrl, slotId, dependencies = {}) {
             filename: `bbcf_ref_${safeSlot}_${timestamp}`,
         }),
     });
-    if (!response.ok) {
-        const raw = await response.text().catch(() => '');
-        throw new Error(raw || `Upload failed: ${response.status}`);
-    }
-    const result = await response.json();
+    return readUploadPath(response);
+}
+
+async function readUploadPath(response) {
+    if (!response.ok) throw new Error(`Не удалось загрузить изображение. HTTP ${response.status}.`);
+    const result = await response.json().catch(() => null);
     if (!result?.path) throw new Error('Upload response did not contain image path.');
     return result.path;
 }

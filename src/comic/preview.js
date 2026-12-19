@@ -4,7 +4,7 @@ export function pendingPreview(draft, preview, result) {
     const failed = result?.failed ?? preview.querySelectorAll('.bbcf-panel-error').length;
     const completed = result?.completed ?? preview.querySelectorAll('img').length;
     return {
-        draft, completed, failed, sent: false,
+        draft, completed, failed,
         html: completed ? makeShareHtml(preview.innerHTML) : '',
         previewHtml: failed ? preview.innerHTML : '',
     };
@@ -39,7 +39,7 @@ export function createComicPreviewController(dependencies) {
         const pending = isHistoryPreviewMode(root) ? state.historyPreviewPreviousPendingComic : state.pendingComic;
         state.pendingComic = pending || null;
         state.historyPreviewPreviousPendingComic = null;
-        if ((pending?.previewHtml || pending?.html) && !pending.sent) {
+        if (pending?.previewHtml || pending?.html) {
             preview.innerHTML = pending.previewHtml || pending.html;
             preview.querySelectorAll('.bbcf-comic-action').forEach(button => button.remove());
             preview.querySelectorAll('[data-bbcf-bound]').forEach(button => button.removeAttribute('data-bbcf-bound'));

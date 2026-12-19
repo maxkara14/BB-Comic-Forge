@@ -12,7 +12,7 @@ import {
     extractImageFromChatResponse,
     parseImageDataUrl,
 } from './responses.js';
-import { throwIfAborted } from './transport.js';
+import { apiErrorHints, throwIfAborted } from './transport.js';
 import { referenceLogDetails } from '../generation/reference-log.js';
 
 export function createImageProviderGenerator(dependencies) {
@@ -118,9 +118,7 @@ export function createImageProviderGenerator(dependencies) {
         try {
             result = await request(body, images.length ? 'grok-edit' : 'grok-generation');
         } catch (error) {
-            const details = `${error?.apiBody || ''} ${error?.message || ''}`;
-            const requiresImageUrl = /images(?:\[\]|\[\d+\])\.image_url\b[^\r\n]*?(?:required|missing)/i.test(details);
-            if (!images.length || Number(error?.apiStatus) !== 400 || !requiresImageUrl) throw error;
+            if (!images.length || Number(error?.apiStatus) !== 400 || !apiErrorHints(error).imageUrlRequired) throw error;
             throwIfAborted(signal);
             const { image: _image, images: _images, ...options } = body;
             result = await request({ ...options, images: images.map(image => ({ image_url: image.url })) }, 'grok-edit-image-url');
@@ -131,14 +129,7 @@ export function createImageProviderGenerator(dependencies) {
     function isOpenAiImageEditUnsupported(error) {
         const status = Number(error?.apiStatus);
         if ([404, 405, 501].includes(status)) return true;
-        if (status !== 400) return false;
-        const details = `${error?.apiBody || ''} ${error?.message || ''}`.toLowerCase();
-        const unsupportedEditPatterns = [
-            /(?:unsupported|not supported|unknown|not found|unavailable|no route|cannot post).*?(?:images\/edits|image edit(?:ing)?|image input|endpoint|route)/i,
-            /(?:images\/edits|image edit(?:ing)?|image input|endpoint|route).*?(?:unsupported|not supported|unknown|not found|unavailable|no route)/i,
-            /model.*?(?:does not|doesn't|is not).*?support(?:ed)?.*?(?:edit|image input)/i,
-        ];
-        return unsupportedEditPatterns.some(pattern => pattern.test(details));
+        return status === 400 && apiErrorHints(error).editUnsupported;
     }
 
     async function referenceToImageFile(reference, index) {

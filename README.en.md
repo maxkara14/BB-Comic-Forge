@@ -89,7 +89,7 @@ Click the image icon on a character or user message to open the workshop directl
 
 Choose a style and aspect ratio, optionally describe the moment to emphasize, then click **Создать иллюстрацию**. If the scene description is empty, AI drafts it from the selected message and preceding context. Use **Черновик из чата** to inspect the draft first. Edit the description manually or ask AI to revise it.
 
-Each chat has separate comic and illustration drafts. Choosing another message resets the illustration description and direction. Both modes share references, wardrobe, history and connections. The illustration format overrides profile dimensions. Automatic generation still creates comics.
+Each chat has separate comic and illustration drafts. Opening another message shows empty description and direction fields. Return to the previous message to resume your work. The first edit or a successful AI draft replaces the saved illustration draft. Both modes share references, wardrobe, history and connections. The illustration format overrides profile dimensions. Automatic generation still creates comics.
 
 ## 🚀 Quick start
 
@@ -227,6 +227,8 @@ History does not save every experimental generation. An entry is created only wh
 
 History holds up to 24 entries across all contexts and displays only the current context's work. Open an image, send it to chat, delete an entry, or clear the list from history.
 
+After adding an image, Comic Forge asks SillyTavern to save the chat. The host does not confirm the write to disk. If saving fails, click **Повторить сохранение** in the same preview. Retrying saves the chat without adding a second message or image.
+
 Retry failed panels in the preview or manually send the finished panels. Automatic posting and PNG export require a complete page. Switching chats cancels generation. Connection changes apply to the next run.
 
 ### Connecting an older profile
@@ -234,6 +236,8 @@ Retry failed panels in the preview or manually send the finished panels. Automat
 Open the intended chat and expand **Поведение расширения** in Comic Forge settings. If older data is available, choose a profile, click **Подключить старый профиль** and confirm. Older versions could shorten different chat names to the same identifier, so profiles are never connected automatically.
 
 Linking copies only missing sections and leaves the originals intact. Link before creating a new draft if possible. Older history entries can be viewed or sent again. Clearing the current chat's history leaves them intact. The shared 24-entry limit still applies.
+
+For versions predating profiles, Comic Forge keeps a backup of the old draft and character description under **Без привязки**. Linking the backup to a chat requires manual confirmation.
 
 ## 🔒 Storage and privacy
 

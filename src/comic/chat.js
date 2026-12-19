@@ -1,6 +1,11 @@
 import { MODULE_NAME } from '../core/constants.js';
 import { extractImagePathsFromHtml, makeShareHtml } from './artifacts.js';
 
+export function isCurrentInsertion(chat, insertion) {
+    const { messageId, message, html } = insertion;
+    return chat?.[messageId] === message && typeof message.mes === 'string' && message.mes.includes(html);
+}
+
 export function createComicChatGateway(dependencies) {
     const {
         state,
@@ -14,18 +19,16 @@ export function createComicChatGateway(dependencies) {
         getSettings,
         notifyError,
         notifyInfo,
-        notifySuccess,
         readDraftFromModal,
         rememberComic,
         renderComicHistory,
-        saveChat,
         scheduleComicActionRefresh,
         updateFloatingButton,
         updateMessageBlock,
         updateSendToChatButton,
     } = dependencies;
 
-    async function insertComicIntoChat(html, mode = 'new', targetMessageId = null) {
+    async function insertComicIntoChat(html, mode, targetMessageId, onInserted) {
         const checkOwner = captureOwner();
         const context = getContext();
         if (!Array.isArray(context.chat)) throw new Error('Чат не открыт.');
@@ -37,12 +40,12 @@ export function createComicChatGateway(dependencies) {
                 if (message.extra?.display_text) {
                     message.extra.display_text = `${String(message.extra.display_text || '').trim()}\n\n${html}`.trim();
                 }
+                onInserted(messageId, message);
                 updateMessageBlock(messageId, message);
                 cleanupRenderedComics(document.getElementById('chat') || document.body);
                 await eventSource.emit(eventTypes.MESSAGE_UPDATED, messageId);
                 checkOwner();
-                await saveCurrentChat(context);
-                return messageId;
+                return;
             }
         }
         const message = {
@@ -57,14 +60,13 @@ export function createComicChatGateway(dependencies) {
         };
         context.chat.push(message);
         const messageId = context.chat.length - 1;
+        onInserted(messageId, message);
         await eventSource.emit(eventTypes.MESSAGE_RECEIVED, messageId);
         checkOwner();
         addOneMessage(message);
         cleanupRenderedComics(document.getElementById('chat') || document.body);
         await eventSource.emit(eventTypes.CHARACTER_MESSAGE_RENDERED, messageId);
         checkOwner();
-        await saveCurrentChat(context);
-        return messageId;
     }
 
     function findLastCharacterMessageId(chat) {
@@ -77,72 +79,89 @@ export function createComicChatGateway(dependencies) {
     }
 
     async function sendPendingComicToChat(root, { targetMessageId = null } = {}) {
-        if (state.sending) return;
+        if (state.sending || state.generating) return;
         if (!state.pendingComic?.html) {
             notifyInfo('Сначала сгенерируй изображение в кузнице.');
             return;
         }
         const button = root.querySelector('#bbcf-send-to-chat');
         const previousHtml = button?.innerHTML;
+        const pending = state.pendingComic;
         try {
             state.sending = true;
             if (button) {
                 button.disabled = true;
-                button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Отправляю...</span>';
+                button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Сохраняю...</span>';
             }
-            const previewHtml = root.querySelector('#bbcf-preview-content')?.innerHTML || state.pendingComic.html;
+            if (pending.insertion) {
+                await saveInsertion(root, pending);
+                return;
+            }
+            const previewHtml = root.querySelector('#bbcf-preview-content')?.innerHTML || pending.html;
             const html = makeShareHtml(previewHtml);
             if (!extractImagePathsFromHtml(html).length) {
                 notifyInfo('Нет готовых изображений для отправки.');
                 return;
             }
             const currentDraft = readDraftFromModal(root);
-            const pending = state.pendingComic;
             const pendingDraft = pending.draft || {};
             const insertMode = currentDraft.insertMode || pendingDraft.insertMode || getSettings().insertMode;
-            const historyDraft = state.pendingComic.fromHistory
+            const historyDraft = pending.fromHistory
                 ? { ...pendingDraft, generationMode: pendingDraft.generationMode || pendingDraft.mode, insertMode }
                 : { ...pendingDraft, ...currentDraft, insertMode };
             const checkOwner = captureOwner();
-            const messageId = await insertComicIntoChat(html, insertMode, targetMessageId);
-            checkOwner();
-            if (state.pendingComic !== pending) return;
-            const record = rememberComic(historyDraft, html, {
-                historyId: state.pendingComic.historyId,
-                messageId,
+            // Record the local insertion before host hooks can fail. Retry only the save.
+            await insertComicIntoChat(html, insertMode, targetMessageId, (messageId, message) => {
+                pending.html = html;
+                pending.insertion = { messageId, message, html, checkOwner, historyDraft, recorded: false };
             });
-            state.lastComic = record;
-            state.pendingComic = { ...state.pendingComic, html, sent: true, historyId: record.id };
-            renderComicHistory(root);
+            checkOwner();
             scheduleComicActionRefresh();
-            updateSendToChatButton(root);
-            updateFloatingButton();
-            notifySuccess(historyDraft.generationMode === 'illustration' ? 'Иллюстрация добавлена в чат.' : 'Комикс добавлен в чат.');
+            await saveInsertion(root, pending);
         } catch (error) {
             if (error?.name === 'AbortError') return;
-            console.error('[BB Comic Forge] chat send failed', error);
-            notifyError(error?.message || String(error));
+            notifyError(pending.insertion
+                ? 'Изображение уже добавлено. Не удалось завершить сохранение. Повтори сохранение без повторной вставки.'
+                : 'Не удалось добавить изображение в чат.');
         } finally {
             state.sending = false;
             if (button) {
                 button.disabled = false;
                 button.innerHTML = previousHtml;
             }
+            updateSendToChatButton(root);
+            updateFloatingButton();
         }
     }
 
-    async function saveCurrentChat(context = getContext()) {
-        const checkOwner = captureOwner();
-        if (typeof context.saveChat === 'function') {
-            try {
-                await context.saveChat();
-                return;
-            } catch (error) {
-                console.warn('[BB Comic Forge] context.saveChat failed, trying exported saveChat', error);
-            }
-        }
+    async function saveInsertion(root, pending) {
+        const { checkOwner, messageId, html, historyDraft } = pending.insertion;
         checkOwner();
-        await saveChat({ force: true });
+        const context = getContext();
+        if (!isCurrentInsertion(context.chat, pending.insertion)) {
+            notifyInfo('Сообщение изменилось. Повторное сохранение отменено.');
+            return;
+        }
+        await saveCurrentChat(context);
+        checkOwner();
+        if (state.pendingComic !== pending || !isCurrentInsertion(getContext().chat, pending.insertion)) return;
+        // SillyTavern resolves even on timeout. History tracks insertion, not disk persistence.
+        if (!pending.insertion.recorded) {
+            const record = rememberComic(historyDraft, html, { historyId: pending.historyId, messageId });
+            pending.historyId = record.id;
+            pending.insertion.recorded = true;
+            renderComicHistory(root);
+        }
+        notifyInfo('Изображение в чате. SillyTavern получил запрос на сохранение, но не подтверждает запись.');
+    }
+
+    async function saveCurrentChat(context) {
+        if (typeof context.saveChat !== 'function') throw new Error('Сохранение чата недоступно.');
+        try {
+            await context.saveChat();
+        } catch {
+            throw new Error('SillyTavern не смог сохранить чат.');
+        }
     }
 
     async function replacePanelHtmlInChat(figure, oldOuterHtml) {

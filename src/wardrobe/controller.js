@@ -279,11 +279,8 @@ export function createWardrobeController(dependencies) {
                 sortOrder: 'desc',
             }),
         });
-        if (!response.ok) {
-            const raw = await response.text().catch(() => '');
-            throw new Error(raw || `Reference image scan failed: ${response.status}`);
-        }
-        const files = await response.json();
+        if (!response.ok) throw new Error(`Не удалось получить список референсов. HTTP ${response.status}.`);
+        const files = await response.json().catch(() => { throw new Error('Некорректный список референсов.'); });
         return (Array.isArray(files) ? files : [])
             .map(file => normalizeStoredImagePath(`/user/images/bbcf_refs/${file}`))
             .filter(isBbcfReferencePath);
