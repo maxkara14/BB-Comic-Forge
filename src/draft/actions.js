@@ -1,5 +1,6 @@
 // Revision edits the current draft; clearing removes its content and is undoable.
 const CONTENT_FIELDS = {
+    panelTags: '#bbcf-draft-panel-tags',
     scene: '#bbcf-draft-scene',
     characterLock: '#bbcf-draft-lock',
     panelNotes: '#bbcf-draft-notes',

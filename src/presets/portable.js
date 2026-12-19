@@ -63,6 +63,8 @@ export function normalizePortablePreset(raw) {
             panelCount: clampInt(recipe.panelCount, 1, MAX_PANELS, DEFAULT_SETTINGS.panelCount),
             draftPrompt: cleanText(recipe.draftPrompt || DEFAULT_DRAFT_PROMPT, 50000),
             customPrompt: cleanText(recipe.customPrompt, 20000),
+            promptFormat: recipe.promptFormat === 'danbooru' ? 'danbooru' : 'text',
+            styleTags: cleanText(recipe.styleTags, 20000),
             negativePrompt: cleanText(recipe.negativePrompt ?? DEFAULT_NEGATIVE_PROMPT, 20000),
         },
         style: {

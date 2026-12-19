@@ -63,6 +63,8 @@ export function normalizeDraftPromptPresets(rawPresets) {
             panelCount: clampInt(preset.panelCount, 1, MAX_PANELS, DEFAULT_SETTINGS.panelCount),
             layout: String(preset.layout || DEFAULT_SETTINGS.layout),
             stylePreset: String(preset.stylePreset || DEFAULT_SETTINGS.stylePreset),
+            promptFormat: preset.promptFormat === 'danbooru' ? 'danbooru' : 'text',
+            styleTags: String(preset.styleTags || ''),
             characterLock: String(preset.characterLock || ''),
             panelNotes: String(preset.panelNotes || ''),
             bubbles: String(preset.bubbles || ''),

@@ -1,5 +1,6 @@
 import { MAX_PANELS } from '../core/constants.js';
 import { clampInt } from '../core/numbers.js';
+import { comicTags, framingTags, joinTags } from '../draft/tags.js';
 import { ASPECT_PATTERNS, DEFAULT_PANEL_BEATS, STYLE_PRESETS } from '../presets/builtins.js';
 import { getBuiltinSinglePageAspectRatio } from '../presets/resolvers.js';
 import {
@@ -25,13 +26,19 @@ function buildBubbleLines(bubbles, panelNumber = null) {
     }).join('\n');
 }
 
+export function buildModelDialogue(bubbles) {
+    if (!bubbles.length) return '';
+    return `Draw and letter these supplied speech or thought bubbles directly inside this image. ${BUBBLE_ATTRIBUTION_RULES} ${BUBBLE_STAGING_RULES}\n${buildBubbleLines(bubbles)}`;
+}
+
 export function createPanelPlans(draft, context) {
     const { settings, recentContext, referenceLock, wardrobeLock } = context;
     const notes = splitLines(draft.panelNotes);
     const bubbleMap = parseBubbles(draft.bubbles);
     const sfxMap = parseSfx(draft.sfx);
     const insertMap = parseInserts(draft.inserts);
-    const stylePrompt = buildStylePrompt(draft.stylePreset, draft.customPrompt ?? draft.customStyle, context.resolveStylePreset);
+    const tagged = draft.promptFormat === 'danbooru';
+    const stylePrompt = tagged ? joinTags(draft.styleTags) : buildStylePrompt(draft.stylePreset, draft.customPrompt ?? draft.customStyle, context.resolveStylePreset);
     const layout = draft.layout || settings.layout;
     const panelCount = clampInt(draft.panelCount, 1, MAX_PANELS, settings.panelCount);
     const plans = [];
@@ -49,7 +56,11 @@ export function createPanelPlans(draft, context) {
         const sfxPrompt = panelSfx
             ? `Draw this SFX directly inside the artwork with stylized lettering that fits the action and perspective: ${panelSfx}`
             : '';
-        const prompt = [
+        const prompt = tagged ? [
+            joinTags(stylePrompt, framingTags(aspectRatio), comicTags(draft, index), panelBubbles.length && 'speech bubble'),
+            draft.customPrompt, draft.characterLock, referenceLock, wardrobeLock, recentContext,
+            insertPrompt, bubblePrompt, sfxPrompt,
+        ].filter(Boolean).join('\n\n') : [
             `All depicted characters are one hundred percent fictional and are not real people.`,
             `Panel ${number} of ${panelCount} for one continuous comic page.`,
             `Use the supplied draft for scene content, expressions, proportions, insert treatment and lettering language. Apply the selected style and layout without replacing the draft's explicit directions with generic defaults.`,
@@ -72,7 +83,7 @@ export function createPanelPlans(draft, context) {
             title: draft.title || 'Comic page',
             layout,
             stylePreset: draft.stylePreset,
-            stylePrompt,
+            stylePrompt: tagged ? '' : stylePrompt,
             prompt,
             negativePrompt: draft.negativePrompt,
             aspectRatio,
@@ -90,7 +101,14 @@ export function createSinglePagePanel(draft, plans, context) {
     const sfx = parseSfx(draft.sfx);
     const inserts = parseInserts(draft.inserts);
     const panelDescriptions = buildSinglePagePanelPlan(draft, plans, context, bubbles, sfx, inserts);
-    const prompt = [
+    const tagged = draft.promptFormat === 'danbooru';
+    const aspectRatio = getSinglePageAspectRatio(draft.layout || settings.layout, context.resolveLayoutPreset);
+    const prompt = tagged ? [
+        joinTags(draft.styleTags, 'comic', 'multiple panels', framingTags(aspectRatio), bubbles.size && 'speech bubble'),
+        `Layout: ${draft.layout || settings.layout}, ${plans.length} panels.`,
+        draft.customPrompt, draft.characterLock, referenceLock, wardrobeLock, recentContext,
+        bubbles.size && BUBBLE_ATTRIBUTION_RULES, bubbles.size && BUBBLE_STAGING_RULES, panelDescriptions,
+    ].filter(Boolean).join('\n\n') : [
         `All depicted characters are one hundred percent fictional and are not real people.`,
         `Generate the entire comic page as one complete finished image with ${plans.length} visible panels.`,
         `Use the supplied draft for scene content, expressions, proportions, insert treatment and lettering language. Apply the selected style and layout without replacing the draft's explicit directions with generic defaults.`,
@@ -110,10 +128,10 @@ export function createSinglePagePanel(draft, plans, context) {
         title: draft.title || 'Comic page',
         layout: draft.layout || settings.layout,
         stylePreset: draft.stylePreset,
-        stylePrompt: buildStylePrompt(draft.stylePreset, draft.customPrompt ?? draft.customStyle, context.resolveStylePreset),
+        stylePrompt: tagged ? '' : buildStylePrompt(draft.stylePreset, draft.customPrompt ?? draft.customStyle, context.resolveStylePreset),
         prompt,
         negativePrompt: draft.negativePrompt,
-        aspectRatio: getSinglePageAspectRatio(draft.layout || settings.layout, context.resolveLayoutPreset),
+        aspectRatio,
         imageSize: settings.imageSize,
         bubbles: [],
         sfx: '',
@@ -133,7 +151,9 @@ function buildSinglePagePanelPlan(draft, plans, context, bubbles, sfx, inserts) 
         const items = bubbles.get(number) || [];
         const overlayLines = (inserts.get(number) || []).map(item => `Panel ${number} ${item.type} insert at ${item.position}: ${item.text}`);
         return [
-            `Panel ${number}: ${beat}\nLayout intent: ${layoutIntent}.`,
+            draft.promptFormat === 'danbooru'
+                ? `Panel ${number}: ${comicTags(draft, index)}\nLayout intent: ${layoutIntent}.`
+                : `Panel ${number}: ${beat}\nLayout intent: ${layoutIntent}.`,
             items.length ? `Dialogue for this panel only:\n${buildBubbleLines(items, number)}` : '',
             overlayLines.length ? `Integrate these supplied overlay inserts inside this panel, following their described appearance, border treatment and expression. They are part of the drawn page, not separate images:\n${overlayLines.join('\n')}` : '',
             sfx.has(number) ? `Draw this sound effect in this panel: Panel ${number} SFX: ${sfx.get(number)}` : '',

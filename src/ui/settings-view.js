@@ -201,6 +201,25 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
 
                 <details class="bbcf-section bbcf-settings-details" id="bbcf-draft-settings">
                     <summary class="bbcf-section-title"><i class="fa-solid fa-scroll"></i><span>AI-черновик</span><small id="bbcf-draft-settings-meta"></small></summary>
+                    <div class="bbcf-row">
+                        <label for="bbcf-context-messages">Контекст сообщений из чата</label>
+                        <input id="bbcf-context-messages" class="text_pole" type="number" min="0" max="20" value="${settings.contextMessages}">
+                    </div>
+                    <details class="bbcf-advanced">
+                        <summary><i class="fa-solid fa-image"></i> Иллюстрация · инструкция</summary>
+                        <div class="bbcf-advanced-body bbcf-field">
+                            <label for="bbcf-illustration-prompt">Базовый пресет иллюстрации</label>
+                            <textarea id="bbcf-illustration-prompt" class="text_pole" rows="4">${escapeHtml(settings.illustrationPrompt)}</textarea>
+                            <small class="bbcf-hint">Свои варианты можно сохранить в редакторе иллюстрации.</small>
+                        </div>
+                    </details>
+                    <details class="bbcf-advanced">
+                        <summary><i class="fa-solid fa-book-open"></i> Комикс · инструкция</summary>
+                        <div class="bbcf-advanced-body bbcf-field">
+                            <label for="bbcf-draft-prompt">Промпт AI-черновика комикса</label>
+                            <textarea id="bbcf-draft-prompt" class="text_pole" rows="6">${escapeHtml(settings.draftPrompt)}</textarea>
+                        </div>
+                    </details>
                     <p class="bbcf-hint bbcf-draft-connection-note" id="bbcf-draft-connection-note"></p>
                     <div class="bbcf-compact-tools">
                         <div class="bbcf-row">
@@ -326,10 +345,6 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                     </div>
                     <div class="bbcf-grid-2">
                         <div class="bbcf-row">
-                            <label for="bbcf-context-messages">Контекст сообщений из чата</label>
-                            <input id="bbcf-context-messages" class="text_pole" type="number" min="0" max="20" value="${settings.contextMessages}">
-                        </div>
-                        <div class="bbcf-row">
                             <label for="bbcf-previous-image-count">Контекст изображений из чата</label>
                             <input id="bbcf-previous-image-count" class="text_pole" type="number" min="0" max="${MAX_PREVIOUS_CONTEXT_IMAGES}" value="${settings.previousImageCount}">
                         </div>
@@ -350,6 +365,18 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                             <select id="bbcf-style-preset" class="text_pole">
                                 ${buildStyleOptionsHtml(settings, settings.stylePreset)}
                             </select>
+                        </div>
+                    </div>
+                    <div class="bbcf-grid-2">
+                        <div class="bbcf-row">
+                            <label for="bbcf-format">Комикс · промпт</label>
+                            <select class="text_pole" id="bbcf-format">
+                                ${option('text', settings.promptFormat, 'Обычный текст')}
+                                ${option('danbooru', settings.promptFormat, 'Danbooru · NAI')}
+                            </select>
+                        </div>
+                        <div class="bbcf-row"><label for="bbcf-style-tags">Теги стиля NAI</label>
+                            <input id="bbcf-style-tags" class="text_pole" value="${escapeHtml(settings.styleTags)}" placeholder="manga, monochrome">
                         </div>
                     </div>
                     <details class="bbcf-preset-help">
@@ -412,10 +439,6 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                     <div class="bbcf-field">
                         <label for="bbcf-negative">Negative Prompt</label>
                         <textarea id="bbcf-negative" class="text_pole" rows="3">${escapeHtml(settings.negativePrompt)}</textarea>
-                    </div>
-                    <div class="bbcf-field">
-                        <label for="bbcf-draft-prompt">Промпт AI-черновика</label>
-                        <textarea id="bbcf-draft-prompt" class="text_pole" rows="6">${escapeHtml(settings.draftPrompt)}</textarea>
                     </div>
                     <div class="bbcf-toolbar">
                         <button class="menu_button" type="button" id="bbcf-reset-page-defaults"><i class="fa-solid fa-rotate-left"></i><span>Вернуть настройки по умолчанию</span></button>

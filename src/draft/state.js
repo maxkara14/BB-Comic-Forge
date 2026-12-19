@@ -97,6 +97,9 @@ export function createDraftStateController(dependencies) {
             layout: valueOf(root, '#bbcf-draft-layout') || getSettings().layout,
             stylePreset: valueOf(root, '#bbcf-draft-style') || getSettings().stylePreset,
             scene: valueOf(root, '#bbcf-draft-scene'),
+            promptFormat: valueOf(root, '#bbcf-draft-format') || 'text',
+            styleTags: valueOf(root, '#bbcf-draft-style-tags'),
+            panelTags: valueOf(root, '#bbcf-draft-panel-tags'),
             characterLock: valueOf(root, '#bbcf-draft-lock'),
             panelNotes: valueOf(root, '#bbcf-draft-notes'),
             bubbles: valueOf(root, '#bbcf-draft-bubbles'),
@@ -121,6 +124,9 @@ export function createDraftStateController(dependencies) {
             layout: getLayoutPresetById(synced('layout'), settings) ? synced('layout') : settings.layout,
             stylePreset: getStylePresetById(synced('stylePreset'), settings) ? synced('stylePreset') : settings.stylePreset,
             scene: String(raw.scene || ''),
+            promptFormat: synced('promptFormat') === 'danbooru' ? 'danbooru' : 'text',
+            styleTags: String(synced('styleTags') || ''),
+            panelTags: String(raw.panelTags || ''),
             characterLock: String(synced('characterLock') ?? settings.characterLock ?? ''),
             panelNotes: String(synced('panelNotes') || ''),
             bubbles: String(synced('bubbles') || ''),
@@ -142,6 +148,9 @@ export function createDraftStateController(dependencies) {
         setValueSilent(root, '#bbcf-draft-layout', draft.layout || getSettings().layout);
         setValueSilent(root, '#bbcf-draft-style', draft.stylePreset || getSettings().stylePreset);
         setValueSilent(root, '#bbcf-draft-scene', draft.scene || '');
+        setValueSilent(root, '#bbcf-draft-format', draft.promptFormat || 'text');
+        setValueSilent(root, '#bbcf-draft-style-tags', draft.styleTags || '');
+        setValueSilent(root, '#bbcf-draft-panel-tags', draft.panelTags || '');
         setValueSilent(root, '#bbcf-draft-lock', draft.characterLock || '');
         setValueSilent(root, '#bbcf-draft-notes', draft.panelNotes || '');
         setValueSilent(root, '#bbcf-draft-bubbles', draft.bubbles || '');
@@ -169,6 +178,9 @@ export function createDraftStateController(dependencies) {
             layout: draft.layout || settings.layout,
             stylePreset: draft.stylePreset || settings.stylePreset,
             scene: String(draft.scene || ''),
+            promptFormat: draft.promptFormat === 'danbooru' ? 'danbooru' : 'text',
+            styleTags: String(draft.styleTags || ''),
+            panelTags: String(draft.panelTags || ''),
             characterLock: String(draft.characterLock || ''),
             panelNotes: String(draft.panelNotes || ''),
             bubbles: String(draft.bubbles || ''),

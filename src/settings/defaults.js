@@ -1,3 +1,5 @@
+export const DEFAULT_ART_INSTRUCTION = 'Выбери один выразительный момент. Опиши видимых персонажей, их позы, эмоции, окружение, освещение и композицию. Сохрани внешность и детали сцены.';
+
 export const DEFAULT_NEGATIVE_PROMPT = 'low quality, blurry, noisy, jpeg artifacts, bad anatomy, extra limbs, malformed hands, unreadable text, fake letters, watermark, logo, signature, cluttered panel, broken face, inconsistent character design';
 
 export const DRAFT_CAST_DIALOGUE_RULES = [
@@ -118,6 +120,8 @@ export const DEFAULT_SETTINGS = {
     layout: 'webtoon',
     stylePreset: 'manhwa',
     customPrompt: '',
+    promptFormat: 'text',
+    styleTags: '',
     savedStyles: [],
     savedLayouts: [],
     negativePrompt: DEFAULT_NEGATIVE_PROMPT,
@@ -160,6 +164,8 @@ export const DEFAULT_SETTINGS = {
     activeCharacterLockProfileKey: '',
     savedDraftProfiles: {},
     illustrationDrafts: {},
+    illustrationPresets: [],
+    illustrationPrompt: DEFAULT_ART_INSTRUCTION,
     linkedLegacyProfiles: {},
     activeSavedDraftProfileKey: '',
     savedDraft: null,

@@ -77,6 +77,7 @@ export function buildPresetDetailsHtml(settings, preset) {
             ${recommendation ? `<p class="bbcf-preset-recommendation"><b>Рекомендация:</b> ${escapeHtml(recommendation)}</p>` : ''}
             ${detailsSection('AI-черновик', preset.draftPrompt)}
             ${detailsSection('Дополнительные инструкции', preset.customPrompt)}
+            ${preset.promptFormat === 'danbooru' ? detailsSection('Danbooru · NAI', preset.styleTags || 'Без тегов стиля') : ''}
             ${detailsSection('Negative prompt', preset.negativePrompt)}
         </div>
     `;

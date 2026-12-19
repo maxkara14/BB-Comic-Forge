@@ -25,12 +25,15 @@ const PORTABLE_DRAFT_FIELDS = [
     'panelCount',
     'layout',
     'stylePreset',
+    'promptFormat',
+    'styleTags',
     'customPrompt',
     'negativePrompt',
 ];
 
 export function getSavedItemUsage(settings, field, value, excludedPresetId = '') {
-    const presets = settings.draftPromptPresets.filter(item => item.id !== excludedPresetId && item[field] === value);
+    const presets = [...settings.draftPromptPresets, ...(settings.illustrationPresets || [])]
+        .filter(item => item.id !== excludedPresetId && item[field] === value);
     const profileKeys = Object.entries(settings.savedDraftProfiles || {})
         .filter(([, draft]) => draft?.[field] === value)
         .map(([key]) => key);
@@ -39,7 +42,8 @@ export function getSavedItemUsage(settings, field, value, excludedPresetId = '')
     return {
         presets,
         currentSettings: settings[field] === value,
-        draftCount: profileKeys.length + Number(activeDraftOnly),
+        draftCount: profileKeys.length + Number(activeDraftOnly)
+            + Object.values(settings.illustrationDrafts || {}).filter(draft => draft?.[field] === value).length,
     };
 }
 
@@ -95,6 +99,8 @@ export function createPresetSettingsController(dependencies) {
             setValueSilent(root, '#bbcf-draft-count', preset.panelCount);
             setValueSilent(root, '#bbcf-draft-layout', preset.layout);
             setValueSilent(root, '#bbcf-draft-style', preset.stylePreset);
+            setValueSilent(root, '#bbcf-draft-format', preset.promptFormat || 'text');
+            setValueSilent(root, '#bbcf-draft-style-tags', preset.styleTags || '');
             syncPresetUi({ styleValue: preset.stylePreset, layoutValue: preset.layout });
             if (!portableOnly) {
                 setValueSilent(root, '#bbcf-draft-lock', preset.characterLock);
@@ -113,6 +119,8 @@ export function createPresetSettingsController(dependencies) {
             settings.panelCount = preset.panelCount;
             settings.layout = preset.layout;
             settings.stylePreset = preset.stylePreset;
+            settings.promptFormat = preset.promptFormat || 'text';
+            settings.styleTags = preset.styleTags || '';
             if (!portableOnly) {
                 settings.characterLock = preset.characterLock;
                 settings.defaultPanelNotes = preset.panelNotes;
@@ -130,6 +138,8 @@ export function createPresetSettingsController(dependencies) {
             syncPresetUi({ styleValue: settings.stylePreset, layoutValue: settings.layout });
             setSettingsControlValue(root, '#bbcf-layout', settings.layout);
             setSettingsControlValue(root, '#bbcf-style-preset', settings.stylePreset);
+            setSettingsControlValue(root, '#bbcf-format', settings.promptFormat);
+            setSettingsControlValue(root, '#bbcf-style-tags', settings.styleTags);
             if (!portableOnly) {
                 setSettingsControlValue(root, '#bbcf-character-lock', settings.characterLock);
                 setSettingsControlValue(root, '#bbcf-default-panel-notes', settings.defaultPanelNotes);
@@ -173,6 +183,8 @@ export function createPresetSettingsController(dependencies) {
             panelCount: clampInt(read(forge ? '#bbcf-draft-count' : '#bbcf-panel-count', settings.panelCount), 1, MAX_PANELS, settings.panelCount),
             layout: read(forge ? '#bbcf-draft-layout' : '#bbcf-layout', settings.layout),
             stylePreset: read(forge ? '#bbcf-draft-style' : '#bbcf-style-preset', settings.stylePreset),
+            promptFormat: read(forge ? '#bbcf-draft-format' : '#bbcf-format', settings.promptFormat),
+            styleTags: read(forge ? '#bbcf-draft-style-tags' : '#bbcf-style-tags', settings.styleTags),
             characterLock: '',
             panelNotes: '',
             bubbles: '',
@@ -237,6 +249,8 @@ export function createPresetSettingsController(dependencies) {
         preset.panelCount = clampInt(read(forge ? '#bbcf-draft-count' : '#bbcf-panel-count', settings.panelCount), 1, MAX_PANELS, settings.panelCount);
         preset.layout = read(forge ? '#bbcf-draft-layout' : '#bbcf-layout', settings.layout);
         preset.stylePreset = read(forge ? '#bbcf-draft-style' : '#bbcf-style-preset', settings.stylePreset);
+        preset.promptFormat = read(forge ? '#bbcf-draft-format' : '#bbcf-format', settings.promptFormat);
+        preset.styleTags = read(forge ? '#bbcf-draft-style-tags' : '#bbcf-style-tags', settings.styleTags);
         preset.customPrompt = read(forge ? '#bbcf-draft-custom-style' : '#bbcf-custom-style', settings.customPrompt);
         preset.negativePrompt = read(forge ? '#bbcf-draft-negative' : '#bbcf-negative', settings.negativePrompt);
         preset.recommendations = getCurrentRecommendations(settings);
@@ -333,6 +347,9 @@ export function createPresetSettingsController(dependencies) {
         if (settings.savedDraft?.stylePreset === value) settings.savedDraft.stylePreset = settings.stylePreset;
         for (const draft of Object.values(settings.savedDraftProfiles || {})) {
             if (draft?.stylePreset === value) draft.stylePreset = DEFAULT_SETTINGS.stylePreset;
+        }
+        for (const draft of [...Object.values(settings.illustrationDrafts || {}), ...(settings.illustrationPresets || [])]) {
+            if (draft?.stylePreset === value) draft.stylePreset = 'cinematic';
         }
     }
 
@@ -789,6 +806,8 @@ export function createPresetSettingsController(dependencies) {
                 panelCount: stored?.panelCount || read(forge ? '#bbcf-draft-count' : '#bbcf-panel-count', settings.panelCount),
                 draftPrompt: stored?.draftPrompt || (forge ? settings.draftPrompt : read('#bbcf-draft-prompt', settings.draftPrompt)),
                 customPrompt: stored ? stored.customPrompt : read(forge ? '#bbcf-draft-custom-style' : '#bbcf-custom-style', settings.customPrompt),
+                promptFormat: stored ? stored.promptFormat : read(forge ? '#bbcf-draft-format' : '#bbcf-format', settings.promptFormat),
+                styleTags: stored ? stored.styleTags : read(forge ? '#bbcf-draft-style-tags' : '#bbcf-style-tags', settings.styleTags),
                 negativePrompt: stored ? stored.negativePrompt : read(forge ? '#bbcf-draft-negative' : '#bbcf-negative', settings.negativePrompt),
             },
             style: {
@@ -869,6 +888,8 @@ export function createPresetSettingsController(dependencies) {
             inserts: '',
             sfx: '',
             customPrompt: portable.recipe.customPrompt,
+            promptFormat: portable.recipe.promptFormat,
+            styleTags: portable.recipe.styleTags,
             negativePrompt: portable.recipe.negativePrompt,
         };
         settings.savedStyles.unshift({ id: styleId, label: portable.style.name, prompt: portable.style.prompt });

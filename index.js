@@ -82,7 +82,8 @@ import { isDisclosureExpanded, setDisclosureExpanded, upgradeDisclosures } from 
 import { decodeJsonAttr, encodeJsonAttr, escapeHtml, stripHtml } from './src/ui/html.js';
 import { renderForgeHtml } from './src/ui/forge-view.js';
 import { createIllustrationEditor } from './src/ui/illustration.js';
-import { canIllustrate, createIllustrationPlan } from './src/draft/illustration.js';
+import { canIllustrate, createIllustrationPlan, illustrationMessages } from './src/draft/illustration.js';
+import { validateComicTags } from './src/draft/tags.js';
 import { updateSettingsDashboard } from './src/ui/settings-dashboard.js';
 import { renderSettingsHtml } from './src/ui/settings-view.js';
 import { getWardrobeActiveEntries } from './src/wardrobe/selectors.js';
@@ -787,6 +788,8 @@ function bindSettingsUi(root) {
     bindSettingInput(root, '#bbcf-previous-image-count', 'previousImageCount', 'int');
     bindSettingInput(root, '#bbcf-layout', 'layout', 'value', () => syncDefaultDraftField('layout'));
     bindSettingInput(root, '#bbcf-style-preset', 'stylePreset', 'value', () => syncDefaultDraftField('stylePreset'));
+    bindSettingInput(root, '#bbcf-format', 'promptFormat', 'value', () => syncDefaultDraftField('promptFormat'));
+    bindSettingInput(root, '#bbcf-style-tags', 'styleTags', 'value', () => syncDefaultDraftField('styleTags'));
     bindSettingInput(root, '#bbcf-custom-style', 'customPrompt', 'value', () => {
         syncDefaultDraftField('customPrompt');
     });
@@ -802,10 +805,11 @@ function bindSettingsUi(root) {
         syncDefaultDraftField('negativePrompt');
     });
     bindSettingInput(root, '#bbcf-draft-prompt', 'draftPrompt');
+    bindSettingInput(root, '#bbcf-illustration-prompt', 'illustrationPrompt');
 }
 
 function resetDefaultPageSettings(root) {
-    if (!window.confirm('Вернуть настройки страницы по умолчанию? API, модели, референсы, гардероб и история не изменятся.')) return;
+    if (!window.confirm('Сбросить настройки страницы, глубину контекста и обе инструкции AI-черновика? Подключения, сохранённые пресеты, референсы, гардероб и история не изменятся.')) return;
     const settings = getSettings();
     const defaults = DEFAULT_SETTINGS;
     settings.generationMode = defaults.generationMode;
@@ -820,12 +824,15 @@ function resetDefaultPageSettings(root) {
     settings.stylePreset = defaults.stylePreset;
     settings.characterLock = defaults.characterLock;
     settings.customPrompt = defaults.customPrompt;
+    settings.promptFormat = defaults.promptFormat;
+    settings.styleTags = defaults.styleTags;
     settings.negativePrompt = defaults.negativePrompt;
     settings.defaultPanelNotes = defaults.defaultPanelNotes;
     settings.defaultBubbles = defaults.defaultBubbles;
     settings.defaultInserts = defaults.defaultInserts;
     settings.defaultSfx = defaults.defaultSfx;
     settings.draftPrompt = defaults.draftPrompt;
+    settings.illustrationPrompt = defaults.illustrationPrompt;
     settings.activeDraftPromptPresetId = '';
     setSettingsControlValue(root, '#bbcf-generation-mode', settings.generationMode);
     setSettingsControlValue(root, '#bbcf-insert-mode', settings.insertMode);
@@ -839,12 +846,15 @@ function resetDefaultPageSettings(root) {
     setSettingsControlValue(root, '#bbcf-style-preset', settings.stylePreset);
     setSettingsControlValue(root, '#bbcf-character-lock', settings.characterLock);
     setSettingsControlValue(root, '#bbcf-custom-style', settings.customPrompt);
+    setSettingsControlValue(root, '#bbcf-format', settings.promptFormat);
+    setSettingsControlValue(root, '#bbcf-style-tags', settings.styleTags);
     setSettingsControlValue(root, '#bbcf-default-panel-notes', settings.defaultPanelNotes);
     setSettingsControlValue(root, '#bbcf-default-bubbles', settings.defaultBubbles);
     setSettingsControlValue(root, '#bbcf-default-inserts', settings.defaultInserts);
     setSettingsControlValue(root, '#bbcf-default-sfx', settings.defaultSfx);
     setSettingsControlValue(root, '#bbcf-negative', settings.negativePrompt);
     setSettingsControlValue(root, '#bbcf-draft-prompt', settings.draftPrompt);
+    setSettingsControlValue(root, '#bbcf-illustration-prompt', settings.illustrationPrompt);
     persistCharacterLockProfile(settings);
     saveSettings();
     syncDraftPromptPresetUi();
@@ -1014,12 +1024,13 @@ function refreshForgeWorkflowSummary(root = state.modal) {
     const panelCount = clampInt(valueOf(root, '#bbcf-draft-count'), 1, MAX_PANELS, settings.panelCount);
     const generationMode = valueOf(root, '#bbcf-draft-mode') === 'single' ? 'экономно' : 'по панелям';
     const layoutLabel = getSelectedControlLabel(root, '#bbcf-draft-layout', settings.layout);
-    const styleLabel = getSelectedControlLabel(root, '#bbcf-draft-style', getStylePresetById(settings.stylePreset, settings)?.label || 'Стиль');
+    const tagged = valueOf(root, '#bbcf-draft-format') === 'danbooru';
+    root.querySelectorAll('[data-bbcf-tags]').forEach(node => node.classList.toggle('bbcf-hidden', !tagged));
+    root.querySelector('[data-bbcf-prose]')?.classList.toggle('bbcf-hidden', tagged);
+    const styleLabel = tagged ? 'Danbooru' : getSelectedControlLabel(root, '#bbcf-draft-style', getStylePresetById(settings.stylePreset, settings)?.label || 'Стиль');
     const draftPresetLabel = getActiveDraftPromptPreset(settings)?.label || '';
     const recipeTitle = root.querySelector('#bbcf-forge-recipe-title');
-    const recipeMeta = root.querySelector('#bbcf-forge-recipe-meta');
     if (recipeTitle) recipeTitle.textContent = draftPresetLabel || styleLabel || 'Текущие настройки';
-    if (recipeMeta) recipeMeta.textContent = `${layoutLabel} · ${panelCount} пан. · ${generationMode}`;
     const pageSummary = root.querySelector('#bbcf-forge-page-summary');
     if (pageSummary) pageSummary.textContent = `${styleLabel} · ${layoutLabel} · ${panelCount} пан. · ${generationMode}`;
 
@@ -1178,7 +1189,14 @@ function openForgeModal(options = {}) {
     root.artEditor = createIllustrationEditor(root, {
         getSettings, getScope: getScopedProfileKey, getChat: () => SillyTavern.getContext().chat || [],
         hashText, saveSettings, openWardrobeModal, cancel: cancelActiveGeneration,
-        onChange: () => refreshActivePrompt(root),
+        onChange: sourceChanged => {
+            if (sourceChanged) {
+                state.pendingComic = null;
+                setHistoryPreviewMode(root, false);
+                restoreCurrentPreview(root);
+            }
+            refreshActivePrompt(root);
+        },
         onDraft: () => handleGenerateFromModal(root, true),
         onGenerate: () => handleGenerateFromModal(root),
     });
@@ -1321,20 +1339,21 @@ async function handleGenerateFromModal(root, draftOnly = false, job = startImage
         if (art) {
             const source = root.artEditor.validateSource();
             if (!draftOnly) validateGenerationSettings(job.settings);
-            if (draftOnly || !draft.scene.trim()) {
-                if (!source && !draft.instruction.trim() && !draft.scene.trim()) throw new Error('Опиши кадр или выбери сообщение.');
+            const needsDraft = draft.promptFormat === 'danbooru' ? !draft.sceneTags.trim() : !draft.scene.trim();
+            if (draftOnly || needsDraft) {
                 stage = 'draft';
-                const text = await describeIllustration(draft, source, controller.signal);
+                const result = await describeIllustration(draft, source, controller.signal);
                 throwIfGenerationStale(controller);
                 root.artEditor.validateSource();
                 if (JSON.stringify(root.artEditor.read()) !== JSON.stringify(draft)) {
                     throw new Error('Описание изменено во время запроса. Твои правки сохранены.');
                 }
-                root.artEditor.applyScene(text);
+                root.artEditor.applyScene(result);
                 if (draftOnly) return;
                 draft = root.artEditor.read();
             }
         } else if (!automatic) {
+            validateComicTags(draft);
             saveDraftToSettings(draft);
         }
         state.pendingComic = null;
@@ -1528,6 +1547,7 @@ async function generateSingleImageComic(draft, plans, ui = {}) {
 }
 
 function buildPanelPlans(draft, job) {
+    validateComicTags(draft);
     return createPanelPlans(draft, getComicPlanningContext(job));
 }
 
@@ -1544,7 +1564,7 @@ function getComicPlanningContext(job, sourceId, illustration = false) {
     return {
         settings,
         recentContext: settings.injectChatContextToImagePrompt
-            ? collectRecentChat(settings.contextMessages, Number.isInteger(sourceId) ? sourceId + 1 : undefined)
+            ? collectRecentChat(settings.contextMessages, Number.isInteger(sourceId) ? sourceId + 1 : undefined, illustration)
             : '',
         referenceLock: refs.buildReferencePromptBlock(illustration),
         wardrobeLock: refs.buildWardrobePromptBlock(illustration),
@@ -1697,8 +1717,12 @@ function renderFinalPromptPreview(root) {
     try {
         const draft = readActiveDraft(root);
         updateFinalPromptCopyAllVisibility(root, draft);
-        const count = Number.isInteger(draft.sourceId) ? draft.sourceId + 1 : SillyTavern.getContext().chat?.length || 0;
-        root.querySelector('#bbcf-image-destination').textContent = describeImageRequest(getSettings(), count);
+        const chat = SillyTavern.getContext().chat || [];
+        const settings = getSettings();
+        const end = Number.isInteger(draft.sourceId) ? draft.sourceId + 1 : chat.length;
+        const count = draft.sourceMode === 'manual' ? 0 : draft.generationMode === 'illustration'
+            ? illustrationMessages(chat, settings.contextMessages, end).length : chat.length;
+        root.querySelector('#bbcf-image-destination').textContent = describeImageRequest(settings, count);
         const items = buildFinalPromptPreviewItems(draft);
         root.bbcfFinalPromptItems = items;
         if (!items.length) {
@@ -1727,7 +1751,7 @@ function renderFinalPromptPreview(root) {
 function buildFinalPromptPreviewItems(draft) {
     const settings = getSettings();
     if (draft.generationMode === 'illustration') {
-        if (!draft.scene.trim()) return [];
+        if (draft.promptFormat === 'danbooru' ? !draft.sceneTags.trim() : !draft.scene.trim()) return [];
         return [{ label: 'Иллюстрация', text: buildProviderPromptPreview(buildSinglePagePanel(draft), settings) }];
     }
     const plans = buildPanelPlans(draft);
@@ -2132,13 +2156,14 @@ async function testDraftSettings() {
     }
 }
 
-function collectRecentChat(count, end) {
+function collectRecentChat(count, end, illustration = false) {
     const context = SillyTavern.getContext();
     const chat = Array.isArray(context.chat) ? context.chat : [];
     const max = clampInt(count, 0, 20, getSettings().contextMessages);
     if (!max || !chat.length) return '';
     const limit = end ?? chat.length;
-    return chat.slice(Math.max(0, limit - max), limit).map(message => {
+    const messages = illustration ? illustrationMessages(chat, max, limit) : chat.slice(Math.max(0, limit - max), limit);
+    return messages.map(message => {
         const name = message?.name || (message?.is_user ? 'User' : 'Assistant');
         return `${name}: ${stripHtml(message?.mes || '').slice(0, 1200)}`;
     }).join('\n\n').slice(0, 5000);

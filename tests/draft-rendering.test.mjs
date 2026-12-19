@@ -22,6 +22,35 @@ async function harness() {
 const settings = { panelCount: 2, layout: 'custom', imageSize: '2K', draftConnectionMode: 'openai-chat', draftEndpoint: 'https://example.invalid/v1', draftApiKey: 'test', draftModel: 'test' };
 const planningContext = { settings, recentContext: '', referenceLock: 'Appearance notes', wardrobeLock: 'Outfit notes', resolveStylePreset: () => ({ prompt: 'Detailed ink drawing.' }), resolveLayoutPreset: () => ({ pattern: ['1:1', '3:4'], singleAspect: '3:4' }), resolveLayoutIntent: () => 'Borderless panels with readable composition' };
 
+test('Danbooru generates one editable tag line per comic panel, preserves speaker and rejects incomplete AI output', async () => {
+    const { ai, planner } = await harness();
+    const original = { promptFormat: 'danbooru', styleTags: 'manga', panelCount: 2, layout: 'custom', scene: 'Сцена' };
+    const reply = { scene: 'Сцена', panel_notes: ['Начало', 'Конец'], panel_tags: ['rain, solo', 'smile, sky'],
+        bubbles: [{ panel: 2, speaker: 'Лев', text: 'Привет!' }], sfx: [], inserts: [] };
+    const chat = [];
+    const root = { isConnected: true, querySelector: () => null };
+    const controller = ai.createAiDraftController({
+        getContext: () => ({ chat }), getSettings: () => settings, getSavedDraftProfileKey: () => 'A', readDraftFromModal: () => original,
+        substituteParams: () => '', collectRecentChat: () => 'story',
+        fetchJson: async (_url, init) => {
+            assert.match(init.body, /panel_tags/);
+            return { choices: [{ message: { content: JSON.stringify(reply) } }] };
+        },
+    });
+    const options = { autoDefaults: original, throwErrors: true };
+    const draft = await controller.fillDraftFromAi(root, options);
+    assert.equal(draft.panelTags, 'rain, solo\nsmile, sky');
+    const panels = planner.createPanelPlans(draft, planningContext);
+    assert.match(panels[0].prompt, /rain, solo/);
+    assert.doesNotMatch(panels[0].prompt, /smile|Привет|Сцена/);
+    assert.match(panels[1].prompt, /speaker Лев: Привет!/);
+    const page = planner.createSinglePagePanel(draft, panels, planningContext);
+    assert.match(page.prompt, /manga, comic, multiple panels/);
+    assert.match(page.prompt, /Panel 1: rain, solo[\s\S]*Panel 2: smile, sky/);
+    reply.panel_tags.pop();
+    await assert.rejects(controller.fillDraftFromAi(root, options), /тегов для каждой панели/);
+});
+
 test('AI JSON reaches editor and both render modes with neutral chibi inserts and supplied languages', async () => {
     const { ai, planner } = await harness();
     for (const dialogue of ['Да, конечно.', 'Yes, certainly.', 'Oui, bien sûr.']) {

@@ -5,6 +5,13 @@ export const IMAGE_PARAMETER_MODES = ['compatible', 'gpt-image', 'gpt-image-2', 
 export const GROK_ASPECT_RATIOS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '2:1', '1:2', '19.5:9', '9:19.5', '20:9', '9:20', '21:9', '5:2'];
 export const IMAGE_ASPECT_RATIOS = [...new Set([...VALID_ASPECT_RATIOS, ...GROK_ASPECT_RATIOS])];
 
+// Compatible endpoints can accept explicit dimensions. Keep the original three sizes unchanged.
+export const CLASSIC_SIZES = { '1:1': '1024x1024', '2:3': '1024x1536', '3:2': '1536x1024' };
+export const COMPATIBLE_SIZES = {
+    ...CLASSIC_SIZES, '3:4': '768x1024', '4:3': '1024x768', '4:5': '832x1040',
+    '5:4': '1040x832', '9:16': '720x1280', '16:9': '1280x720', '21:9': '1568x672',
+};
+
 export function getImageParameterMode(settings) {
     return IMAGE_PARAMETER_MODES.includes(settings.openaiImageMode) ? settings.openaiImageMode : 'compatible';
 }
@@ -32,7 +39,8 @@ export function buildImageRequestOptions(settings, panel = {}) {
     const quality = settings.openaiQuality || (mode === 'compatible' ? 'standard' : 'auto');
     if (!getImageQualityOptions(settings).includes(quality)) throw new Error(`Качество ${quality} не поддерживается режимом ${mode}. Проверьте настройки подключения.`);
     if (mode === 'compatible' || mode === 'gpt-image') {
-        const sizes = { '1:1': '1024x1024', '2:3': '1024x1536', '3:2': '1536x1024' };
+        const sizes = mode === 'compatible' ? COMPATIBLE_SIZES : CLASSIC_SIZES;
+        if (panel.illustration && !Object.hasOwn(sizes, panel.aspectRatio)) throw new Error('Профиль не поддерживает выбранные пропорции иллюстрации.');
         const size = (panel.illustration && sizes[panel.aspectRatio]) || settings.openaiSize || '1024x1024';
         return mode === 'compatible' ? { size, quality, response_format: 'b64_json' } : { size, quality };
     }

@@ -83,11 +83,17 @@ Page preparation and image generation are separate steps. You can stop after dra
 
 Neither sillyimages nor SLAYimages is required.
 
-## 🖼️ Illustrate a message
+## 🖼️ Illustration
 
 Click the image icon on a character or user message to open the workshop directly in **Иллюстрация** (Illustration) mode. Opening the editor makes no generation requests.
 
-Choose a style and aspect ratio, optionally describe the moment to emphasize, then click **Создать иллюстрацию**. If the scene description is empty, AI drafts it from the selected message and preceding context. Use **Черновик из чата** to inspect the draft first. Edit the description manually or ask AI to revise it.
+Opening the illustration editor normally lets AI pick a moment from the last N messages, using the draft context setting. The message shortcut pins that moment and uses earlier context for continuity. **Своё описание** excludes chat text and is the default when N is zero.
+
+Pick a preset, framing and aspect ratio. Use **Черновик из чата** to inspect and edit the draft first or **Создать иллюстрацию** to generate immediately. **Реплики** accepts manual dialogue such as `1|speech|top-left|Mira|Hello!` or AI suggestions when drafting. The image model renders lettering, so changes after generation require a new image.
+
+**Настройки пресета** saves the draft instruction, format, style, framing, ratio and negative prompt. Scene text, cast and dialogue stay in the draft. The illustration default instruction is separate from the comic prompt. Additional ratios such as 3:4 require compatible endpoints to accept the requested dimensions. Classic GPT Image retains 1:1, 2:3 and 3:2.
+
+**Danbooru · NAI** works with any connection. Choose a tagged illustration preset or change the format in its settings. For comics, choose the format above page settings. AI prepares readable scene notes and a separate English tag list for the illustration or each panel. Update tags manually or via AI after editing the scene. The image prompt uses those tags along with any reference, layout and dialogue instructions.
 
 Each chat has separate comic and illustration drafts. Opening another message shows empty description and direction fields. Return to the previous message to resume your work. The first edit or a successful AI draft replaces the saved illustration draft. Both modes share references, wardrobe, history and connections. The illustration format overrides profile dimensions. Automatic generation still creates comics.
 

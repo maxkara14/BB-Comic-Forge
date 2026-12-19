@@ -32,13 +32,18 @@ export function renderForgeHtml(settings, savedDraft) {
                     <section class="bbcf-recipe-bar">
                         <div class="bbcf-recipe-icon"><i class="fa-solid fa-palette"></i></div>
                         <div class="bbcf-recipe-copy">
-                            <span class="bbcf-eyebrow">Текущий рецепт</span>
+                            <span class="bbcf-eyebrow">Пресет комикса</span>
                             <strong id="bbcf-forge-recipe-title">${escapeHtml(activeDraftPromptPreset?.label || getStylePresetById(savedDraft.stylePreset, settings)?.label || 'Текущие настройки')}</strong>
-                            <small id="bbcf-forge-recipe-meta"></small>
                         </div>
-                        <span class="bbcf-status-chip is-ready"><i class="fa-solid fa-check"></i><span>Готово</span></span>
+                        <div class="bbcf-field">
+                            <label for="bbcf-draft-format">Формат промпта</label>
+                            <select class="text_pole" id="bbcf-draft-format">
+                                ${option('text', savedDraft.promptFormat, 'Обычный текст')}
+                                ${option('danbooru', savedDraft.promptFormat, 'Danbooru · NAI')}
+                            </select>
+                        </div>
                     </section>
-                    <details class="bbcf-workflow-card bbcf-workflow-page" open>
+                    <details class="bbcf-workflow-card bbcf-workflow-page">
                         <summary>
                             <span class="bbcf-workflow-number">1</span>
                             <span class="bbcf-workflow-heading"><strong>Страница</strong><small id="bbcf-forge-page-summary"></small></span>
@@ -68,7 +73,7 @@ export function renderForgeHtml(settings, savedDraft) {
                                 ${buildLayoutOptionsHtml(settings, savedDraft.layout)}
                             </select>
                         </div>
-                        <div class="bbcf-field">
+                        <div class="bbcf-field" data-bbcf-prose>
                             <label for="bbcf-draft-style">Стиль</label>
                             <select id="bbcf-draft-style" class="text_pole">
                                 ${buildStyleOptionsHtml(settings, savedDraft.stylePreset)}
@@ -117,6 +122,10 @@ export function renderForgeHtml(settings, savedDraft) {
                         </summary>
                         <div class="bbcf-workflow-body">
                     <div class="bbcf-field bbcf-scene-field">
+                        <div class="bbcf-field" data-bbcf-tags>
+                            <label for="bbcf-draft-style-tags">Теги стиля · Danbooru</label>
+                            <input class="text_pole" id="bbcf-draft-style-tags" list="bbcf-tag-styles" placeholder="monochrome, manga, screentones" value="${escapeHtml(savedDraft.styleTags)}">
+                        </div>
                         <label for="bbcf-draft-scene">Что происходит на странице</label>
                         <textarea id="bbcf-draft-scene" class="text_pole" rows="5" placeholder="Что должно произойти на странице. Можно писать по-русски.">${escapeHtml(savedDraft.scene)}</textarea>
                     </div>
@@ -160,6 +169,11 @@ export function renderForgeHtml(settings, savedDraft) {
                     <div class="bbcf-field">
                         <label for="bbcf-draft-notes">План панелей, по одной строке</label>
                         <textarea id="bbcf-draft-notes" class="text_pole" rows="5" placeholder="1. Общий план коридора&#10;2. Крупный план лица&#10;3. Комедийный insert">${escapeHtml(savedDraft.panelNotes)}</textarea>
+                    </div>
+                    <div class="bbcf-field" data-bbcf-tags>
+                        <label for="bbcf-draft-panel-tags">Теги для генерации · одна строка на панель</label>
+                        <textarea id="bbcf-draft-panel-tags" class="text_pole" rows="4" placeholder="solo, train station, rain&#10;close-up, smile">${escapeHtml(savedDraft.panelTags)}</textarea>
+                        <small class="bbcf-hint">После правок плана обнови теги вручную или через AI.</small>
                     </div>
                     <div class="bbcf-field">
                         <label for="bbcf-draft-bubbles">Реплики для модели: panel | type | position | speaker | text</label>

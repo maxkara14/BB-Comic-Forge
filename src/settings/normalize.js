@@ -91,6 +91,7 @@ export function normalizeBaseSettings(settings, getTavernProfileLabel = () => ''
         settings.activeDraftConnectionProfileId = '';
     }
     settings.draftPromptPresets = normalizeDraftPromptPresets(settings.draftPromptPresets);
+    if (!Array.isArray(settings.illustrationPresets)) settings.illustrationPresets = [];
     if (!settings.draftPromptPresets.some(preset => preset.id === settings.activeDraftPromptPresetId)) {
         settings.activeDraftPromptPresetId = '';
     }

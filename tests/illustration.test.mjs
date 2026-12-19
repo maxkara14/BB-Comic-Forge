@@ -30,6 +30,90 @@ async function harness() {
 
 const settings = { apiType: 'openai-images', openaiImageMode: 'compatible', openaiSize: '1024x1024', imageSize: '1K', contextMessages: 4, savedStyles: [], characterLock: 'Mira' };
 
+test('ordinary launch considers recent story messages, the shortcut stops before the selected moment, manual excludes chat', async () => {
+    const load = await harness();
+    const { illustrationMessages, buildIllustrationDraftPrompt } = await load('draft/illustration.js');
+    const chat = [{ mes: 'before' }, { mes: 'system', is_system: true }, { mes: 'selected' },
+        { mes: 'generated', extra: { from: 'BB-Comic-Forge' } }, { mes: 'later' }];
+    assert.deepEqual(Array.from(illustrationMessages(chat, 2), m => m.mes), ['selected', 'later']);
+    assert.deepEqual(Array.from(illustrationMessages(chat, 4, 2), m => m.mes), ['before']);
+    assert.equal(illustrationMessages(chat, 0).length, 0);
+    const args = { recentChat: 'PRIVATE_CHAT' };
+    const prompt = buildIllustrationDraftPrompt({ sourceMode: 'context', draftPrompt: 'Use rain' }, null, args);
+    assert.match(prompt, /anywhere in the recent conversation/);
+    assert.match(prompt, /PRIVATE_CHAT/);
+    assert.match(prompt, /Use rain/);
+    assert.doesNotMatch(prompt, /selected message/i);
+    assert.doesNotMatch(buildIllustrationDraftPrompt({ sourceMode: 'manual' }, null, args), /PRIVATE_CHAT/);
+});
+
+test('illustration presets exclude scene and chat fields, portable comics keep tag format and style only', async () => {
+    const load = await harness();
+    const { artPresets, artRecipe } = await load('presets/illustration.js');
+    const { createPortablePreset, normalizePortablePreset } = await load('presets/portable.js');
+    const ink = artPresets(settings).find(p => p.id === 'ink');
+    const recipe = artRecipe({ ...ink, scene: 'PRIVATE', sceneTags: 'PRIVATE', bubbles: 'PRIVATE', characterLock: 'PRIVATE', sourceId: 99 });
+    assert.doesNotMatch(JSON.stringify(recipe), /PRIVATE|sourceId/);
+    assert.equal(recipe.promptFormat, 'danbooru');
+    const portable = createPortablePreset({ recipe: { ...recipe, panelTags: 'PRIVATE' }, style: { prompt: 'ink' }, layout: { pattern: ['3:4'] } });
+    assert.equal(normalizePortablePreset(portable).recipe.styleTags, ink.styleTags);
+    assert.equal(portable.recipe.promptFormat, 'danbooru');
+    assert.doesNotMatch(JSON.stringify(portable), /PRIVATE/);
+});
+
+test('compatible illustrations send explicit dimensions for all ratios, classic profile remains constrained', async () => {
+    const load = await harness();
+    const { illustrationRatios } = await load('draft/illustration.js');
+    const { buildImageRequestOptions } = await load('providers/image-options.js');
+    assert.ok(illustrationRatios(settings).includes('3:4'));
+    for (const aspectRatio of illustrationRatios(settings)) {
+        const [w, h] = buildImageRequestOptions(settings, { illustration: true, aspectRatio }).size.split('x').map(Number);
+        const [a, b] = aspectRatio.split(':').map(Number);
+        assert.equal(w * b, h * a);
+    }
+    const classic = { ...settings, openaiImageMode: 'gpt-image' };
+    assert.equal(illustrationRatios(classic).length, 3);
+    assert.throws(() => buildImageRequestOptions(classic, { illustration: true, aspectRatio: '3:4' }), /пропорции/);
+});
+
+test('Danbooru illustration has editable tags and model dialogue, does not submit scene prose or manual chat', async () => {
+    const load = await harness();
+    const { createAiDraftController } = await load('draft/ai.js');
+    const { createIllustrationPlan } = await load('draft/illustration.js');
+    const draft = { scene: 'Ручная сцена', promptFormat: 'danbooru', styleTags: 'manga, monochrome', framing: 'upper body',
+        sourceMode: 'manual', dialogue: 'ai', aspectRatio: '3:4' };
+    const reply = { scene: 'Changed', scene_tags: 'rain, solo', bubbles: [{ speaker: 'Мира', text: 'Привет!', type: 'speech', position: 'top-left' }] };
+    const ctx = { async generateRaw({ prompt }) {
+        assert.match(prompt, /scene_tags/);
+        assert.match(prompt, /upper body/);
+        return JSON.stringify(reply);
+    } };
+    const controller = createAiDraftController({ getSettings: () => settings, getContext: () => ctx, substituteParams: () => '', collectRecentChat: assert.fail });
+    const fields = await controller.describeIllustration(draft, null);
+    assert.equal(fields.scene, draft.scene);
+    assert.equal(fields.bubbles, '1|speech|top-left|Мира|Привет!');
+    const context = { settings, recentContext: 'PRIVATE', resolveStylePreset: assert.fail };
+    const plan = createIllustrationPlan({ ...draft, ...fields, bubbles: fields.bubbles.replace('Привет!', 'До встречи!') }, context);
+    assert.match(plan.prompt, /manga, monochrome, rain, solo, upper body/);
+    assert.match(plan.prompt, /speaker Мира: До встречи!/);
+    assert.doesNotMatch(plan.prompt, /PRIVATE|Привет!|Ручная сцена|No lettering/);
+    reply.scene_tags = '';
+    await assert.rejects(controller.describeIllustration(draft, null), /теги сцены/);
+    delete ctx.generateRaw;
+    ctx.generateQuietPrompt = assert.fail;
+    await assert.rejects(controller.describeIllustration(draft, null), /generateRaw/);
+});
+
+test('ordinary illustration retains the no-lettering direction until the first manual line', async () => {
+    const { createIllustrationPlan } = await (await harness())('draft/illustration.js');
+    const context = { settings, resolveStylePreset: () => ({ prompt: 'Ink' }) };
+    const draft = { scene: 'Mira', aspectRatio: '1:1' };
+    assert.match(createIllustrationPlan(draft, context).prompt, /No lettering/);
+    const spoken = createIllustrationPlan({ ...draft, bubbles: '1|thought|top-right|Mira|Домой!' }, context);
+    assert.match(spoken.prompt, /thought at top-right, speaker Mira: Домой!/);
+    assert.doesNotMatch(spoken.prompt, /No lettering/);
+});
+
 test('one message button opens the current message id, including zero, after a renumber', async () => {
     const load = await harness();
     const { createComicActions } = await load('comic/actions.js');

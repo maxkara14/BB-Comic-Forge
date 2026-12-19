@@ -350,14 +350,17 @@ test('browsing another message leaves the saved illustration untouched until edi
     const { createIllustrationEditor } = await load('ui/illustration.js', { document });
     const chat = [{ name: 'Fox', mes: 'zero' }, { name: 'Fox', mes: 'one' }];
     const saved = { sourceId: 1, sourceKey: '1:Fox\none', scene: 'one scene' };
-    const settings = { illustrationDrafts: { A: saved }, references: [], styleReferences: [], savedStyles: [] };
-    const elements = ['scene', 'instruction', 'aspectRatio', 'stylePreset'].map(name => ({ name }));
+    const settings = { illustrationDrafts: { A: saved }, contextMessages: 4, references: [], styleReferences: [], savedStyles: [], illustrationPresets: [] };
+    const elements = ['scene', 'instruction', 'aspectRatio', 'stylePreset', 'presetId', 'promptFormat', 'bubbles', 'dialogue', 'sceneTags'].map(name => ({ name }));
     for (const element of elements) elements[element.name] = element;
-    const control = { addEventListener() {} };
-    const form = { elements, querySelector: () => control, addEventListener() {} };
-    const editor = createIllustrationEditor({ querySelector: () => form }, {
+    const control = { addEventListener() {}, style: {}, classList: { toggle() {} } };
+    const form = { elements, querySelector: () => control, querySelectorAll: () => [], addEventListener() {} };
+    const editor = createIllustrationEditor({ querySelector: () => form, style: { setProperty() {} } }, {
         getSettings: () => settings, getChat: () => chat, getScope: () => 'A', hashText: text => text, saveSettings: assert.fail,
     });
+    editor.load();
+    assert.equal(editor.validateSource(), null);
+    assert.equal(elements.scene.value, '');
     editor.load(1);
     assert.equal(elements.scene.value, 'one scene');
     editor.load(0);
