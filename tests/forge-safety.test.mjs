@@ -146,6 +146,106 @@ test('auto mode validates the original completed reply even when its index is re
     assert.equal(current(context), false);
 });
 
+test('diagnostic copy allows only five bounded fields and no raw response or settings', async () => {
+    const { formatDiagnostic } = await load('generation/progress.js');
+    const input = {
+        version: '2.0.1', stage: 'image', apiType: 'openai-images', status: 429, panels: 6,
+        message: 'private response', apiKey: 'secret', scene: 'private prompt', endpoint: 'https://private.test',
+    };
+    assert.equal(formatDiagnostic(input), 'Comic Forge: 2.0.1\nStage: image\nAPI: openai-images\nHTTP: 429\nPanels: 6');
+    assert.match(formatDiagnostic({ stage: 'draft', apiType: 'sillytavern' }), /API: sillytavern\nHTTP: —/);
+    const invalid = { version: '2.0.1\nsecret', stage: 'constructor', apiType: input.endpoint, status: '429 secret', panels: 99999 };
+    assert.equal(formatDiagnostic(invalid), 'Comic Forge: —\nStage: —\nAPI: —\nHTTP: —\nPanels: —');
+});
+
+test('image upload failure provides a numeric HTTP status without reading a response body', async () => {
+    const { uploadGeneratedImage } = await load('images/storage.js', {
+        fetch: async () => ({ ok: false, status: 413, json: assert.fail, text: assert.fail }),
+    });
+    await assert.rejects(uploadGeneratedImage('data:image/png;base64,QQ==', 1, null, {
+        getContext: () => ({ getRequestHeaders: () => ({}) }), getCharacterName: () => 'name',
+    }), { apiStatus: 413 });
+});
+
+test('one image job shares concurrent and sequential reads without merging reference roles', async () => {
+    let reads = 0, conversions = 0;
+    const { createImageJob } = await load('generation/job.js', {
+        fetch: async path => {
+            reads++;
+            return { ok: true, blob: async () => path };
+        },
+        FileReader: class {
+            readAsDataURL() { conversions++; this.result = 'data:image/png;base64,QQ=='; this.onloadend(); }
+        },
+    });
+    const settings = {
+        references: [{ id: 'char', kind: 'character', enabled: true, path: '/shared' }],
+        styleReferences: [{ id: 'style_1', enabled: true, path: '/shared' }],
+        wardrobeEnabled: true, wardrobeSendImages: true, wardrobeAssignments: { char: { full: 'coat' } },
+        wardrobeItems: [{ id: 'coat', path: '/coat' }],
+    };
+    const job = createImageJob(settings, () => {});
+    const collect = () => job.refs.collectReferenceImages(['/previous']);
+    const lists = await Promise.all([collect(), collect(), collect()]);
+    lists.push(await collect());
+    for (const list of lists) {
+        assert.deepEqual(Array.from(list, item => item.kind), ['character', 'style', 'wardrobe', 'previous']);
+        assert.ok(list.every(item => item.base64 === 'QQ==' && item.mimeType === 'image/png'));
+    }
+    assert.equal(reads, 3);
+    assert.equal(conversions, 3);
+    await createImageJob(settings, () => {}).refs.collectReferenceImages(['/previous']);
+    assert.equal(reads, 6);
+});
+
+test('OpenAI edits decode each image once per job and preserve slot order across panels', async () => {
+    let decodes = 0;
+    const calls = [];
+    const { createImageProviderGenerator } = await load('providers/image-generation.js', {
+        File, FormData, atob: value => { decodes++; return atob(value); },
+    });
+    const generate = createImageProviderGenerator({
+        getSettings: () => ({ endpoint: 'https://example.invalid/v1', model: 'test' }),
+        buildFullPrompt: panel => `scene-${panel.number}`, buildReferenceInstruction: () => 'roles',
+        fetchJson: async (_, { body }) => {
+            const number = Number(body.get('prompt').match(/scene-(\d+)/)[1]);
+            calls[number - 1] = body.getAll('image[]');
+            return { data: [{ b64_json: 'QQ==' }] };
+        },
+    });
+    const a = { dataUrl: 'data:image/png;base64,QQ==' }, b = { dataUrl: 'data:image/jpeg;base64,Qg==' };
+    await Promise.all([[a, b], [b, a], [a, a]].map((refs, i) =>
+        generate('openai-images', { number: i + 1, aspectRatio: '1:1' }, refs)));
+    assert.equal(decodes, 2);
+    const files = await Promise.all(calls.map(async list => Promise.all(list.map(async f => [f.name, await f.text()]))));
+    assert.deepEqual(files[0], [['bbcf_reference_1.png', 'A'], ['bbcf_reference_2.jpg', 'B']]);
+    assert.deepEqual(files[1], [['bbcf_reference_1.jpg', 'B'], ['bbcf_reference_2.png', 'A']]);
+    assert.deepEqual(files[2], [['bbcf_reference_1.png', 'A'], ['bbcf_reference_2.png', 'A']]);
+});
+
+test('failed and cancelled reference reads are retryable and never start hidden retries', async () => {
+    let reads = 0;
+    const { createImageJob } = await load('generation/job.js', {
+        fetch: async () => ({ ok: ++reads !== 1, blob: async () => ({}) }),
+        FileReader: class {
+            readAsDataURL() { this.result = reads === 2 ? 'invalid' : 'data:image/png;base64,QQ=='; this.onloadend(); }
+        },
+    });
+    const { refs } = createImageJob({ references: [{ enabled: true, path: '/a' }] }, () => {});
+    const collect = signal => refs.collectReferenceImages([], signal);
+    const failed = await Promise.all([collect(), collect()]);
+    assert.ok(failed.every(list => !list.length));
+    assert.equal(reads, 1);
+    assert.equal((await collect()).length, 0);
+    const controller = new AbortController();
+    const run = collect(controller.signal);
+    controller.abort();
+    await assert.rejects(run, { name: 'AbortError' });
+    assert.equal((await collect()).length, 1);
+    assert.equal((await collect()).length, 1);
+    assert.equal(reads, 4);
+});
+
 test('one panel queue uses one provider snapshot even after live settings change', async () => {
     const requests = [];
     const { createImageJob } = await load('generation/job.js', {

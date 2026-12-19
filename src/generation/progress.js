@@ -1,4 +1,18 @@
+import { DRAFT_CONNECTION_MODES, IMAGE_API_TYPES, MAX_PANELS } from '../core/constants.js';
 import { createCancellationError, throwIfAborted } from '../providers/transport.js';
+
+// Keep this an explicit allowlist. Never serialize an error, a draft or provider settings.
+export function formatDiagnostic({ version, stage, apiType, status, panels }) {
+    const stages = ['draft', 'setup', 'image', 'upload'];
+    const types = stage === 'draft' ? DRAFT_CONNECTION_MODES : IMAGE_API_TYPES;
+    return [
+        `Comic Forge: ${typeof version === 'string' && /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version) ? version : '—'}`,
+        `Stage: ${stages.includes(stage) ? stage : '—'}`,
+        `API: ${types.includes(apiType) ? apiType : '—'}`,
+        `HTTP: ${Number.isInteger(status) && status >= 100 && status <= 599 ? status : '—'}`,
+        `Panels: ${Number.isInteger(panels) && panels >= 1 && panels <= MAX_PANELS ? panels : '—'}`,
+    ].join('\n');
+}
 
 export async function runQueue(items, concurrency, worker, onError) {
     let next = 0;

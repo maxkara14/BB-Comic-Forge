@@ -50,7 +50,11 @@ export async function uploadReferenceImage(dataUrl, slotId, dependencies = {}) {
 }
 
 async function readUploadPath(response) {
-    if (!response.ok) throw new Error(`Не удалось загрузить изображение. HTTP ${response.status}.`);
+    if (!response.ok) {
+        const error = new Error(`Не удалось загрузить изображение. HTTP ${response.status}.`);
+        error.apiStatus = response.status;
+        throw error;
+    }
     const result = await response.json().catch(() => null);
     if (!result?.path) throw new Error('Upload response did not contain image path.');
     return result.path;

@@ -1,5 +1,19 @@
 import { throwIfAborted } from '../providers/transport.js';
 
+// Each generation owns its loaders. Share in-flight work, but let a later panel retry failures.
+export function shareImageReads(load) {
+    const reads = new Map();
+    return (key, signal) => {
+        if (!reads.has(key)) {
+            reads.set(key, load(key, signal).catch(error => {
+                reads.delete(key);
+                throw error;
+            }));
+        }
+        return reads.get(key);
+    };
+}
+
 export async function fetchUrlAsDataUrl(url, signal = null) {
     throwIfAborted(signal);
     const response = await fetch(url, { signal });

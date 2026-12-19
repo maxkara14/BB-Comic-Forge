@@ -31,7 +31,7 @@ export function createImageJob(current, checkOwner) {
         settings[key] = structuredClone(current[key]);
     }
     const getSettings = () => settings;
-    const refs = createReferenceService({ getSettings, getWardrobeActiveEntries });
+    const refs = createReferenceService({ getSettings, getWardrobeActiveEntries, shareReads: true });
     const generate = createImageProviderGenerator({
         getSettings,
         buildFullPrompt: refs.buildFullPrompt,

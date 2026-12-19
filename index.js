@@ -49,6 +49,7 @@ import {
 import { extractJsonObject } from './src/draft/parser.js';
 import { getActiveDraftPromptPreset } from './src/draft/view.js';
 import {
+    formatDiagnostic,
     renderProgress,
     runQueue,
     startElapsedProgress,
@@ -248,6 +249,11 @@ const {
     runDraftPrompt,
 } = createAiDraftController({
     ConnectionManagerRequestService,
+    onDraftError: (root, api, panels, error) => {
+        const progress = root.querySelector('#bbcf-progress');
+        updateProgress(progress, 1, 'error', 'Ошибка черновика');
+        offerDiagnostic(progress, 'draft', api, panels, error);
+    },
     collectRecentChat,
     fetchJson,
     getContext: () => SillyTavern.getContext(),
@@ -1233,6 +1239,7 @@ function minimizeForgeModal() {
 }
 
 function startGenerationSession() {
+    state.modal?.querySelector('#bbcf-progress')?.replaceChildren();
     const controller = new AbortController();
     controller.bbcfRunId = ++state.generationRunId;
     state.generationAbortController = controller;
@@ -1288,6 +1295,7 @@ async function handleGenerateFromModal(root, draftOnly = false, job = startImage
     if (state.generating || state.sending) return;
     let draft = readActiveDraft(root);
     const art = draft.generationMode === 'illustration';
+    let stage = 'setup';
     const scope = getScopedProfileKey();
     if (!art && !draft.scene.trim()) {
         toastr.warning('Опиши сцену для комикса.', 'Comic Forge');
@@ -1303,6 +1311,7 @@ async function handleGenerateFromModal(root, draftOnly = false, job = startImage
             if (!draftOnly) validateGenerationSettings(job.settings);
             if (draftOnly || !draft.scene.trim()) {
                 if (!source && !draft.instruction.trim() && !draft.scene.trim()) throw new Error('Опиши кадр или выбери сообщение.');
+                stage = 'draft';
                 const text = await describeIllustration(draft, source, controller.signal);
                 throwIfGenerationStale(controller);
                 root.artEditor.validateSource();
@@ -1321,6 +1330,7 @@ async function handleGenerateFromModal(root, draftOnly = false, job = startImage
         updateSendToChatButton(root);
         const preview = root.querySelector('#bbcf-preview-content');
         preview.replaceChildren();
+        stage = 'image';
         const result = await generateResult(draft, {
             job,
             progressRoot: root.querySelector('#bbcf-progress'),
@@ -1350,6 +1360,8 @@ async function handleGenerateFromModal(root, draftOnly = false, job = startImage
                 state.generationCancelNotified = true;
             }
         } else {
+            const api = stage === 'draft' ? job.settings.draftConnectionMode : job.settings.apiType;
+            offerDiagnostic(root.querySelector('#bbcf-progress'), stage, api, art ? 1 : draft.panelCount, error);
             console.error('[BB Comic Forge] generation failed', { apiStatus: error?.apiStatus, run: controller.bbcfRunId });
             toastr.error(error?.message || String(error), 'Comic Forge');
         }
@@ -1450,12 +1462,14 @@ async function generatePanels(plans, ui, chatContextPaths) {
         throwIfAborted(ui.signal);
         updateProgress(ui.progressRoot, panel.number, 'running', 'Запрос отправлен');
         const stopTimer = startElapsedProgress(ui.progressRoot, panel.number, 'Генерация');
+        let stage = 'image';
         try {
             const dataUrl = await generatePanelImage({ ...panel, previousImagePaths: chatContextPaths }, status => updateProgress(ui.progressRoot, panel.number, 'running', status), ui.signal);
             stopTimer();
             throwIfAborted(ui.signal);
             updateProgress(ui.progressRoot, panel.number, 'running', 'Сохранение');
             checkOwner();
+            stage = 'upload';
             const imagePath = await saveImageToFile(dataUrl, panel.number, ui.signal);
             checkOwner();
             generated[panel.number - 1] = { ...panel, imagePath };
@@ -1466,6 +1480,7 @@ async function generatePanels(plans, ui, chatContextPaths) {
                 updateProgress(ui.progressRoot, panel.number, 'error', 'Отменено');
                 throw error;
             }
+            if (!ui.signal?.aborted) offerDiagnostic(ui.progressRoot, stage, settings.apiType, plans.length, error);
             generated[panel.number - 1] = { ...panel, error: error?.message || String(error) };
             updateProgress(ui.progressRoot, panel.number, 'error', error?.message || 'Ошибка');
         }
@@ -1492,6 +1507,7 @@ async function generateSingleImageComic(draft, plans, ui = {}) {
     };
     updateProgress(ui.progressRoot, 1, 'running', panel.illustration ? 'Иллюстрация' : 'Запрос одной страницей');
     const stopTimer = startElapsedProgress(ui.progressRoot, 1, 'Генерация');
+    let stage = 'image';
     try {
         throwIfAborted(ui.signal);
         const dataUrl = await generatePanelImage(panel, status => updateProgress(ui.progressRoot, 1, 'running', status), ui.signal);
@@ -1499,6 +1515,7 @@ async function generateSingleImageComic(draft, plans, ui = {}) {
         throwIfAborted(ui.signal);
         updateProgress(ui.progressRoot, 1, 'running', 'Сохранение');
         checkOwner();
+        stage = 'upload';
         const imagePath = await saveImageToFile(dataUrl, 0, ui.signal);
         checkOwner();
         updateProgress(ui.progressRoot, 1, 'done', 'Готово');
@@ -1509,6 +1526,7 @@ async function generateSingleImageComic(draft, plans, ui = {}) {
             updateProgress(ui.progressRoot, 1, 'error', 'Отменено');
             throw error;
         }
+        if (!ui.signal?.aborted) offerDiagnostic(ui.progressRoot, stage, settings.apiType, plans.length || 1, error);
         updateProgress(ui.progressRoot, 1, 'error', error?.message || 'Ошибка');
         throw error;
     }
@@ -1657,8 +1675,7 @@ function bindFinalPromptPreview(root) {
         const items = renderFinalPromptPreview(root);
         const text = joinFinalPromptPreviewItems(items);
         if (!text) return;
-        await copyText(text);
-        toastr.success('Prompt изображения скопирован.', 'Comic Forge');
+        await copyText(text, 'Prompt изображения скопирован.');
     });
 
     root.querySelector('#bbcf-final-prompt-list')?.addEventListener('click', async (event) => {
@@ -1668,8 +1685,7 @@ function bindFinalPromptPreview(root) {
         const index = Number(button.getAttribute('data-bbcf-copy-image-prompt'));
         const item = items[index];
         if (!item?.text) return;
-        await copyText(item.text);
-        toastr.success(`${item.label} скопирован.`, 'Comic Forge');
+        await copyText(item.text, `${item.label} скопирован.`);
     });
 }
 
@@ -1855,18 +1871,21 @@ async function regeneratePreviewPanel(root, panelNumber, button) {
         renderProgress(root.querySelector('#bbcf-progress'), [plan]);
         updateProgress(root.querySelector('#bbcf-progress'), panelNumber, 'running', 'Запрос отправлен');
         const stopTimer = startElapsedProgress(root.querySelector('#bbcf-progress'), panelNumber, 'Перегенерация');
+        let stage = 'image';
         let imagePath = '';
         try {
             const dataUrl = await job.generatePanelImage(plan, status => updateProgress(root.querySelector('#bbcf-progress'), panelNumber, 'running', status), controller.signal);
             stopTimer();
             throwIfGenerationStale(controller);
             updateProgress(root.querySelector('#bbcf-progress'), panelNumber, 'running', 'Сохранение');
+            stage = 'upload';
             imagePath = await saveImageToFile(dataUrl, panelNumber, controller.signal);
             job.checkOwner();
             throwIfGenerationStale(controller);
             updateProgress(root.querySelector('#bbcf-progress'), panelNumber, 'done', 'Готово');
         } catch (error) {
             stopTimer();
+            if (!controller.signal.aborted) offerDiagnostic(root.querySelector('#bbcf-progress'), stage, job.settings.apiType, 1, error);
             throw error;
         }
         throwIfGenerationStale(controller);
@@ -1954,14 +1973,33 @@ function renderComicHistory(root) {
         });
     });
 }
-async function copyText(text) {
+function offerDiagnostic(progress, stage, apiType, panels, error) {
+    if (!progress?.isConnected || isAbortError(error) || progress.querySelector('#bbcf-copy-diagnostic')) return;
+    const version = SillyTavern.getContext().getExtensionManifest?.(MODULE_NAME)?.version;
+    const button = document.createElement('button');
+    button.id = 'bbcf-copy-diagnostic';
+    button.type = 'button';
+    button.className = 'menu_button';
+    button.textContent = 'Скопировать диагностику';
+    button.title = 'Версия, этап, тип API, HTTP-статус и число панелей. Без текста и настроек.';
+    const text = formatDiagnostic({ version, stage, apiType, status: error?.apiStatus, panels });
+    button.addEventListener('click', copyText.bind(null, text, 'Диагностика скопирована.'));
+    progress.appendChild(button);
+}
+
+async function copyText(text, successMessage) {
+    if (await writeClipboardText(text)) toastr.success(successMessage, 'Comic Forge');
+    else toastr.warning('Не удалось скопировать текст. Проверь доступ к буферу обмена.', 'Comic Forge');
+}
+
+async function writeClipboardText(text) {
     const value = String(text || '');
     if (navigator.clipboard?.writeText) {
         try {
             await navigator.clipboard.writeText(value);
-            return;
-        } catch (error) {
-            console.warn('[BB Comic Forge] navigator clipboard failed, trying fallback', error);
+            return true;
+        } catch {
+            console.warn('[BB Comic Forge] navigator clipboard failed, trying fallback');
         }
     }
     const textarea = document.createElement('textarea');
@@ -1969,9 +2007,16 @@ async function copyText(text) {
     textarea.style.position = 'fixed';
     textarea.style.left = '-9999px';
     document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    textarea.remove();
+    const previous = document.activeElement;
+    try {
+        textarea.select();
+        return document.execCommand('copy');
+    } catch {
+        return false;
+    } finally {
+        textarea.remove();
+        previous?.focus({ preventScroll: true });
+    }
 }
 
 function downloadTextFile(filename, text) {

@@ -1979,6 +1979,15 @@
     margin-bottom: 12px;
 }
 
+.bbcf-progress #bbcf-copy-diagnostic {
+    justify-self: start;
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 6px 10px;
+    white-space: normal;
+}
+
 .bbcf-progress-row {
     display: grid;
     grid-template-columns: 82px minmax(0, 1fr) auto;

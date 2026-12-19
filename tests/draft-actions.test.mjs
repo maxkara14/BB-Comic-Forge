@@ -13,6 +13,7 @@ async function harness({ reply = async () => JSON.stringify(response), mode = 's
         emit(name, event = {}) { if (name === 'click' && this.disabled) return; return Promise.all((this.events.get(name) || []).map(fn => fn({ type: name, target: this, ...event }))); }
         dispatchEvent(event) { this.emit(event.type); form.emit(event.type, { target: this }); }
         matches(selector) { return selector === '#' + this.id; }
+        replaceChildren() { this.innerHTML = ''; }
         setAttribute(name, value) { this[name] = value; }
         focus() { this.focused = true; }
     }
@@ -325,7 +326,10 @@ test('closing Forge uses the same abort signal, preserves the draft and allows r
             + section('function startGenerationSession()', 'function throwIfGenerationStale(')
             + section('async function handleAiDraftFromModal(', 'async function handleGenerateFromModal('), context);
         const saved = JSON.stringify(h.draftState.getSavedDraft());
+        const progress = h.root.querySelector('#bbcf-progress');
+        progress.innerHTML = '<button id="bbcf-copy-diagnostic"></button>';
         const run = context.handleAiDraftFromModal(h.root);
+        assert.equal(progress.innerHTML, '');
         const signal = state.generationAbortController.signal;
         context.closeForgeModal();
         assert.equal(confirmations, 1);

@@ -39,6 +39,7 @@ export function createAiDraftController(dependencies) {
     async function fillDraftFromAi(root, { throwErrors = false, signal = null, instruction = '', target = null } = {}) {
         const revision = String(instruction).trim();
         const original = readDraftFromModal(root);
+        const api = getSettings().draftConnectionMode;
         const scope = getSavedDraftProfileKey();
         const chat = getContext().chat;
         // The actions controller owns the assembly button so it remains available for cancellation.
@@ -68,6 +69,7 @@ export function createAiDraftController(dependencies) {
             notifySuccess(revision ? 'Черновик скорректирован. Изображение можно сгенерировать отдельно.' : 'Черновик комикса собран.');
             return true;
         } catch (error) {
+            if (!signal?.aborted && !isAbortError(error)) dependencies.onDraftError?.(root, api, original.panelCount, error);
             if (throwErrors) throw error;
             if (isAbortError(error)) {
                 console.info('[BB Comic Forge] draft generation cancelled');

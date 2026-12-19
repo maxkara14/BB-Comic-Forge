@@ -1,6 +1,6 @@
 import { VALID_IMAGE_SIZES } from '../core/constants.js';
 import { buildImageRequestOptions, getImageParameterMode } from './image-options.js';
-import { convertDataUrlToPng, fetchUrlAsDataUrl } from '../images/browser.js';
+import { convertDataUrlToPng, fetchUrlAsDataUrl, shareImageReads } from '../images/browser.js';
 import {
     geminiApiHeaders,
     imageApiHeaders,
@@ -17,6 +17,7 @@ import { referenceLogDetails } from '../generation/reference-log.js';
 
 export function createImageProviderGenerator(dependencies) {
     const { getSettings, fetchJson, buildFullPrompt, buildReferenceInstruction } = dependencies;
+    const readEditImage = shareImageReads(decodeEditImage);
 
     async function requestImage(url, options, apiType, mode, panel, references = []) {
         throwIfAborted(options.signal);
@@ -82,7 +83,8 @@ export function createImageProviderGenerator(dependencies) {
         const imageField = references.length > 1 ? 'image[]' : 'image';
         for (let index = 0; index < references.length; index++) {
             throwIfAborted(signal);
-            const file = await referenceToImageFile(references[index], index);
+            const { bytes, extension, type } = await readEditImage(references[index].dataUrl);
+            const file = new File([bytes], `bbcf_reference_${index + 1}.${extension}`, { type });
             formData.append(imageField, file, file.name);
         }
         const result = await requestImage(url, {
@@ -132,8 +134,7 @@ export function createImageProviderGenerator(dependencies) {
         return status === 400 && apiErrorHints(error).editUnsupported;
     }
 
-    async function referenceToImageFile(reference, index) {
-        let dataUrl = reference.dataUrl;
+    async function decodeEditImage(dataUrl) {
         let parsed = parseImageDataUrl(dataUrl);
         if (!['png', 'jpeg', 'webp'].includes(parsed.normalizedFormat)) {
             dataUrl = await convertDataUrlToPng(dataUrl);
@@ -142,7 +143,7 @@ export function createImageProviderGenerator(dependencies) {
         const binary = atob(parsed.base64Data.replace(/\s+/g, ''));
         const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
         const extension = parsed.normalizedFormat === 'jpeg' ? 'jpg' : parsed.normalizedFormat;
-        return new File([bytes], `bbcf_reference_${index + 1}.${extension}`, { type: `image/${parsed.normalizedFormat}` });
+        return { bytes, extension, type: `image/${parsed.normalizedFormat}` };
     }
 
     function extractOpenAiImageResult(result, signal = null) {

@@ -231,6 +231,10 @@ After adding an image, Comic Forge asks SillyTavern to save the chat. The host d
 
 Expand **Prompt изображения** to check the image profile, model, selected reference count and chat text usage. This summary describes the planned request. An unavailable file can reduce the number of images sent.
 
+Panels share each successfully loaded reference during one generation. If a read fails, a later panel can try again. A new run or retry reads the files again. The number of model requests and the attachment order stay the same.
+
+After an error, click **Скопировать диагностику** below the progress indicator to copy the Comic Forge version, stage, API type, HTTP status and panel count for the first failure in this run. A dash means the value is unavailable. The summary excludes chat text, prompts, server responses, keys and URLs. The button sends nothing over the network.
+
 Before posting, click **Повторить неудачные** to retry only the remaining failed panels using the original plan. Completed panels stay in place. After changing the draft, connection or references, retry individual panels with the current settings. Post the result manually after a retry.
 
 You can also send the finished panels without retrying. Automatic posting and PNG export require a complete page. Switching chats cancels generation. Connection changes apply to the next run.

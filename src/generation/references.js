@@ -1,13 +1,21 @@
 import { MAX_PREVIOUS_CONTEXT_IMAGES } from '../core/constants.js';
 import { uniqueStrings } from '../core/strings.js';
-import { fetchUrlAsDataUrl } from '../images/browser.js';
+import { fetchUrlAsDataUrl, shareImageReads } from '../images/browser.js';
 import { parseImageDataUrl } from '../providers/responses.js';
 import { isAbortError, throwIfAborted } from '../providers/transport.js';
 import { normalizeStyleReferences } from '../wardrobe/normalizers.js';
 import { referenceLogDetails } from './reference-log.js';
 
+async function loadImage(path, signal) {
+    const dataUrl = await fetchUrlAsDataUrl(path, signal);
+    throwIfAborted(signal);
+    const { base64Data, subtype } = parseImageDataUrl(dataUrl);
+    return { dataUrl, base64: base64Data, mimeType: `image/${subtype}` };
+}
+
 export function createReferenceService(dependencies) {
-    const { getSettings, getWardrobeActiveEntries } = dependencies;
+    const { getSettings, getWardrobeActiveEntries, shareReads } = dependencies;
+    const readImage = shareReads ? shareImageReads(loadImage) : loadImage;
 
     async function collectReferenceImages(previousImagePaths = [], signal = null) {
         const settings = getSettings();
@@ -17,17 +25,13 @@ export function createReferenceService(dependencies) {
         for (const ref of refs) {
             throwIfAborted(signal);
             try {
-                const dataUrl = await fetchUrlAsDataUrl(ref.path, signal);
-                const parsed = parseImageDataUrl(dataUrl);
                 loaded.push({
                     id: ref.id,
                     label: ref.label,
                     name: ref.name,
                     kind: ref.kind,
                     description: ref.description,
-                    dataUrl,
-                    base64: parsed.base64Data,
-                    mimeType: `image/${parsed.subtype}`,
+                    ...await readImage(ref.path, signal),
                 });
             } catch (error) {
                 if (isAbortError(error)) throw error;
@@ -51,15 +55,11 @@ export function createReferenceService(dependencies) {
         for (const { owner, item } of outfits) {
             throwIfAborted(signal);
             try {
-                const dataUrl = await fetchUrlAsDataUrl(item.path, signal);
-                const parsed = parseImageDataUrl(dataUrl);
                 loaded.push({
                     id: `wardrobe_${owner.id}_${item.id}`,
                     label: `${owner.label} outfit`,
                     name: `${owner.label} ${item.name || ''}`.trim(),
-                    dataUrl,
-                    base64: parsed.base64Data,
-                    mimeType: `image/${parsed.subtype}`,
+                    ...await readImage(item.path, signal),
                     kind: 'wardrobe',
                 });
             } catch (error) {
@@ -76,15 +76,11 @@ export function createReferenceService(dependencies) {
         for (const path of uniquePaths) {
             throwIfAborted(signal);
             try {
-                const dataUrl = await fetchUrlAsDataUrl(path, signal);
-                const parsed = parseImageDataUrl(dataUrl);
                 loaded.push({
                     id: `previous_${loaded.length + 1}`,
                     label: `Previous comic image ${loaded.length + 1}`,
                     name: 'previous comic continuity reference',
-                    dataUrl,
-                    base64: parsed.base64Data,
-                    mimeType: `image/${parsed.subtype}`,
+                    ...await readImage(path, signal),
                     kind: 'previous',
                 });
             } catch (error) {
