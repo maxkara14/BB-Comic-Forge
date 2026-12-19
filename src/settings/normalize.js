@@ -107,6 +107,9 @@ export function normalizeBaseSettings(settings, getTavernProfileLabel = () => ''
     if (!VALID_ASPECT_RATIOS.includes(settings.aspectRatio) && settings.aspectRatio !== 'auto') settings.aspectRatio = DEFAULT_SETTINGS.aspectRatio;
     if (!VALID_ASPECT_RATIOS.includes(settings.naisteraAspectRatio) && settings.naisteraAspectRatio !== 'auto') settings.naisteraAspectRatio = DEFAULT_SETTINGS.naisteraAspectRatio;
     settings.negativePrompt = String(settings.negativePrompt ?? DEFAULT_NEGATIVE_PROMPT);
+    if (!settings.illustrationDrafts || typeof settings.illustrationDrafts !== 'object' || Array.isArray(settings.illustrationDrafts)) {
+        settings.illustrationDrafts = {};
+    }
     settings.styleReferences = normalizeStyleReferences(settings.styleReferences);
     settings.defaultPanelNotes = String(settings.defaultPanelNotes || '');
     settings.defaultBubbles = String(settings.defaultBubbles || '');

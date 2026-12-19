@@ -4,12 +4,16 @@ export function createComicActions(dependencies) {
     const {
         state,
         openComicLightbox,
+        canOpenIllustration,
+        openIllustration,
         regeneratePanel,
         regeneratePreviewPanel,
     } = dependencies;
 
     function bindComicActions(root) {
         if (!root) return;
+        if (root.matches?.('#chat .mes[mesid]')) bindIllustrationButton(root);
+        root.querySelectorAll('.mes[mesid]').forEach(bindIllustrationButton);
         const chatMessages = new Set();
         getComicPages(root).forEach(page => {
             page.classList.add('bbcf-comic-page');
@@ -47,11 +51,36 @@ export function createComicActions(dependencies) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'bbcf-comic-action bbcf-comic-zoom';
-        button.title = 'Открыть комикс крупнее';
-        button.setAttribute('aria-label', 'Открыть комикс крупнее');
+        button.title = 'Увеличить изображение';
+        button.setAttribute('aria-label', button.title);
         button.innerHTML = '<svg class="bbcf-comic-zoom-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="5.5"></circle><path d="M15 15l5 5"></path><path d="M10.5 7.5v6"></path><path d="M7.5 10.5h6"></path></svg>';
         bindTouchSafeAction(button, onOpen);
         return button;
+    }
+
+    function bindIllustrationButton(message) {
+        const actions = message.querySelector('.mes_buttons');
+        if (!actions) return;
+        const existing = actions.querySelector('.bbcf-illustrate');
+        const getId = () => Number(message.getAttribute('mesid') || NaN);
+        if (!canOpenIllustration(getId())) {
+            existing?.remove();
+            return;
+        }
+        if (existing) return;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'mes_button bbcf-illustrate fa-solid fa-image';
+        button.title = 'Создать иллюстрацию в Comic Forge';
+        button.setAttribute('aria-label', button.title);
+        button.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            openIllustration(getId());
+        });
+        const extra = actions.querySelector('.extraMesButtons');
+        if (extra) extra.after(button);
+        else actions.appendChild(button);
     }
 
     function bindChatComicMessageButton(chatMessage) {
@@ -59,8 +88,8 @@ export function createComicActions(dependencies) {
         if (!actions || actions.querySelector('.bbcf-message-comic-zoom')) return;
         const button = document.createElement('div');
         button.className = 'mes_button bbcf-message-comic-zoom';
-        button.title = 'Открыть комикс крупнее';
-        button.setAttribute('aria-label', 'Открыть комикс крупнее');
+        button.title = 'Увеличить изображение';
+        button.setAttribute('aria-label', button.title);
         button.setAttribute('role', 'button');
         button.tabIndex = 0;
         button.innerHTML = '<svg class="bbcf-message-comic-zoom-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="5.5"></circle><path d="M15 15l5 5"></path><path d="M10.5 7.5v6"></path><path d="M7.5 10.5h6"></path></svg>';

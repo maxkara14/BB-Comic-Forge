@@ -20,6 +20,10 @@ ${panelHtml}
 
 export function buildSingleComicHtml(draft, panel) {
     const pageId = makeId('bbcf-page');
+    if (draft.generationMode === 'illustration') {
+        const path = escapeHtml(panel.imagePath).replaceAll('"', '&quot;');
+        return `<div class="bbcf-comic-page bbcf-illustration" data-bbcf-page="${escapeHtml(pageId)}"><img src="${path}" alt="Иллюстрация" style="display:block;width:100%;height:auto"></div>`;
+    }
     const html = buildPanelHtml({ ...panel, number: 1, title: draft.title || panel.title || 'Comic page' }, 'single');
     return `<comics>
 <div class="bbcf-comics-artifact" style="${comicArtifactStyle()}">

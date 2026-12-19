@@ -19,7 +19,7 @@ This README is available in English; translating the extension interface is a se
 | 🧩 **Presets** | Styles, layouts, draft sets, and portable `*.bbcf-preset.json` files; a library with search, filters, import, and export |
 | 🖼️ **Visual references** | Character, NPC, and user references; a shared wardrobe library with outfits selected separately for each chat |
 | 🔎 **Review** | Inspect the final image prompt, regenerate a panel, enlarge a page, export PNG, and send to chat |
-| 📚 **History** | Up to 24 explicitly saved comics in total; the workshop shows entries for the current character/chat context |
+| 📚 **History** | Up to 24 saved comics and illustrations in total. The workshop shows entries for the current chat |
 | 📱 **Mobile layout** | A centered full-screen workshop, separate editor/result tabs, and a single-column preset library |
 | ⚡ **Automation** | Optional sequence after a character reply: AI draft → generation → send the finished comic to chat |
 
@@ -82,6 +82,14 @@ Page preparation and image generation are separate steps. You can stop after dra
 5. Open **Extensions → BB Comic Forge** and configure your connections.
 
 Neither sillyimages nor SLAYimages is required.
+
+## 🖼️ Illustrate a message
+
+Click the image icon on a character or user message to open the workshop directly in **Иллюстрация** (Illustration) mode. Opening the editor makes no generation requests.
+
+Choose a style and aspect ratio, optionally describe the moment to emphasize, then click **Создать иллюстрацию**. If the scene description is empty, AI drafts it from the selected message and preceding context. Use **Черновик из чата** to inspect the draft first. Edit the description manually or ask AI to revise it.
+
+Each chat has separate comic and illustration drafts. Choosing another message resets the illustration description and direction. Both modes share references, wardrobe, history and connections. The illustration format overrides profile dimensions. Automatic generation still creates comics.
 
 ## 🚀 Quick start
 
@@ -215,7 +223,7 @@ History does not save every experimental generation. An entry is created only wh
 - send the comic to chat; or
 - save the page as PNG.
 
-History holds up to 24 entries across all contexts and displays only the current context's comics. Open a page, send it to chat, delete an entry, or clear the list from history.
+History holds up to 24 entries across all contexts and displays only the current context's work. Open an image, send it to chat, delete an entry, or clear the list from history.
 
 ## 🔒 Storage and privacy
 
@@ -229,7 +237,7 @@ History holds up to 24 entries across all contexts and displays only the current
 - Up to 6 panels per page.
 - Up to 6 concurrent generations.
 - Up to 3 previous chat images in visual context.
-- Up to 24 saved comics across all contexts.
+- Up to 24 saved comics and illustrations across all contexts.
 - Regular and wardrobe reference limits depend on the provider and model.
 - PNG export depends on the browser and image availability in the preview.
 - Clipboard paste depends on browser support and page permissions.

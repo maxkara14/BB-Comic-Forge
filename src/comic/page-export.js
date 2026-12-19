@@ -1,4 +1,4 @@
-import { fetchUrlAsDataUrl } from '../images/browser.js';
+import { convertDataUrlToPng, fetchUrlAsDataUrl } from '../images/browser.js';
 import { escapeHtml } from '../ui/html.js';
 import { makeShareHtml } from './artifacts.js';
 
@@ -21,15 +21,18 @@ export function createPageExporter(dependencies) {
         try {
             const page = root.querySelector('#bbcf-preview-content .bbcf-comic-page');
             if (!page) {
-                notifyInfo('Сначала сгенерируй или открой комикс в превью.');
+                notifyInfo('Сначала создай изображение или открой его из истории.');
                 return;
             }
             if (button) {
                 button.disabled = true;
                 button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Сохраняю...</span>';
             }
+            const pending = state.pendingComic;
             const dataUrl = await renderComicPageToPng(page);
+            if (state.pendingComic !== pending || !page.isConnected) return;
             const path = await saveImageToFile(dataUrl, 'page');
+            if (state.pendingComic !== pending || !page.isConnected) return;
             const previewHtml = root.querySelector('#bbcf-preview-content')?.innerHTML || state.pendingComic?.html || state.lastComic?.html || '';
             const html = makeShareHtml(previewHtml);
             const savingHistoryPreview = isHistoryPreviewMode(root);
@@ -54,7 +57,7 @@ export function createPageExporter(dependencies) {
             }
             renderComicHistory(root);
             showSavedPageImageNotice(root, path);
-            notifySuccess('Полный комикс сохранён как PNG.');
+            notifySuccess('Изображение сохранено как PNG.');
         } catch (error) {
             console.error('[BB Comic Forge] page export failed', error);
             notifyError(error?.message || String(error));
@@ -70,6 +73,9 @@ export function createPageExporter(dependencies) {
 }
 
 export async function renderComicPageToPng(page) {
+    if (page.classList.contains('bbcf-illustration')) {
+        return convertDataUrlToPng(await fetchUrlAsDataUrl(page.querySelector('img').src));
+    }
     await waitForImages(page);
     const rect = page.getBoundingClientRect();
     const width = Math.max(1, Math.ceil(page.scrollWidth || page.offsetWidth || rect.width));

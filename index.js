@@ -78,6 +78,8 @@ import { buildScopedProfileFallbackKeys, buildScopedProfileKey } from './src/set
 import { isDisclosureExpanded, setDisclosureExpanded, upgradeDisclosures } from './src/ui/disclosure.js';
 import { decodeJsonAttr, encodeJsonAttr, escapeHtml, stripHtml } from './src/ui/html.js';
 import { renderForgeHtml } from './src/ui/forge-view.js';
+import { createIllustrationEditor } from './src/ui/illustration.js';
+import { canIllustrate, createIllustrationPlan } from './src/draft/illustration.js';
 import { updateSettingsDashboard } from './src/ui/settings-dashboard.js';
 import { renderSettingsHtml } from './src/ui/settings-view.js';
 import { getWardrobeActiveEntries } from './src/wardrobe/selectors.js';
@@ -90,6 +92,7 @@ const state = {
     modal: null,
     modalMinimized: false,
     generating: false,
+    sending: false,
     observer: null,
     autoRunning: false,
     lastAutoMessageId: null,
@@ -100,6 +103,9 @@ const state = {
     generationRunId: 0,
     lastComic: null,
     pendingComic: null,
+    inactivePreview: null,
+    editorKind: 'comic',
+    editorScope: null,
     lightboxPopup: null,
     historyPreviewPreviousPendingComic: null,
     wardrobeModal: null,
@@ -234,6 +240,7 @@ const {
 });
 
 const {
+    describeIllustration,
     fillDraftFromAi,
     runDraftPrompt,
 } = createAiDraftController({
@@ -283,6 +290,8 @@ const {
     scheduleComicActionRefresh,
 } = createComicActions({
     state,
+    canOpenIllustration,
+    openIllustration,
     openComicLightbox,
     regeneratePanel,
     regeneratePreviewPanel,
@@ -334,7 +343,7 @@ const {
     notifyError: message => toastr.error(message, 'Comic Forge'),
     notifyInfo: message => toastr.info(message, 'Comic Forge'),
     notifySuccess: message => toastr.success(message, 'Comic Forge'),
-    readDraftFromModal,
+    readDraftFromModal: readActiveDraft,
     rememberComic,
     renderComicHistory,
     saveChat,
@@ -392,10 +401,17 @@ function handleCharacterMessageRendered(messageId, type = '') {
 }
 
 function handleContextChanged() {
+    if (state.generating && state.editorKind === 'illustration') cancelActiveGeneration();
+    state.pendingComic = null;
+    state.inactivePreview = null;
+    state.historyPreviewPreviousPendingComic = null;
+    state.editorScope = getScopedProfileKey();
     getSettings();
     state.lastAutoTriggerKey = null;
     refreshSettingsUi();
     refreshModalForCurrentContext();
+    scheduleComicActionRefresh();
+    updateFloatingButton();
     if (state.wardrobeModal?.isConnected) renderWardrobeModal();
 }
 
@@ -404,14 +420,14 @@ function refreshModalForCurrentContext() {
     applySavedDraftToModal(state.modal, getSavedDraft());
     draftActions.reset(state.modal);
     state.pendingComic = null;
-    const preview = state.modal.querySelector('#bbcf-preview-content');
-    if (preview) preview.innerHTML = '<p class="bbcf-hint">Готовая страница появится здесь.</p>';
-    updateSendToChatButton(state.modal);
+    setHistoryPreviewMode(state.modal, false);
+    selectEditor(state.modal, state.editorKind);
+    renderComicHistory(state.modal);
 }
 
 async function runAutoComicAfterMessage(rawMessageId, renderType = '') {
     const settings = getSettings();
-    if (!settings.enabled || !settings.autoMode || state.autoRunning || state.generating) return;
+    if (!settings.enabled || !settings.autoMode || state.autoRunning || state.generating || state.sending) return;
     if (renderType === 'first_message') return;
     const messageId = resolveMessageId(rawMessageId);
     if (!Number.isInteger(messageId)) return;
@@ -637,7 +653,10 @@ function bindSettingsUi(root) {
     bindPresetLibraryActions(root, { source: 'settings' });
     bindPresetDeleteActions(root);
     bindReferenceSettings(root);
-    bindSettingInput(root, '#bbcf-enabled', 'enabled', 'checked', () => updateFloatingButton());
+    bindSettingInput(root, '#bbcf-enabled', 'enabled', 'checked', () => {
+        updateFloatingButton();
+        scheduleComicActionRefresh();
+    });
     bindSettingInput(root, '#bbcf-show-fab', 'showFab', 'checked', () => updateFloatingButton());
     bindSettingInput(root, '#bbcf-auto-mode', 'autoMode', 'checked');
     bindSettingInput(root, '#bbcf-wardrobe-enabled', 'wardrobeEnabled', 'checked');
@@ -827,7 +846,11 @@ function updateSelectOptions(select, html, value) {
 }
 
 function updateFloatingButton() {
-    if (state.modal?.isConnected) draftActions.updateBusy(state.modal);
+    if (state.modal?.isConnected) {
+        draftActions.updateBusy(state.modal);
+        state.modal.querySelectorAll('[data-bbcf-kind]').forEach(button => { button.disabled = state.generating; });
+        if (state.editorKind === 'illustration') state.modal.artEditor.updateBusy(state.generating);
+    }
     const settings = getSettings();
     let button = document.getElementById(FAB_ID);
     let wrapper = document.getElementById(FAB_WRAPPER_ID);
@@ -856,7 +879,7 @@ function updateFloatingButton() {
         button.title = 'Comic Forge: генерация идёт';
         button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Comic</span>';
     } else if (state.pendingComic?.html && !state.pendingComic.sent) {
-        button.title = 'Comic Forge: комикс готов';
+        button.title = 'Comic Forge: изображение готово';
         button.innerHTML = '<i class="fa-solid fa-circle-check"></i><span>Comic</span>';
     } else {
         button.title = 'BB Comic Forge';
@@ -973,14 +996,66 @@ function setForgeMobileView(root, view = 'editor') {
     });
 }
 
+function canOpenIllustration(id) {
+    return extension_settings[MODULE_NAME]?.enabled && canIllustrate(SillyTavern.getContext().chat?.[id]);
+}
+
+function openIllustration(messageId) {
+    if (!canOpenIllustration(messageId)) return;
+    if (state.generating || state.autoRunning || state.sending) {
+        toastr.info('Дождись завершения текущей генерации.', 'Comic Forge');
+        return;
+    }
+    openForgeModal({ messageId });
+}
+
+function readActiveDraft(root) {
+    return root.dataset.kind === 'illustration' ? root.artEditor.read() : readDraftFromModal(root);
+}
+
+function refreshActivePrompt(root) {
+    updateFinalPromptCopyAllVisibility(root);
+    const disclosure = root.querySelector('#bbcf-final-prompt-details');
+    if (isDisclosureExpanded(disclosure)) renderFinalPromptPreview(root);
+    else root.bbcfFinalPromptItems = null;
+}
+
+function selectEditor(root, kind, messageId) {
+    const art = kind === 'illustration';
+    const switching = state.editorKind !== kind;
+    if (isHistoryPreviewMode(root)) restoreCurrentPreview(root);
+    if (switching) {
+        [state.pendingComic, state.inactivePreview] = [state.inactivePreview, state.pendingComic];
+    }
+    state.editorKind = root.dataset.kind = kind;
+    if (art) {
+        root.artEditor.load(messageId);
+        if (state.pendingComic?.draft?.sourceKey !== root.artEditor.read().sourceKey) state.pendingComic = null;
+    }
+    root.querySelectorAll('[data-bbcf-kind]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.bbcfKind === kind));
+    });
+    root.querySelector('#bbcf-draft-form').classList.toggle('bbcf-hidden', art);
+    root.querySelector('#bbcf-illustration-form').classList.toggle('bbcf-hidden', !art);
+    root.querySelector('.bbcf-modal-presets').classList.toggle('bbcf-hidden', art);
+    root.querySelector('[data-bbcf-mobile-view="editor"]').setAttribute('aria-controls', art ? 'bbcf-illustration-form' : 'bbcf-draft-form');
+    root.querySelector('#bbcf-progress').replaceChildren();
+    root.querySelector('#bbcf-history-panel').classList.add('bbcf-hidden');
+    restoreCurrentPreview(root);
+    refreshActivePrompt(root);
+    setForgeMobileView(root, 'editor');
+}
+
 function openForgeModal(options = {}) {
     if (!getSettings().enabled) {
         toastr.warning('BB Comic Forge отключен в настройках.', 'Comic Forge');
         return;
     }
+    const messageId = options?.messageId;
     if (state.modal?.isConnected) {
         state.modal.classList.remove('bbcf-minimized');
         state.modalMinimized = false;
+        if (Number.isInteger(messageId) && !state.generating) selectEditor(state.modal, 'illustration', messageId);
         updateFloatingButton();
         return;
     }
@@ -993,6 +1068,22 @@ function openForgeModal(options = {}) {
     root.innerHTML = renderForgeHtml(settings, savedDraft);
     document.body.appendChild(root);
     state.modal = root;
+    if (state.editorScope !== getScopedProfileKey()) {
+        state.pendingComic = state.inactivePreview = null;
+        state.editorScope = getScopedProfileKey();
+    }
+    root.artEditor = createIllustrationEditor(root, {
+        getSettings, getScope: getScopedProfileKey, getChat: () => SillyTavern.getContext().chat || [],
+        hashText, saveSettings, openWardrobeModal, cancel: cancelActiveGeneration,
+        onChange: () => refreshActivePrompt(root),
+        onDraft: () => handleGenerateFromModal(root, true),
+        onGenerate: () => handleGenerateFromModal(root),
+    });
+    root.querySelectorAll('[data-bbcf-kind]').forEach(button => button.addEventListener('click', () => {
+        if (!state.generating && !state.sending && button.dataset.bbcfKind !== state.editorKind) {
+            selectEditor(root, button.dataset.bbcfKind);
+        }
+    }));
     upgradeDisclosures(root);
     root.querySelectorAll('[data-bbcf-close]').forEach(node => node.addEventListener('click', closeForgeModal));
     root.querySelector('#bbcf-modal-minimize')?.addEventListener('click', minimizeForgeModal);
@@ -1001,15 +1092,6 @@ function openForgeModal(options = {}) {
     bindComicUtilityActions(root);
     bindFinalPromptPreview(root);
     renderComicHistory(root);
-    if (state.pendingComic?.html && !state.pendingComic.sent) {
-        const preview = root.querySelector('#bbcf-preview-content');
-        if (preview) {
-            preview.innerHTML = state.pendingComic.html;
-            bindComicActions(preview);
-            attachForgePreviewPanelControls(root);
-        }
-    }
-    updateSendToChatButton(root);
     draftActions.bind(root);
     root.querySelector('#bbcf-draft-save-style')?.addEventListener('click', () => saveStyleFromDraft(root));
     root.querySelector('#bbcf-draft-save-layout')?.addEventListener('click', () => saveLayoutFromDraft(root));
@@ -1023,7 +1105,7 @@ function openForgeModal(options = {}) {
     root.querySelector('#bbcf-draft-form')?.addEventListener('change', () => refreshForgeWorkflowSummary(root));
     syncDraftPromptPresetUi();
     refreshForgeWorkflowSummary(root);
-    setForgeMobileView(root, 'editor');
+    selectEditor(root, Number.isInteger(messageId) ? 'illustration' : state.editorKind, messageId);
     if (startMinimized) {
         root.classList.add('bbcf-minimized');
         state.modalMinimized = true;
@@ -1033,6 +1115,7 @@ function openForgeModal(options = {}) {
 
 function ensureForgeModalForAutomation() {
     if (!state.modal?.isConnected) openForgeModal({ minimized: true });
+    if (state.editorKind !== 'comic') selectEditor(state.modal, 'comic');
     return state.modal;
 }
 
@@ -1042,7 +1125,11 @@ function closeForgeModal() {
         if (!shouldCancel) return;
         cancelActiveGeneration();
     }
-    if (state.modal?.isConnected) saveDraftFromModal(state.modal);
+    if (state.modal?.isConnected && state.editorKind !== 'illustration') saveDraftFromModal(state.modal);
+    if (state.pendingComic?.fromHistory) {
+        state.pendingComic = state.historyPreviewPreviousPendingComic;
+        state.historyPreviewPreviousPendingComic = null;
+    }
     state.modal?.remove();
     state.modal = null;
     state.modalMinimized = false;
@@ -1051,7 +1138,7 @@ function closeForgeModal() {
 
 function minimizeForgeModal() {
     if (!state.modal?.isConnected) return;
-    saveDraftFromModal(state.modal);
+    if (state.editorKind === 'comic') saveDraftFromModal(state.modal);
     state.modal.classList.add('bbcf-minimized');
     state.modalMinimized = true;
     updateFloatingButton();
@@ -1109,21 +1196,42 @@ async function handleAiDraftFromModal(root, options = {}) {
     }
 }
 
-async function handleGenerateFromModal(root) {
-    if (state.generating) return;
-    const draft = readDraftFromModal(root);
-    if (!draft.scene.trim()) {
+async function handleGenerateFromModal(root, draftOnly = false) {
+    if (state.generating || state.sending) return;
+    let draft = readActiveDraft(root);
+    const art = draft.generationMode === 'illustration';
+    const scope = getScopedProfileKey();
+    if (!art && !draft.scene.trim()) {
         toastr.warning('Опиши сцену для комикса.', 'Comic Forge');
         return;
     }
     const controller = startGenerationSession();
     try {
         state.generating = true;
+        updateSendToChatButton(root);
+        updateFloatingButton();
+        if (art) {
+            const source = root.artEditor.validateSource();
+            if (!draftOnly) validateGenerationSettings();
+            if (draftOnly || !draft.scene.trim()) {
+                if (!source && !draft.instruction.trim() && !draft.scene.trim()) throw new Error('Опиши кадр или выбери сообщение.');
+                const text = await describeIllustration(draft, source, controller.signal);
+                throwIfGenerationStale(controller);
+                root.artEditor.validateSource();
+                if (JSON.stringify(root.artEditor.read()) !== JSON.stringify(draft)) {
+                    throw new Error('Описание изменено во время запроса. Твои правки сохранены.');
+                }
+                root.artEditor.applyScene(text);
+                if (draftOnly) return;
+                draft = root.artEditor.read();
+            }
+        } else {
+            saveDraftToSettings(draft);
+        }
         state.pendingComic = null;
         setHistoryPreviewMode(root, false);
         updateSendToChatButton(root);
-        updateFloatingButton();
-        saveDraftToSettings(draft);
+        if (art) root.querySelector('#bbcf-preview-content').replaceChildren();
         const html = await generateFromDraft(draft, {
             progressRoot: root.querySelector('#bbcf-progress'),
             previewRoot: root.querySelector('#bbcf-preview-content'),
@@ -1134,7 +1242,7 @@ async function handleGenerateFromModal(root) {
         attachForgePreviewPanelControls(root);
         updateSendToChatButton(root);
         updateFloatingButton();
-        toastr.success('Комикс готов. Проверь превью и отправь его в чат.', 'Comic Forge');
+        toastr.success(art ? 'Иллюстрация готова.' : 'Комикс готов. Проверь превью и отправь его в чат.', 'Comic Forge');
         setForgeMobileView(root, 'preview');
     } catch (error) {
         if (isAbortError(error) || state.generationCancelRequested) {
@@ -1150,6 +1258,7 @@ async function handleGenerateFromModal(root) {
     } finally {
         finishGenerationSession(controller);
         state.generating = false;
+        if (scope !== getScopedProfileKey()) refreshModalForCurrentContext();
         updateSendToChatButton(root);
         updateFloatingButton();
     }
@@ -1186,10 +1295,11 @@ async function generateFromDraft(draft, ui = {}) {
     validateGenerationSettings();
     throwIfAborted(ui.signal);
     const settings = getSettings();
-    const plans = buildPanelPlans(draft);
     const mode = draft.generationMode || settings.generationMode;
-    renderProgress(ui.progressRoot, mode === 'single' ? [{ number: 1, title: draft.title || 'Comic page' }] : plans);
-    const html = mode === 'single'
+    const single = mode === 'single' || mode === 'illustration';
+    const plans = mode === 'illustration' ? [] : buildPanelPlans(draft);
+    renderProgress(ui.progressRoot, single ? [{ number: 1, illustration: mode === 'illustration' }] : plans);
+    const html = single
         ? await generateSingleImageComic(draft, plans, ui)
         : await generatePanelComic(draft, plans, ui);
     throwIfAborted(ui.signal);
@@ -1253,9 +1363,9 @@ async function generateSingleImageComic(draft, plans, ui = {}) {
     const previousImageLimit = providerCanReadImages ? clampInt(settings.previousImageCount, 0, MAX_PREVIOUS_CONTEXT_IMAGES, 0) : 0;
     const panel = {
         ...buildSinglePagePanel(draft, plans),
-        previousImagePaths: getRecentChatImagePaths(previousImageLimit),
+        previousImagePaths: getRecentChatImagePaths(previousImageLimit, draft.sourceId),
     };
-    updateProgress(ui.progressRoot, 1, 'running', 'Запрос одной страницей');
+    updateProgress(ui.progressRoot, 1, 'running', panel.illustration ? 'Иллюстрация' : 'Запрос одной страницей');
     const stopTimer = startElapsedProgress(ui.progressRoot, 1, 'Генерация');
     try {
         throwIfAborted(ui.signal);
@@ -1273,6 +1383,7 @@ async function generateSingleImageComic(draft, plans, ui = {}) {
             throw error;
         }
         updateProgress(ui.progressRoot, 1, 'error', error?.message || 'Ошибка');
+        if (panel.illustration) throw error;
         return buildSingleComicHtml(draft, { ...panel, error: error?.message || String(error) });
     }
 }
@@ -1284,17 +1395,20 @@ function buildPanelPlans(draft) {
 
 function buildSinglePagePanel(draft, plans) {
     const settings = getSettings();
+    if (draft.generationMode === 'illustration') {
+        return createIllustrationPlan(draft, getComicPlanningContext(settings, draft.sourceId, true));
+    }
     return createSinglePagePanel(draft, plans, getComicPlanningContext(settings));
 }
 
-function getComicPlanningContext(settings) {
+function getComicPlanningContext(settings, sourceId, illustration = false) {
     return {
         settings,
         recentContext: settings.injectChatContextToImagePrompt
-            ? collectRecentChat(settings.contextMessages)
+            ? collectRecentChat(settings.contextMessages, Number.isInteger(sourceId) ? sourceId + 1 : undefined)
             : '',
-        referenceLock: buildReferencePromptBlock(),
-        wardrobeLock: buildWardrobePromptBlock(),
+        referenceLock: buildReferencePromptBlock(illustration),
+        wardrobeLock: buildWardrobePromptBlock(illustration),
         resolveStylePreset: styleId => getStylePresetById(styleId, settings),
         resolveLayoutPreset: layoutId => getLayoutPresetById(layoutId, settings),
         resolveLayoutIntent: (layout, number, total) => resolveLayoutIntent(layout, number, total, settings),
@@ -1332,13 +1446,14 @@ async function saveImageToFile(dataUrl, panelNumber = 0, signal = null) {
     });
 }
 
-function getRecentChatImagePaths(count = getSettings().previousImageCount) {
+function getRecentChatImagePaths(count = getSettings().previousImageCount, sourceId) {
     const max = clampInt(count, 0, MAX_PREVIOUS_CONTEXT_IMAGES, 0);
     if (!max) return [];
     const context = SillyTavern.getContext();
     const chat = Array.isArray(context.chat) ? context.chat : [];
     const paths = [];
-    for (let index = chat.length - 1; index >= 0; index--) {
+    const last = Number.isInteger(sourceId) ? Math.min(sourceId, chat.length - 1) : chat.length - 1;
+    for (let index = last; index >= 0; index--) {
         for (const path of extractImagePathsFromMessage(chat[index])) {
             if (path && !paths.includes(path)) paths.push(path);
             if (paths.length >= max) return paths;
@@ -1441,10 +1556,10 @@ function bindFinalPromptPreview(root) {
     });
 }
 
-function updateFinalPromptCopyAllVisibility(root, draft = readDraftFromModal(root)) {
+function updateFinalPromptCopyAllVisibility(root, draft = readActiveDraft(root)) {
     const button = root?.querySelector('#bbcf-copy-final-prompt');
     if (!button) return;
-    button.classList.toggle('bbcf-hidden', draft.generationMode === 'single');
+    button.classList.toggle('bbcf-hidden', draft.generationMode !== 'panels');
 }
 
 function renderFinalPromptPreview(root) {
@@ -1456,7 +1571,9 @@ function renderFinalPromptPreview(root) {
         const items = buildFinalPromptPreviewItems(root);
         root.bbcfFinalPromptItems = items;
         if (!items.length) {
-            list.innerHTML = '<pre class="bbcf-final-prompt-placeholder">Prompt изображения пустой.</pre>';
+            list.innerHTML = root.dataset.kind === 'illustration'
+                ? '<pre class="bbcf-final-prompt-placeholder">Сначала собери черновик из чата или опиши кадр вручную.</pre>'
+                : '<pre class="bbcf-final-prompt-placeholder">Prompt изображения пустой.</pre>';
             return items;
         }
         list.innerHTML = items.map((item, index) => `
@@ -1477,8 +1594,12 @@ function renderFinalPromptPreview(root) {
 }
 
 function buildFinalPromptPreviewItems(root) {
-    const draft = readDraftFromModal(root);
+    const draft = readActiveDraft(root);
     const settings = getSettings();
+    if (draft.generationMode === 'illustration') {
+        if (!draft.scene.trim()) return [];
+        return [{ label: 'Иллюстрация', text: buildProviderPromptPreview(buildSinglePagePanel(draft), settings) }];
+    }
     const plans = buildPanelPlans(draft);
     const prompts = draft.generationMode === 'single'
         ? [buildSinglePagePanel(draft, plans)]
@@ -1605,7 +1726,7 @@ function renderComicHistory(root) {
             restoreCurrentPreview(root);
         }
         renderComicHistory(root);
-        toastr.success('История комиксов очищена.', 'Comic Forge');
+        toastr.success('История кузницы очищена.', 'Comic Forge');
     });
     panel.querySelectorAll('.bbcf-history-card').forEach(card => {
         const record = history.find(item => item.id === card.dataset.bbcfHistoryId);
@@ -1767,12 +1888,13 @@ async function testDraftSettings() {
     }
 }
 
-function collectRecentChat(count) {
+function collectRecentChat(count, end) {
     const context = SillyTavern.getContext();
     const chat = Array.isArray(context.chat) ? context.chat : [];
     const max = clampInt(count, 0, 20, getSettings().contextMessages);
     if (!max || !chat.length) return '';
-    return chat.slice(-max).map(message => {
+    const limit = end ?? chat.length;
+    return chat.slice(Math.max(0, limit - max), limit).map(message => {
         const name = message?.name || (message?.is_user ? 'User' : 'Assistant');
         return `${name}: ${stripHtml(message?.mes || '').slice(0, 1200)}`;
     }).join('\n\n').slice(0, 5000);

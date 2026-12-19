@@ -23,7 +23,7 @@ export function renderProgress(root, plans) {
     if (!root) return;
     root.innerHTML = plans.map(panel => `
         <div class="bbcf-progress-row" data-panel="${panel.number}" data-state="idle">
-            <b>Panel ${panel.number}</b>
+            <b>${panel.illustration ? 'Кадр' : `Panel ${panel.number}`}</b>
             <div class="bbcf-progress-bar"><span></span></div>
             <span class="bbcf-progress-label">Ожидает</span>
         </div>

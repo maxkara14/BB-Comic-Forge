@@ -72,13 +72,15 @@ export function createComicChatGateway(dependencies) {
     }
 
     async function sendPendingComicToChat(root, { targetMessageId = null } = {}) {
+        if (state.sending) return;
         if (!state.pendingComic?.html) {
-            notifyInfo('Сначала сгенерируй комикс в кузнице.');
+            notifyInfo('Сначала сгенерируй изображение в кузнице.');
             return;
         }
         const button = root.querySelector('#bbcf-send-to-chat');
         const previousHtml = button?.innerHTML;
         try {
+            state.sending = true;
             if (button) {
                 button.disabled = true;
                 button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Отправляю...</span>';
@@ -86,12 +88,14 @@ export function createComicChatGateway(dependencies) {
             const previewHtml = root.querySelector('#bbcf-preview-content')?.innerHTML || state.pendingComic.html;
             const html = makeShareHtml(previewHtml);
             const currentDraft = readDraftFromModal(root);
-            const pendingDraft = state.pendingComic.draft || {};
+            const pending = state.pendingComic;
+            const pendingDraft = pending.draft || {};
             const insertMode = currentDraft.insertMode || pendingDraft.insertMode || getSettings().insertMode;
             const historyDraft = state.pendingComic.fromHistory
                 ? { ...pendingDraft, generationMode: pendingDraft.generationMode || pendingDraft.mode, insertMode }
                 : { ...pendingDraft, ...currentDraft, insertMode };
             const messageId = await insertComicIntoChat(html, insertMode, targetMessageId);
+            if (state.pendingComic !== pending) return;
             const record = rememberComic(historyDraft, html, {
                 historyId: state.pendingComic.historyId,
                 messageId,
@@ -102,11 +106,12 @@ export function createComicChatGateway(dependencies) {
             scheduleComicActionRefresh();
             updateSendToChatButton(root);
             updateFloatingButton();
-            notifySuccess('Комикс добавлен в чат.');
+            notifySuccess(historyDraft.generationMode === 'illustration' ? 'Иллюстрация добавлена в чат.' : 'Комикс добавлен в чат.');
         } catch (error) {
             console.error('[BB Comic Forge] chat send failed', error);
             notifyError(error?.message || String(error));
         } finally {
+            state.sending = false;
             if (button) {
                 button.disabled = false;
                 button.innerHTML = previousHtml;

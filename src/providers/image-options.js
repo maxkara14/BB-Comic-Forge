@@ -31,16 +31,19 @@ export function buildImageRequestOptions(settings, panel = {}) {
     const mode = getImageParameterMode(settings);
     const quality = settings.openaiQuality || (mode === 'compatible' ? 'standard' : 'auto');
     if (!getImageQualityOptions(settings).includes(quality)) throw new Error(`Качество ${quality} не поддерживается режимом ${mode}. Проверьте настройки подключения.`);
-    if (mode === 'compatible') return { size: settings.openaiSize || '1024x1024', quality, response_format: 'b64_json' };
-    if (mode === 'gpt-image') return { size: settings.openaiSize || '1024x1024', quality };
-    const aspectRatio = settings.imageAspectRatio && settings.imageAspectRatio !== 'auto' ? settings.imageAspectRatio : (panel.aspectRatio || '1:1');
+    if (mode === 'compatible' || mode === 'gpt-image') {
+        const sizes = { '1:1': '1024x1024', '2:3': '1024x1536', '3:2': '1536x1024' };
+        const size = (panel.illustration && sizes[panel.aspectRatio]) || settings.openaiSize || '1024x1024';
+        return mode === 'compatible' ? { size, quality, response_format: 'b64_json' } : { size, quality };
+    }
+    const aspectRatio = !panel.illustration && settings.imageAspectRatio && settings.imageAspectRatio !== 'auto' ? settings.imageAspectRatio : (panel.aspectRatio || '1:1');
     const resolution = settings.imageSize || '1K';
     if (mode === 'grok') {
         if (!['1K', '2K'].includes(resolution)) throw new Error('Grok поддерживает только разрешения 1K и 2K.');
         if (!GROK_ASPECT_RATIOS.includes(aspectRatio) && aspectRatio !== 'auto') throw new Error(`Grok не поддерживает пропорции ${aspectRatio}. Выберите пропорции в настройках подключения.`);
         return { resolution: resolution.toLowerCase(), aspect_ratio: aspectRatio, quality, response_format: 'b64_json' };
     }
-    let size = String(settings.openaiCustomSize || '').trim();
+    let size = panel.illustration ? '' : String(settings.openaiCustomSize || '').trim();
     if (!size) {
         const edge = { '1K': 1024, '2K': 2048, '4K': 3840 }[resolution];
         const [widthRatio, heightRatio] = String(aspectRatio === 'auto' ? '1:1' : aspectRatio).split(':').map(Number);

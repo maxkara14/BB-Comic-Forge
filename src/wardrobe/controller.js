@@ -724,6 +724,7 @@ export function createWardrobeController(dependencies) {
     }
 
     function refreshSettingsUi() {
+        if (state.editorKind === 'illustration') state.modal?.artEditor?.refreshReferences();
         document.getElementById(SETTINGS_ID)?.remove();
         createSettingsUi();
     }

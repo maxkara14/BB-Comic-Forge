@@ -3,6 +3,7 @@ import { getActiveDraftPromptPreset } from '../draft/view.js';
 import { getStylePresetById } from '../presets/resolvers.js';
 import { buildLayoutExamplesHtml, buildLayoutOptionsHtml, buildStyleExamplesHtml, buildStyleOptionsHtml } from '../presets/view.js';
 import { escapeHtml, option } from './html.js';
+import { renderIllustrationForm } from './illustration.js';
 
 export function renderForgeHtml(settings, savedDraft) {
     const activeDraftPromptPreset = getActiveDraftPromptPreset(settings);
@@ -10,7 +11,11 @@ export function renderForgeHtml(settings, savedDraft) {
         <div class="bbcf-modal-backdrop" data-bbcf-close></div>
         <div class="bbcf-modal" role="dialog" aria-modal="true">
             <header class="bbcf-modal-header">
-                <h3 class="bbcf-modal-title"><i class="fa-solid fa-book-open"></i> BB Comic Forge <span class="bbcf-muted">standalone</span></h3>
+                <h3 class="bbcf-modal-title"><i class="fa-solid fa-book-open"></i> BB Comic Forge</h3>
+                <div class="bbcf-kind" role="group" aria-label="Что создать">
+                    <button type="button" data-bbcf-kind="comic" aria-pressed="true">Комикс</button>
+                    <button type="button" data-bbcf-kind="illustration" aria-pressed="false">Иллюстрация</button>
+                </div>
                 <div class="bbcf-modal-header-actions">
                     <button class="bbcf-modal-action bbcf-modal-presets" type="button" title="Открыть библиотеку пресетов" data-bbcf-open-preset-library><i class="fa-solid fa-palette"></i><span>Пресеты</span></button>
                     <button class="bbcf-modal-action bbcf-modal-minimize" type="button" title="Свернуть кузницу, генерация продолжится" aria-label="Свернуть кузницу" id="bbcf-modal-minimize"><i class="fa-solid fa-window-minimize"></i><span>Свернуть</span></button>
@@ -193,11 +198,12 @@ export function renderForgeHtml(settings, savedDraft) {
                         <button class="menu_button bbcf-primary" type="submit"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Сгенерировать страницу</span></button>
                     </div>
                 </form>
+                ${renderIllustrationForm()}
                 <div class="bbcf-preview" id="bbcf-preview-panel">
                     <div class="bbcf-preview-actions">
                         <button class="menu_button bbcf-primary bbcf-hidden" type="button" id="bbcf-send-to-chat" title="Отправить текущий комикс в чат"><i class="fa-solid fa-paper-plane"></i><span>Отправить в чат</span></button>
-                        <button class="menu_button" type="button" id="bbcf-save-page-image" title="Сохранить весь оформленный комикс одним PNG"><i class="fa-solid fa-file-image"></i><span>Сохранить PNG</span></button>
-                        <button class="menu_button" type="button" id="bbcf-show-history" title="Показать последние созданные комиксы"><i class="fa-solid fa-images"></i><span>История</span></button>
+                        <button class="menu_button" type="button" id="bbcf-save-page-image" title="Сохранить изображение в PNG"><i class="fa-solid fa-file-image"></i><span>Сохранить PNG</span></button>
+                        <button class="menu_button" type="button" id="bbcf-show-history" title="Показать сохранённые работы"><i class="fa-solid fa-images"></i><span>История</span></button>
                         <button class="menu_button bbcf-hidden" type="button" id="bbcf-close-history-preview"><i class="fa-solid fa-arrow-left"></i><span>К текущему превью</span></button>
                         <button class="menu_button" type="button" id="bbcf-clear-preview" title="Очистить текущее превью"><i class="fa-solid fa-eraser"></i><span>Очистить превью</span></button>
                     </div>

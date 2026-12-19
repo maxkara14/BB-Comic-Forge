@@ -11,7 +11,7 @@ export function createComicLightbox({ state, Popup, POPUP_TYPE }) {
         root.innerHTML = `
             <div class="bbcf-comic-lightbox-shell">
                 <header class="bbcf-comic-lightbox-toolbar">
-                    <strong><i class="fa-solid fa-book-open"></i> Просмотр комикса</strong>
+                    <strong><i class="fa-solid fa-book-open"></i> Просмотр</strong>
                     <div class="bbcf-comic-lightbox-controls">
                         <button type="button" title="Уменьшить" aria-label="Уменьшить" data-bbcf-lightbox-zoom="-1"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
                         <button type="button" title="Сбросить масштаб" aria-label="Сбросить масштаб" data-bbcf-lightbox-reset><i class="fa-solid fa-rotate-left"></i></button>

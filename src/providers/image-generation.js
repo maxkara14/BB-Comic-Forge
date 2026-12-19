@@ -69,7 +69,7 @@ export function createImageProviderGenerator(dependencies) {
         if (getImageParameterMode(settings) !== 'compatible' && references.length > 16) throw new Error('GPT Image принимает до 16 референсов. Уменьшите количество изображений.');
         const formData = new FormData();
         const prompt = [
-            buildReferenceInstruction(references),
+            buildReferenceInstruction(references, panel),
             buildFullPrompt(panel),
             ['compatible', 'gpt-image'].includes(getImageParameterMode(settings)) ? `Aspect ratio target: ${panel.aspectRatio}.` : '',
         ].filter(Boolean).join('\n\n');
@@ -100,7 +100,7 @@ export function createImageProviderGenerator(dependencies) {
         const settings = getSettings();
         const body = {
             model: settings.model,
-            prompt: [buildReferenceInstruction(references), buildFullPrompt(panel)].filter(Boolean).join('\n\n'),
+            prompt: [buildReferenceInstruction(references, panel), buildFullPrompt(panel)].filter(Boolean).join('\n\n'),
             ...buildImageRequestOptions(settings, panel),
             n: 1,
         };
@@ -167,7 +167,7 @@ export function createImageProviderGenerator(dependencies) {
     async function generateOpenAiChatImage(panel, references = [], signal = null) {
         const settings = getSettings();
         const url = `${normalizeOpenAiBase(settings.endpoint)}/chat/completions`;
-        const fullPrompt = `${buildReferenceInstruction(references)}\n\n${buildFullPrompt(panel)}\n\n[aspect_ratio: ${panel.aspectRatio}] [image_size: ${panel.imageSize || settings.imageSize}]`;
+        const fullPrompt = `${buildReferenceInstruction(references, panel)}\n\n${buildFullPrompt(panel)}\n\n[aspect_ratio: ${panel.aspectRatio}] [image_size: ${panel.imageSize || settings.imageSize}]`;
         const imageParts = references.map(ref => ({ type: 'image_url', image_url: { url: ref.dataUrl } }));
         const result = await requestImage(url, {
             method: 'POST',
@@ -188,11 +188,11 @@ export function createImageProviderGenerator(dependencies) {
     async function generateGeminiImage(panel, references = [], signal = null) {
         const settings = getSettings();
         const url = normalizeGeminiGenerateUrl(settings.endpoint, settings.model);
-        const aspectRatio = settings.aspectRatio === 'auto' ? panel.aspectRatio : settings.aspectRatio;
+        const aspectRatio = panel.illustration || settings.aspectRatio === 'auto' ? panel.aspectRatio : settings.aspectRatio;
         const imageSize = VALID_IMAGE_SIZES.includes(panel.imageSize) ? panel.imageSize : settings.imageSize;
         const requestParts = [
             ...references.map(ref => ({ inlineData: { mimeType: ref.mimeType || 'image/jpeg', data: ref.base64 } })),
-            { text: `${buildReferenceInstruction(references)}\n\n${buildFullPrompt(panel)}` },
+            { text: `${buildReferenceInstruction(references, panel)}\n\n${buildFullPrompt(panel)}` },
         ];
         const body = {
             contents: [{ role: 'user', parts: requestParts }],
@@ -218,13 +218,13 @@ export function createImageProviderGenerator(dependencies) {
     async function generateNaisteraImage(panel, references = [], signal = null) {
         const settings = getSettings();
         const endpoint = normalizeNaisteraEndpoint(settings.endpoint);
-        const aspectRatio = settings.naisteraAspectRatio === 'auto' ? panel.aspectRatio : settings.naisteraAspectRatio;
+        const aspectRatio = panel.illustration || settings.naisteraAspectRatio === 'auto' ? panel.aspectRatio : settings.naisteraAspectRatio;
         const result = await requestImage(endpoint, {
             method: 'POST',
             headers: imageApiHeaders(settings),
             signal,
             body: JSON.stringify({
-                prompt: `${buildReferenceInstruction(references)}\n\n${buildFullPrompt(panel)}`,
+                prompt: `${buildReferenceInstruction(references, panel)}\n\n${buildFullPrompt(panel)}`,
                 model: settings.naisteraModel || 'nano banana',
                 aspect_ratio: aspectRatio,
                 preset: settings.naisteraPreset || undefined,

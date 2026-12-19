@@ -159,6 +159,7 @@ export const DEFAULT_SETTINGS = {
     characterLockProfiles: {},
     activeCharacterLockProfileKey: '',
     savedDraftProfiles: {},
+    illustrationDrafts: {},
     activeSavedDraftProfileKey: '',
     savedDraft: null,
     comicHistory: [],

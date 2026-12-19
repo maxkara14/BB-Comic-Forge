@@ -7,6 +7,7 @@ import {
     normalizeInsertType,
 } from '../comic/syntax.js';
 import { extractJsonObject } from './parser.js';
+import { buildIllustrationDraftPrompt } from './illustration.js';
 import { DEFAULT_DRAFT_PROMPT } from '../settings/defaults.js';
 import {
     draftApiHeaders,
@@ -81,6 +82,26 @@ export function createAiDraftController(dependencies) {
         }
     }
 
+    async function describeIllustration(draft, source, signal) {
+        const prompt = buildIllustrationDraftPrompt(draft, source, {
+            recentChat: collectRecentChat(getSettings().contextMessages, source?.id),
+            userPersona: resolveMacroText('{{persona}}'),
+            characterContext: buildCharacterMacroContext(),
+        });
+        const raw = await runCancellableDraftPrompt(prompt, signal, { isolated: true });
+        throwIfAborted(signal);
+        let result;
+        try {
+            result = extractJsonObject(raw);
+        } catch {
+            throw new Error('AI вернул некорректный ответ. Попробуй собрать описание ещё раз.');
+        }
+        if (typeof result?.scene !== 'string' || !result.scene.trim()) {
+            throw new Error('AI не вернул описание кадра. Попробуй ещё раз или заполни его вручную.');
+        }
+        return result.scene.trim();
+    }
+
     function isCompleteDraft(draft) {
         if (typeof draft.scene !== 'string' || !draft.scene.trim()) return false;
         if (Object.hasOwn(draft, 'title') && typeof draft.title !== 'string') return false;
@@ -90,13 +111,13 @@ export function createAiDraftController(dependencies) {
             && draft[key].every(item => item && typeof item === 'object' && typeof item.text === 'string'));
     }
 
-    async function runCancellableDraftPrompt(prompt, signal) {
-        if (!signal) return runDraftPrompt(prompt);
+    async function runCancellableDraftPrompt(prompt, signal, options) {
+        if (!signal) return runDraftPrompt(prompt, signal, options);
         throwIfAborted(signal);
         let cancel;
         const aborted = new Promise((_resolve, reject) => { cancel = () => reject(createCancellationError()); });
         signal.addEventListener('abort', cancel, { once: true });
-        try { return await Promise.race([runDraftPrompt(prompt, signal), aborted]); }
+        try { return await Promise.race([runDraftPrompt(prompt, signal, options), aborted]); }
         finally { signal.removeEventListener('abort', cancel); }
     }
 
@@ -139,13 +160,16 @@ export function createAiDraftController(dependencies) {
         }
     }
 
-    async function runDraftPrompt(prompt, signal = null) {
+    async function runDraftPrompt(prompt, signal = null, { isolated = false } = {}) {
         const settings = getSettings();
         if (settings.draftConnectionMode === 'openai-chat') return runOpenAiDraftPrompt(prompt, settings, signal);
         if (settings.draftConnectionMode === 'gemini') return runGeminiDraftPrompt(prompt, settings, signal);
         if (settings.draftTavernProfileId) return runTavernProfileDraftPrompt(prompt, settings, signal);
         throwIfAborted(signal);
-        const result = await runQuietPrompt(prompt);
+        // Quiet prompts include the live chat, even messages after the selected moment.
+        const result = isolated && typeof getContext().generateRaw === 'function'
+            ? await getContext().generateRaw({ prompt, trimNames: false })
+            : await runQuietPrompt(prompt);
         throwIfAborted(signal);
         return result;
     }
@@ -344,6 +368,7 @@ export function createAiDraftController(dependencies) {
     }
 
     return {
+        describeIllustration,
         fillDraftFromAi,
         runDraftPrompt,
     };

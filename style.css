@@ -1,4 +1,4 @@
-#bbcf-settings {
+#bbcf-settings, .bbcf-modal-root {
     --bbcf-bg: #101217;
     --bbcf-panel: #171a21;
     --bbcf-panel-2: #20242d;
@@ -848,6 +848,91 @@
 
 .bbcf-modal-root.bbcf-minimized {
     display: none;
+}
+
+.bbcf-kind {
+    display: flex;
+    padding: 3px;
+    border-radius: 9px;
+    background: #0c1016;
+    border: 1px solid var(--bbcf-border);
+}
+
+.bbcf-kind button {
+    flex: 1;
+    padding: 7px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--bbcf-muted);
+    font: inherit;
+    font-size: .86rem;
+    cursor: pointer;
+}
+
+.bbcf-kind button[aria-pressed="true"] {
+    background: #193438;
+    color: var(--bbcf-cyan);
+    font-weight: 600;
+}
+
+#chat .mes_buttons .bbcf-illustrate {
+    border: 0;
+    background: none;
+    color: inherit;
+}
+
+#bbcf-illustration-form .bbcf-form-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+#bbcf-illustration-form .bbcf-form-content > * { flex: none; }
+#bbcf-illustration-form .bbcf-field { min-width: 0; margin: 0; }
+#bbcf-illustration-form .text_pole { width: 100%; box-sizing: border-box; }
+.bbcf-moment {
+    border-left: 3px solid var(--bbcf-cyan);
+    padding: 10px 12px;
+    background: #181f29;
+    border-radius: 2px 8px 8px 2px;
+    overflow-wrap: anywhere;
+}
+
+#bbcf-moment-name { color: var(--bbcf-cyan); font-size: .82rem; }
+#bbcf-moment-text { margin-top: 6px; max-height: 7.5em; overflow: auto; line-height: 1.5; }
+.bbcf-art-options { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: 10px; }
+.bbcf-art-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.bbcf-art-row .menu_button { margin: 0; width: auto; min-height: 34px; padding: 5px 10px; }
+#bbcf-illustration-form textarea { font: inherit; line-height: 1.45; }
+#bbcf-illustration-form .bbcf-primary { min-height: 40px; padding: 8px 12px; }
+.bbcf-art-placeholder {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 10px;
+    width: min(94%, var(--bbcf-art-width));
+    aspect-ratio: var(--bbcf-art-ratio);
+    margin: 32px auto;
+    border: 1px dashed #46515f;
+    border-radius: 8px;
+    color: var(--bbcf-muted);
+    background: #10151d;
+}
+.bbcf-art-placeholder i { font-size: 1.5rem; }
+
+.bbcf-comic-page.bbcf-illustration, .custom-bbcf-comic-page.custom-bbcf-illustration {
+    background: transparent !important;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+    margin: 12px auto;
+}
+
+@media (max-width: 780px) {
+    .bbcf-modal-header { flex-wrap: wrap; }
+    .bbcf-kind { order: 3; flex: 1 0 95%; }
+    .bbcf-kind button { min-height: 34px; }
 }
 
 .bbcf-modal-title {
@@ -3251,6 +3336,8 @@ body.bbcf-lightbox-open {
     .bbcf-modal {
         grid-template-rows: auto auto minmax(0, 1fr);
     }
+
+    #bbcf-illustration-form { height: 100%; }
 
     .bbcf-mobile-view-tabs {
         display: grid;
