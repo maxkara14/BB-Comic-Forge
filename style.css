@@ -163,16 +163,26 @@
 }
 
 #bbcf-settings .bbcf-connection .bbcf-check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
     width: 100%;
     min-height: 42px;
     margin: 2px 0 0;
-    border: none;
+    border: 1px solid #539c96;
     border-radius: 8px;
-    background: #91d6d3;
-    color: #10242a;
+    background: #203a3d;
+    color: #a4f5ee;
+    font: inherit;
     font-weight: 650;
     text-shadow: none;
+    cursor: pointer;
 }
+
+#bbcf-settings .bbcf-check:hover:enabled { background: #294b4e; border-color: var(--bbcf-cyan); }
+#bbcf-settings .bbcf-check:focus-visible { outline: 2px solid var(--bbcf-cyan); outline-offset: 2px; }
+#bbcf-settings .bbcf-check:disabled { color: #c1d9d8; cursor: wait; }
 
 #bbcf-settings .bbcf-check-note { color: #b7c3d3; text-align: center; margin-top: -6px; }
 #bbcf-settings .bbcf-profile-dirty { color: #f4d681; }

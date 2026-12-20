@@ -145,7 +145,7 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                                 <input id="bbcf-naistera-preset" class="text_pole" type="text" value="${escapeHtml(settings.naisteraPreset)}">
                             </div>
                         </div>
-                        <button class="menu_button bbcf-check" type="button" id="bbcf-test-api"><i class="fa-solid fa-wifi"></i>Проверить подключение</button>
+                        <button class="bbcf-check" type="button" id="bbcf-test-api"><i class="fa-solid fa-wifi"></i>Проверить подключение</button>
                         <small role="status" class="bbcf-check-note" data-check="image">Проверка доступа к списку моделей</small>
                         ${formatPicker('', settings)}
                         <details class="bbcf-advanced bbcf-size-fold">
@@ -270,7 +270,7 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                             </div>
                             <datalist id="bbcf-draft-model-options">${buildDraftModelOptionsHtml(settings)}</datalist>
                         </div>
-                        <button class="menu_button bbcf-check" type="button" id="bbcf-test-draft-api"><i class="fa-solid fa-wifi"></i>Проверить черновик</button>
+                        <button class="bbcf-check" type="button" id="bbcf-test-draft-api"><i class="fa-solid fa-wifi"></i>Проверить черновик</button>
                         <small role="status" class="bbcf-check-note" data-check="draft">Короткий тестовый запрос к текстовой модели</small>
                         <button class="bbcf-connect-link" type="button" data-go="settings">Контекст и инструкции <i class="fa-solid fa-arrow-down"></i></button>
                     </div>
