@@ -289,7 +289,7 @@ History does not save every experimental generation. An entry is created only wh
 
 History holds up to 24 entries across all contexts and displays only the current context's work. Open an image, send it to chat, delete an entry, or clear the list from history.
 
-After adding an image, Comic Forge asks SillyTavern to save the chat. The host does not confirm the write to disk. If saving fails, click **Повторить сохранение** in the same preview. Retrying saves the chat without adding a second message or image.
+After sending, the disabled **Добавлено в чат** button confirms the image was added to the message. SillyTavern does not separately confirm the write to disk. If the Forge detects a save error, click **Повторить сохранение** in the same preview. Retrying saves the chat without adding a second message or image.
 
 Expand **Prompt изображения** to check the image profile, model, selected reference count and chat text usage. This summary describes the planned request. An unavailable file can reduce the number of images sent.
 

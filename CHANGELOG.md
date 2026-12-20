@@ -15,6 +15,7 @@
 
 #### Сохранение и проверка запроса
 
+- После вставки изображения Кузница показывает «Добавлено в чат». Кнопка «Повторить сохранение» появляется только при обнаруженной ошибке.
 - Снят лимит в 40 записей для пресетов комикса, макетов и обоих типов подключений. Перед откатом на прежнюю версию сделайте резервную копию настроек, иначе списки могут снова сократиться до 40 записей.
 - Ручной черновик комикса восстанавливает пресет своего чата. Новые чаты и черновики без ID пресета используют общее подключение.
 - Сводка учитывает выбранные фото гардероба и отдельно показывает лимит изображений из чата. Повреждённое назначение вещи больше не мешает загрузке настроек.
@@ -134,6 +135,7 @@
 
 #### Saved data and request preview
 
+- The Forge shows “Added to chat” after inserting an image and offers a save retry only when it detects an error.
 - Removed the 40-entry limit for comic presets, layouts and both types of connection profiles. Back up settings before downgrading, as older versions may truncate these lists to 40 entries again.
 - Manual comic drafts restore each chat’s preset. New chats and drafts without a preset ID use the default connection.
 - The summary counts selected wardrobe photos and shows the chat image limit separately. A damaged wardrobe assignment no longer prevents settings from loading.

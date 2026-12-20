@@ -476,7 +476,7 @@ test('append skips system and user messages, falls back only for implicit target
             getCurrentCharacterName: () => 'Fox', readDraftFromModal: () => ({ insertMode: 'append_last' }),
             eventSource: { emit: noop }, eventTypes: {}, addOneMessage: noop, updateMessageBlock: noop,
             rememberComic: () => ({ id: 'page' }), renderComicHistory: noop, scheduleComicActionRefresh: noop,
-            updateFloatingButton: noop, updateSendToChatButton: noop, notifyError: e => errors.push(e), notifyInfo: noop,
+            updateFloatingButton: noop, updateSendToChatButton: noop, notifyError: e => errors.push(e), notifyInfo: noop, notifySuccess: noop,
         });
         await gateway.sendPendingComicToChat({ querySelector: () => null }, {
             targetMessageId: scenario === 'invalid target' ? 2 : null,
@@ -499,7 +499,15 @@ test('host save retries never reinsert an image, force a write or duplicate hist
     const { createComicChatGateway, isCurrentInsertion } = await load('comic/chat.js', { DOMParser, document: { getElementById: () => null } });
     for (const insertMode of ['new', 'append_last']) {
         const state = { pendingComic: { html: '<img src="/page.png">', draft: { insertMode } } };
-        const saves = [], errors = [], history = [];
+        const saves = [], errors = [], history = [], successes = [];
+        const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+        const updateSendToChatButton = runInContext(
+            '(' + source.match(/function updateSendToChatButton\(root\) \{[\s\S]*?\n\}/)[0] + ')',
+            createContext({ state, updateRetryButton() {} }),
+        );
+        const label = {}, icon = {};
+        const button = { classList: { toggle() {} }, querySelector: selector => selector === 'span' ? label : icon };
+        const root = { querySelector: selector => selector === '#bbcf-send-to-chat' ? button : null };
         const context = { groupId: insertMode === 'new' ? 1 : null, chat: [{ mes: 'reply' }],
             async saveChat(...args) { saves.push(args); if (saves.length === 1) throw Error('private response'); },
         };
@@ -507,29 +515,58 @@ test('host save retries never reinsert an image, force a write or duplicate hist
         const gateway = createComicChatGateway({
             state, captureOwner: () => noop, getContext: () => context, getCurrentCharacterName: () => 'Fox',
             addOneMessage: noop, cleanupRenderedComics: noop, eventSource: { emit: noop }, eventTypes: {},
-            notifyError: error => errors.push(error), notifyInfo: noop, notifySuccess: assert.fail,
+            notifyError: error => errors.push(error), notifyInfo: assert.fail, notifySuccess: text => successes.push(text),
             readDraftFromModal: () => ({ insertMode }), renderComicHistory: noop,
             rememberComic: (_, html) => { history.push(html); return { id: 'page' }; },
             scheduleComicActionRefresh: noop, updateFloatingButton: noop, updateMessageBlock: noop,
-            updateSendToChatButton: noop, saveChat: assert.fail,
+            updateSendToChatButton, saveChat: assert.fail,
         });
-        const send = () => gateway.sendPendingComicToChat({ querySelector: () => null });
+        const send = () => gateway.sendPendingComicToChat(root);
+        updateSendToChatButton(root);
+        assert.equal(label.textContent, 'Отправить в чат');
+        assert.equal(button.disabled, false);
         await send();
+        assert.equal(label.textContent, 'Повторить сохранение');
+        assert.equal(button.disabled, false);
+        assert.equal(successes.length, 0);
         await send();
+        assert.equal(label.textContent, 'Добавлено в чат');
+        assert.equal(button.disabled, true);
+        assert.match(icon.className, /fa-check/);
         await send();
+        assert.deepEqual(successes, ['Изображение добавлено в чат.']);
         assert.equal(errors.length, 1);
         assert.doesNotMatch(errors[0], /private response/);
         assert.equal(context.chat.length, insertMode === 'new' ? 2 : 1);
         assert.equal(context.chat.at(-1).mes.split('<img').length, 2);
         assert.equal(history.length, 1);
-        assert.deepEqual(saves, [[], [], []]);
+        assert.deepEqual(saves, [[], []]);
         assert.ok(isCurrentInsertion(context.chat, state.pendingComic.insertion));
         context.chat[context.chat.length - 1] = { ...context.chat.at(-1) };
         assert.equal(isCurrentInsertion(context.chat, state.pendingComic.insertion), false);
         await send();
         context.chat.pop();
         await send();
+        assert.equal(saves.length, 2);
+        state.pendingComic = { html: '<img src="/page.png">', draft: { insertMode } };
+        updateSendToChatButton(root);
+        assert.equal(label.textContent, 'Отправить в чат');
+        assert.equal(button.disabled, false);
+        await send();
+        assert.equal(label.textContent, 'Добавлено в чат');
+        assert.equal(button.disabled, true);
+        assert.equal(successes.length, 2);
         assert.equal(saves.length, 3);
+
+        // A history failure after the host save must not offer a redundant save retry.
+        state.pendingComic = { html: '<img src="/page.png">', draft: { insertMode } };
+        history.push = () => { throw Error('history unavailable'); };
+        await send();
+        await send();
+        assert.equal(saves.length, 4);
+        assert.match(errors.at(-1), /историю Кузницы/);
+        assert.equal(label.textContent, 'Добавлено в чат');
+        assert.equal(button.disabled, true);
     }
 });
 

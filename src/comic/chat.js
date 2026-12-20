@@ -18,6 +18,7 @@ export function createComicChatGateway(dependencies) {
         getSettings,
         notifyError,
         notifyInfo,
+        notifySuccess,
         readDraftFromModal,
         rememberComic,
         renderComicHistory,
@@ -83,6 +84,7 @@ export function createComicChatGateway(dependencies) {
         const button = root.querySelector('#bbcf-send-to-chat');
         const previousHtml = button?.innerHTML;
         const pending = state.pendingComic;
+        if (pending.insertion && !pending.insertion.saveFailed) return;
         try {
             state.sending = true;
             if (button) {
@@ -109,12 +111,13 @@ export function createComicChatGateway(dependencies) {
             // Record the local insertion before host hooks can fail. Retry only the save.
             await insertComicIntoChat(html, insertMode, targetMessageId, (messageId, message) => {
                 pending.html = html;
-                pending.insertion = { messageId, message, html, checkOwner, historyDraft, recorded: false };
+                pending.insertion = { messageId, message, html, checkOwner, historyDraft, saveFailed: false };
             });
             checkOwner();
             await saveInsertion(root, pending);
         } catch (error) {
             if (error?.name === 'AbortError') return;
+            if (pending.insertion) pending.insertion.saveFailed = true;
             notifyError(pending.insertion
                 ? 'Изображение уже добавлено. Не удалось завершить сохранение. Повтори сохранение без повторной вставки.'
                 : 'Не удалось добавить изображение в чат.');
@@ -133,6 +136,7 @@ export function createComicChatGateway(dependencies) {
         const { checkOwner, messageId, html, historyDraft } = pending.insertion;
         checkOwner();
         const context = getContext();
+        pending.insertion.saveFailed = false;
         if (!isCurrentInsertion(context.chat, pending.insertion)) {
             notifyInfo('Сообщение изменилось. Повторное сохранение отменено.');
             return;
@@ -141,13 +145,15 @@ export function createComicChatGateway(dependencies) {
         checkOwner();
         if (state.pendingComic !== pending || !isCurrentInsertion(getContext().chat, pending.insertion)) return;
         // SillyTavern resolves even on timeout. History tracks insertion, not disk persistence.
-        if (!pending.insertion.recorded) {
+        try {
             const record = rememberComic(historyDraft, html, { historyId: pending.historyId, messageId });
             pending.historyId = record.id;
-            pending.insertion.recorded = true;
             renderComicHistory(root);
+        } catch {
+            notifyError('Изображение добавлено в чат. Не удалось обновить историю Кузницы.');
+            return;
         }
-        notifyInfo('Изображение в чате. SillyTavern получил запрос на сохранение, но не подтверждает запись.');
+        notifySuccess('Изображение добавлено в чат.');
     }
 
     async function saveCurrentChat(context) {

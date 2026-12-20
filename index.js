@@ -359,6 +359,7 @@ const {
     getSettings,
     notifyError: message => toastr.error(message, 'Comic Forge'),
     notifyInfo: message => toastr.info(message, 'Comic Forge'),
+    notifySuccess: message => toastr.success(message, 'Comic Forge'),
     readDraftFromModal: readActiveDraft,
     rememberComic,
     renderComicHistory,
@@ -1916,11 +1917,18 @@ function updateSendToChatButton(root) {
     const button = root?.querySelector('#bbcf-send-to-chat');
     if (!button) return;
     updateRetryButton(root);
-    const retry = Boolean(state.pendingComic?.insertion);
+    const insertion = state.pendingComic?.insertion;
+    const retry = insertion?.saveFailed;
+    const added = Boolean(insertion && !retry);
     const canSend = Boolean(state.pendingComic?.html);
     button.classList.toggle('bbcf-hidden', !canSend);
-    button.disabled = state.generating || state.sending || !canSend;
-    if (!state.sending) {
+    button.disabled = state.generating || state.sending || !canSend || added;
+    if (state.sending) return;
+    if (added) {
+        button.title = 'Изображение добавлено в чат';
+        button.querySelector('span').textContent = 'Добавлено в чат';
+        button.querySelector('i').className = 'fa-solid fa-check';
+    } else {
         button.title = retry ? 'Повторить сохранение чата без новой вставки' : 'Отправить изображение в чат';
         button.querySelector('span').textContent = retry ? 'Повторить сохранение' : 'Отправить в чат';
         button.querySelector('i').className = retry ? 'fa-solid fa-floppy-disk' : 'fa-solid fa-paper-plane';
