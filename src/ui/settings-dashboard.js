@@ -1,3 +1,4 @@
+import { buildImageRequestOptions } from '../providers/image-options.js';
 import { getLayoutPresetById } from '../presets/resolvers.js';
 import { layoutThumbnail } from '../presets/view.js';
 import { normalizeAspectPattern } from '../settings/normalizers.js';
@@ -75,29 +76,118 @@ export function bindPresetCreators(root, getSettings, save) {
     refreshLayoutThumbnails(root, getSettings());
 }
 
+export function comicSizeLabel(settings) {
+    if (settings.apiType !== 'openai-images') return settings.imageSize;
+    if (settings.openaiImageMode === 'grok') return settings.imageSize;
+    if (['gpt-image-2', 'gpt-image-2.5'].includes(settings.openaiImageMode)
+        && !settings.openaiCustomSize && settings.imageAspectRatio === 'auto') return settings.imageSize + ' · По макету';
+    try {
+        const { size } = buildImageRequestOptions(settings);
+        return size === 'auto' ? 'Авто' : size.replace('x', '×');
+    } catch {
+        return 'Проверь размер';
+    }
+}
+
+export function bindConnections(root, getSettings) {
+    const tabs = root.querySelectorAll('[data-connection]');
+    const selectTab = key => {
+        for (const tab of tabs) {
+            const active = tab.dataset.connection === key;
+            tab.setAttribute('aria-pressed', String(active));
+            root.querySelector('#' + tab.getAttribute('aria-controls')).hidden = !active;
+        }
+    };
+    for (const tab of tabs) tab.addEventListener('click', () => selectTab(tab.dataset.connection));
+    for (const button of root.querySelectorAll('[data-manage-profile]')) {
+        const tools = root.querySelector('#' + button.getAttribute('aria-controls'));
+        button.addEventListener('click', () => {
+            tools.hidden = !tools.hidden;
+            button.setAttribute('aria-expanded', String(!tools.hidden));
+        });
+    }
+    for (const link of root.querySelectorAll('[data-go]')) {
+        link.addEventListener('click', () => {
+            const draft = link.dataset.go === 'draft';
+            const connections = root.querySelector('#bbcf-image-settings');
+            const instructions = root.querySelector('#bbcf-draft-settings');
+            const from = draft ? instructions : connections;
+            const to = draft ? connections : instructions;
+            if (draft) selectTab('draft');
+            setDisclosureExpanded(from, false, { emit: false });
+            from.inert = true;
+            root.querySelector('[aria-controls="' + from.id + '"]').setAttribute('aria-expanded', 'false');
+            if (isDisclosureExpanded(to)) to.dispatchEvent(new CustomEvent('bbcf:toggle'));
+            else setDisclosureExpanded(to, true);
+        });
+    }
+    const count = root.querySelector('#bbcf-context-messages');
+    for (const button of root.querySelectorAll('[data-step]')) {
+        button.addEventListener('click', () => {
+            if (button.dataset.step === '1') count.stepUp();
+            else count.stepDown();
+            count.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    }
+    const profiles = root.querySelector('[data-draft-profiles]');
+    const imageHint = () => getSettings().apiType === 'naistera'
+        ? 'Naistera · Проверяются только поля, без запроса к серверу'
+        : 'Проверка доступа к списку моделей';
+    root.querySelector('[data-check="image"]').textContent = imageHint();
+    profiles.addEventListener('click', () => {
+        const expanded = profiles.getAttribute('aria-expanded') === 'true';
+        profiles.setAttribute('aria-expanded', String(!expanded));
+        root.querySelector('#bbcf-forge-profiles').hidden = expanded;
+    });
+    const reset = event => {
+        const panel = event.target.closest('.bbcf-connection');
+        if (!panel && event.target.id !== 'bbcf-draft-temperature') return;
+        const image = panel?.id === 'bbcf-images-tab';
+        const settings = getSettings();
+        if (image) {
+            const note = root.querySelector('[data-check="image"]');
+            note.textContent = imageHint();
+        }
+        if (!image || (settings.draftConnectionMode !== 'sillytavern' && (!settings.draftEndpoint || !settings.draftApiKey))) {
+            root.querySelector('[data-check="draft"]').textContent = 'Короткий тестовый запрос к текстовой модели';
+        }
+    };
+    root.addEventListener('input', reset);
+    root.addEventListener('change', reset);
+}
+
 export function updateSettingsDashboard(root, settings, dashboard) {
     refreshLayoutThumbnails(root, settings);
-    setDashboardCardState(root, 'images', dashboard.imageReady);
-    setDashboardCardState(root, 'draft', dashboard.draftReady);
+    const ready = dashboard.imageReady && dashboard.draftReady;
+    const profiles = root.querySelector('[data-draft-profiles]');
+    profiles.hidden = settings.draftConnectionMode !== 'sillytavern';
+    root.querySelector('#bbcf-forge-profiles').hidden = !profiles.hidden && profiles.getAttribute('aria-expanded') !== 'true';
+    setDashboardCardState(root, 'images', ready);
+    root.querySelector('[data-size-label]').textContent = comicSizeLabel(settings);
+    for (const key of ['image', 'draft']) {
+        root.querySelector('[data-dirty="' + key + '"]').hidden = !dashboard[key + 'Dirty'];
+    }
+    for (const node of root.querySelectorAll('.bbcf-model-row, .bbcf-size-fold')) {
+        node.hidden = settings.apiType === 'naistera';
+    }
     const pageMeta = root.querySelector('#bbcf-page-settings-meta');
     if (pageMeta) pageMeta.textContent = dashboard.recipeMeta;
     const referenceMeta = root.querySelector('#bbcf-reference-settings-meta');
     if (referenceMeta) referenceMeta.textContent = dashboard.referenceMeta;
     const imageMeta = root.querySelector('#bbcf-image-settings-meta');
-    if (imageMeta) imageMeta.textContent = dashboard.imageTitle;
+    if (imageMeta) imageMeta.textContent = [dashboard.imageTitle, dashboard.draftTitle].join(' · ');
     const draftMeta = root.querySelector('#bbcf-draft-settings-meta');
-    if (draftMeta) draftMeta.textContent = dashboard.draftTitle;
+    if (draftMeta) draftMeta.textContent = (settings.contextMessages ? 'Контекст: ' + settings.contextMessages : 'Без текста чата') + ' · Инструкции';
     const enabledLabel = root.querySelector('[data-bbcf-enabled-label]');
     if (enabledLabel) enabledLabel.textContent = settings.enabled ? 'Включено' : 'Выключено';
     const dashboardTitle = root.querySelector('[data-bbcf-dashboard-heading]');
     const step = root.querySelector('[data-first-step]');
-    const ready = dashboard.imageReady && dashboard.draftReady;
-    if (dashboardTitle) dashboardTitle.textContent = ready ? 'Готово к работе' : 'Начало работы';
+    if (dashboardTitle) dashboardTitle.textContent = ready ? 'Подключения настроены' : 'Начало работы';
     if (step) {
         step.hidden = ready;
         step.textContent = !dashboard.imageReady
-            ? 'Начни с раздела «Генерация изображений». Выбери подключение и укажи параметры модели.'
-            : 'Открой «AI-черновик» и выбери модель для подготовки сцены.';
+            ? 'Открой «Подключения → Изображения» и выбери модель для генерации.'
+            : 'Открой «Подключения → Черновик» и выбери текстовую модель.';
     }
 }
 
@@ -108,10 +198,10 @@ function setDashboardCardState(root, key, ready) {
     card.classList.toggle('needs-attention', !ready);
     const statusNode = card.querySelector('[data-bbcf-dashboard-status]');
     if (statusNode) {
-        statusNode.setAttribute('aria-label', ready ? 'Готово' : 'Настроить');
+        statusNode.setAttribute('aria-label', ready ? 'Настроено' : 'Настроить');
         statusNode.className = `bbcf-status-chip ${ready ? 'is-ready' : 'needs-attention'}`;
         statusNode.innerHTML = ready
-            ? '<i class="fa-solid fa-check"></i><span>Готово</span>'
+            ? '<i class="fa-solid fa-check"></i><span>Настроено</span>'
             : '<i class="fa-solid fa-circle-exclamation"></i><span>Настроить</span>';
     }
 }

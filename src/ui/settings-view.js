@@ -51,8 +51,8 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                     </div>
                     <p class="bbcf-first-step" data-first-step hidden></p>
                     <nav class="bbcf-dashboard-grid" aria-label="Разделы настроек Comic Forge">
-                        ${settingsCard('bbcf-image-settings', 'images', 'fa-image', 'Генерация изображений')}
-                        ${settingsCard('bbcf-draft-settings', 'draft', 'fa-scroll', 'AI-черновик')}
+                        ${settingsCard('bbcf-image-settings', 'images', 'fa-plug', 'Подключения')}
+                        ${settingsCard('bbcf-draft-settings', 'draft', 'fa-scroll', 'Настройки черновика')}
                         ${settingsCard('bbcf-page-settings', 'recipe', 'fa-table-cells-large', 'Параметры комикса')}
                         ${settingsCard('bbcf-reference-settings', 'references', 'fa-users', 'Персонажи и референсы')}
                     </nav>
@@ -77,171 +77,146 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                 </section>
 
                 <details class="bbcf-section bbcf-settings-details" id="bbcf-image-settings">
-                    <summary class="bbcf-section-title"><span><i class="fa-solid fa-image"></i> Генерация изображений</span></summary>
-                    <p class="bbcf-hint bbcf-provider-note" id="bbcf-provider-note"></p>
-                    <div class="bbcf-compact-tools">
+                    <summary class="bbcf-section-title"><span><i class="fa-solid fa-plug"></i> Подключения</span></summary>
+                    <div class="bbcf-connection-tabs" role="group" aria-label="Назначение подключения">
+                        <button type="button" data-connection="image" aria-pressed="true" aria-controls="bbcf-images-tab"><i class="fa-solid fa-image"></i>Изображения</button>
+                        <button type="button" data-connection="draft" aria-pressed="false" aria-controls="bbcf-drafts-tab"><i class="fa-solid fa-pen"></i>Черновик</button>
+                    </div>
+                    <div id="bbcf-images-tab" class="bbcf-connection">
+                        <div class="bbcf-connection-pair">
+                            <div class="bbcf-row">
+                                <label for="bbcf-image-connection-profile">Профиль</label>
+                                <select id="bbcf-image-connection-profile" class="text_pole">
+                                    ${buildImageConnectionProfileOptionsHtml(settings)}
+                                </select>
+                            </div>
+                            <button type="button" class="menu_button" data-manage-profile aria-label="Управление профилем" aria-expanded="false" aria-controls="bbcf-image-manage"><i class="fa-solid fa-gear"></i></button>
+                        </div>
+                        <small class="bbcf-profile-dirty" data-dirty="image" hidden>Настройки отличаются от профиля</small>
+                        <div id="bbcf-image-manage" class="bbcf-profile-tools" hidden>
+                            <div class="bbcf-row">
+                                <label for="bbcf-image-connection-profile-name">Название профиля</label>
+                                <input id="bbcf-image-connection-profile-name" class="text_pole" type="text" value="${escapeHtml(activeImageConnectionProfile?.label || '')}" placeholder="Например: Nano Banana refs">
+                            </div>
+                            <div class="bbcf-compact-actions bbcf-image-profile-actions">
+                                <button class="menu_button" type="button" id="bbcf-save-image-connection-profile" ${activeImageConnectionProfile ? '' : 'disabled'}><i class="fa-solid fa-bookmark"></i><span>Обновить выбранный</span></button>
+                                <button class="menu_button" type="button" id="bbcf-new-image-connection-profile"><i class="fa-solid fa-plus"></i><span>Сохранить как новый…</span></button>
+                                <button class="menu_button bbcf-danger" type="button" id="bbcf-delete-image-connection-profile" ${activeImageConnectionProfile ? '' : 'disabled'}><i class="fa-solid fa-trash-can"></i><span>Удалить профиль…</span></button>
+                            </div>
+                        </div>
                         <div class="bbcf-row">
-                            <label for="bbcf-image-connection-profile">Профиль подключения</label>
-                            <select id="bbcf-image-connection-profile" class="text_pole">
-                                ${buildImageConnectionProfileOptionsHtml(settings)}
+                            <label for="bbcf-api-type">Тип API</label>
+                            <select id="bbcf-api-type" class="text_pole">
+                                <option value="gemini" ${settings.apiType === 'gemini' ? 'selected' : ''}>Gemini / Nano Banana</option>
+                                <option value="openai-chat" ${settings.apiType === 'openai-chat' ? 'selected' : ''}>OpenAI chat.completions image</option>
+                                <option value="openai-images" ${settings.apiType === 'openai-images' ? 'selected' : ''}>OpenAI Images</option>
+                                <option value="naistera" ${settings.apiType === 'naistera' ? 'selected' : ''}>Naistera</option>
                             </select>
                         </div>
-                        <div class="bbcf-row">
-                            <label for="bbcf-image-connection-profile-name">Название профиля</label>
-                            <input id="bbcf-image-connection-profile-name" class="text_pole" type="text" value="${escapeHtml(activeImageConnectionProfile?.label || '')}" placeholder="Например: Nano Banana refs">
-                        </div>
-                        <div class="bbcf-compact-actions bbcf-image-profile-actions">
-                            <button class="menu_button" type="button" id="bbcf-save-image-connection-profile" ${activeImageConnectionProfile ? '' : 'disabled'}><i class="fa-solid fa-bookmark"></i><span>Обновить выбранный</span></button>
-                            <button class="menu_button" type="button" id="bbcf-new-image-connection-profile"><i class="fa-solid fa-plus"></i><span>Сохранить как новый…</span></button>
-                            <button class="menu_button bbcf-danger" type="button" id="bbcf-delete-image-connection-profile" ${activeImageConnectionProfile ? '' : 'disabled'}><i class="fa-solid fa-trash-can"></i><span>Удалить профиль…</span></button>
-                        </div>
-                    </div>
-                    <div class="bbcf-row">
-                        <label for="bbcf-api-type">Тип API</label>
-                        <select id="bbcf-api-type" class="text_pole">
-                            <option value="gemini" ${settings.apiType === 'gemini' ? 'selected' : ''}>Gemini / Nano Banana</option>
-                            <option value="openai-chat" ${settings.apiType === 'openai-chat' ? 'selected' : ''}>OpenAI chat.completions image</option>
-                            <option value="openai-images" ${settings.apiType === 'openai-images' ? 'selected' : ''}>OpenAI images/generations</option>
-                            <option value="naistera" ${settings.apiType === 'naistera' ? 'selected' : ''}>Naistera</option>
-                        </select>
-                    </div>
-                    <div class="bbcf-row">
-                        <label for="bbcf-endpoint">Endpoint</label>
-                        <input id="bbcf-endpoint" class="text_pole" type="text" value="${escapeHtml(settings.endpoint)}" placeholder="${escapeHtml(getEndpointPlaceholder(settings.apiType))}">
-                    </div>
-                    <div class="bbcf-row">
-                        <label for="bbcf-api-key">API key</label>
-                        <input id="bbcf-api-key" class="text_pole" type="password" value="${escapeHtml(settings.apiKey)}">
-                    </div>
-                    <div class="bbcf-row bbcf-model-row">
-                        <label for="bbcf-model">Модель</label>
-                        <div class="bbcf-model-picker">
-                            <input id="bbcf-model" class="text_pole" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bbcf-model-options" autocomplete="off" spellcheck="false" value="${escapeHtml(settings.model)}" placeholder="Название модели">
-                            <div id="bbcf-model-options" class="bbcf-model-options" role="listbox" aria-label="Модели подключения" hidden></div>
-                            <small>Поиск по названию · Enter — применить · Esc — отменить</small>
-                            <button class="menu_button" type="button" id="bbcf-load-models"><i class="fa-solid fa-plug-circle-bolt"></i><span>Подключить</span></button>
-                        </div>
-                    </div>
-                    <div class="bbcf-row bbcf-openai-row">
-                        <label for="bbcf-image-parameter-mode">Параметры модели</label>
-                        <select id="bbcf-image-parameter-mode" class="text_pole">
-                            ${option('compatible', settings.openaiImageMode, 'Обычный OpenAI-compatible')}
-                            ${option('gpt-image', settings.openaiImageMode, 'GPT Image 1 / 1.5 / Mini')}
-                            ${option('gpt-image-2', settings.openaiImageMode, 'GPT Image 2')}
-                            ${option('gpt-image-2.5', settings.openaiImageMode, 'GPT Image 2.5 (Flare / Sunburst)')}
-                            ${option('grok', settings.openaiImageMode, 'Grok Imagine Image 2.0')}
-                        </select>
-                        <small>Выберите формат API модели. Для прокси режим задаётся вручную и сохраняется в профиле.</small>
-                    </div>
-                    <div class="bbcf-grid-2">
-                        <div class="bbcf-row bbcf-openai-row bbcf-openai-size-row">
-                            <label for="bbcf-openai-size">Размер комикса, пикс.</label>
-                            <select id="bbcf-openai-size" class="text_pole"></select>
-                            <small>Для каждой панели или страницы целиком. В иллюстрации размер выбирается отдельно.</small>
-                        </div>
-                        <div class="bbcf-row bbcf-openai-row">
-                            <label for="bbcf-openai-quality">Quality</label>
-                            <select id="bbcf-openai-quality" class="text_pole">
-                                ${getImageQualityOptions(settings).map(value => option(value, settings.openaiQuality)).join('')}
-                            </select>
-                        </div>
-                    </div>
-                    <div class="bbcf-grid-2">
-                        <div class="bbcf-row bbcf-image-parameters-row bbcf-hidden">
-                            <label for="bbcf-image-resolution">Разрешение</label>
-                            <select id="bbcf-image-resolution" class="text_pole"></select>
-                            <small>GPT: ориентир длинной стороны — 1024/2048/3840 px. Для 1K размер может увеличиться до минимальной площади API. Grok: 1K или 2K.</small>
-                        </div>
-                        <div class="bbcf-row bbcf-image-parameters-row bbcf-hidden">
-                            <label for="bbcf-image-aspect-ratio">Пропорции</label>
-                            <select id="bbcf-image-aspect-ratio" class="text_pole"></select>
-                        </div>
-                    </div>
-                    <div class="bbcf-row bbcf-custom-size-row bbcf-hidden">
-                        <label for="bbcf-openai-custom-size">Точный размер GPT (необязательно)</label>
-                        <input id="bbcf-openai-custom-size" class="text_pole" type="text" value="${escapeHtml(settings.openaiCustomSize || '')}" placeholder="Например, 2560x1440">
-                        <small>Заменяет выбранные разрешение и пропорции. Стороны кратны 16, до 3840 px; до 8 294 400 пикселей. Размеры выше 2560×1440 по площади экспериментальные. Автоматический размер 4K уменьшается до лимита площади.</small>
-                    </div>
-                    <div class="bbcf-grid-2">
-                        <div class="bbcf-row bbcf-image-size-row">
-                            <label for="bbcf-image-size">Размер картинки</label>
-                            <select id="bbcf-image-size" class="text_pole">
-                                ${option('1K', settings.imageSize)}
-                                ${option('2K', settings.imageSize)}
-                                ${option('4K', settings.imageSize)}
-                            </select>
+                        <div class="bbcf-row bbcf-provider-address">
+                            <label for="bbcf-endpoint">Адрес сервера</label>
+                            <input id="bbcf-endpoint" class="text_pole" type="text" value="${escapeHtml(settings.endpoint)}" placeholder="${escapeHtml(getEndpointPlaceholder(settings.apiType))}">
                         </div>
                         <div class="bbcf-row">
-                            <label for="bbcf-timeout">Таймаут, сек</label>
-                            <input id="bbcf-timeout" class="text_pole" type="number" min="30" max="600" value="${Math.round(settings.timeoutMs / 1000)}">
+                            <label for="bbcf-api-key">API-ключ</label>
+                            <input id="bbcf-api-key" class="text_pole" type="password" value="${escapeHtml(settings.apiKey)}">
                         </div>
+                        <div class="bbcf-row bbcf-model-row">
+                            <label for="bbcf-model">Модель</label>
+                            <div class="bbcf-model-picker">
+                                <input id="bbcf-model" class="text_pole" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bbcf-model-options" autocomplete="off" spellcheck="false" value="${escapeHtml(settings.model)}" placeholder="Название модели">
+                                <button class="menu_button bbcf-reload" type="button" id="bbcf-load-models" aria-label="Обновить список моделей" title="Обновить список моделей"><i class="fa-solid fa-rotate"></i></button>
+                                <div id="bbcf-model-options" class="bbcf-model-options" role="listbox" aria-label="Модели подключения" hidden></div>
+                            </div>
+                        </div>
+                        <div class="bbcf-grid-2 bbcf-naistera-row">
+                            <div class="bbcf-row">
+                                <label for="bbcf-naistera-model">Модель Naistera</label>
+                                <select id="bbcf-naistera-model" class="text_pole">
+                                    ${option('grok', settings.naisteraModel)}
+                                    ${option('grok-pro', settings.naisteraModel)}
+                                    ${option('nano banana', settings.naisteraModel)}
+                                    ${option('novelai', settings.naisteraModel)}
+                                </select>
+                            </div>
+                            <div class="bbcf-row">
+                                <label for="bbcf-naistera-preset">Пресет Naistera</label>
+                                <input id="bbcf-naistera-preset" class="text_pole" type="text" value="${escapeHtml(settings.naisteraPreset)}">
+                            </div>
+                        </div>
+                        <button class="menu_button bbcf-check" type="button" id="bbcf-test-api"><i class="fa-solid fa-wifi"></i>Проверить подключение</button>
+                        <small role="status" class="bbcf-check-note" data-check="image">Проверка доступа к списку моделей</small>
+                        <details class="bbcf-advanced bbcf-size-fold">
+                            <summary><i class="fa-solid fa-crop-simple"></i>Параметры изображения<small data-size-label></small></summary>
+                            <div class="bbcf-advanced-body">
+                                <div class="bbcf-row bbcf-openai-row">
+                                    <label for="bbcf-image-parameter-mode">Параметры модели</label>
+                                    <select id="bbcf-image-parameter-mode" class="text_pole">
+                                        ${option('compatible', settings.openaiImageMode, 'Обычный OpenAI-compatible')}
+                                        ${option('gpt-image', settings.openaiImageMode, 'GPT Image 1 / 1.5 / Mini')}
+                                        ${option('gpt-image-2', settings.openaiImageMode, 'GPT Image 2')}
+                                        ${option('gpt-image-2.5', settings.openaiImageMode, 'GPT Image 2.5 (Flare / Sunburst)')}
+                                        ${option('grok', settings.openaiImageMode, 'Grok Imagine Image 2.0')}
+                                    </select>
+                                    <small>Выберите формат API модели. Для прокси режим задаётся вручную и сохраняется в профиле.</small>
+                                </div>
+                                <div class="bbcf-grid-2">
+                                    <div class="bbcf-row bbcf-openai-row bbcf-openai-size-row">
+                                        <label for="bbcf-openai-size">Размер комикса, пикс.</label>
+                                        <select id="bbcf-openai-size" class="text_pole"></select>
+                                        <small>Для каждой панели или страницы целиком. В иллюстрации размер выбирается отдельно.</small>
+                                    </div>
+                                    <div class="bbcf-row bbcf-openai-row">
+                                        <label for="bbcf-openai-quality">Качество</label>
+                                        <select id="bbcf-openai-quality" class="text_pole">
+                                            ${getImageQualityOptions(settings).map(value => option(value, settings.openaiQuality)).join('')}
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="bbcf-grid-2">
+                                    <div class="bbcf-row bbcf-image-parameters-row bbcf-hidden">
+                                        <label for="bbcf-image-resolution">Разрешение</label>
+                                        <select id="bbcf-image-resolution" class="text_pole"></select>
+                                        <small>GPT: ориентир длинной стороны — 1024/2048/3840 px. Для 1K размер может увеличиться до минимальной площади API. Grok: 1K или 2K.</small>
+                                    </div>
+                                    <div class="bbcf-row bbcf-image-parameters-row bbcf-hidden">
+                                        <label for="bbcf-image-aspect-ratio">Пропорции</label>
+                                        <select id="bbcf-image-aspect-ratio" class="text_pole"></select>
+                                    </div>
+                                </div>
+                                <div class="bbcf-row bbcf-custom-size-row bbcf-hidden">
+                                    <label for="bbcf-openai-custom-size">Точный размер GPT (необязательно)</label>
+                                    <input id="bbcf-openai-custom-size" class="text_pole" type="text" value="${escapeHtml(settings.openaiCustomSize || '')}" placeholder="Например, 2560x1440">
+                                    <small>Заменяет выбранные разрешение и пропорции. Стороны кратны 16, до 3840 px; до 8 294 400 пикселей. Размеры выше 2560×1440 по площади экспериментальные. Автоматический размер 4K уменьшается до лимита площади.</small>
+                                </div>
+                                <div class="bbcf-row bbcf-image-size-row">
+                                    <label for="bbcf-image-size">Размер картинки</label>
+                                    <select id="bbcf-image-size" class="text_pole">
+                                        ${option('1K', settings.imageSize)}
+                                        ${option('2K', settings.imageSize)}
+                                        ${option('4K', settings.imageSize)}
+                                    </select>
+                                </div>
+                            </div>
+                        </details>
+                        <details class="bbcf-advanced">
+                            <summary><i class="fa-solid fa-sliders"></i>Дополнительно</summary>
+                            <div class="bbcf-advanced-body">
+                                <div class="bbcf-row">
+                                    <label for="bbcf-timeout">Таймаут, сек</label>
+                                    <input id="bbcf-timeout" class="text_pole" type="number" min="30" max="600" value="${Math.round(settings.timeoutMs / 1000)}">
+                                </div>
+                                <p class="bbcf-hint bbcf-provider-note" id="bbcf-provider-note"></p>
+                            </div>
+                        </details>
                     </div>
-                    <div class="bbcf-grid-2 bbcf-naistera-row">
-                        <div class="bbcf-row">
-                            <label for="bbcf-naistera-model">Модель Naistera</label>
-                            <select id="bbcf-naistera-model" class="text_pole">
-                                ${option('grok', settings.naisteraModel)}
-                                ${option('grok-pro', settings.naisteraModel)}
-                                ${option('nano banana', settings.naisteraModel)}
-                                ${option('novelai', settings.naisteraModel)}
-                            </select>
-                        </div>
-                        <div class="bbcf-row">
-                            <label for="bbcf-naistera-preset">Пресет Naistera</label>
-                            <input id="bbcf-naistera-preset" class="text_pole" type="text" value="${escapeHtml(settings.naisteraPreset)}">
-                        </div>
-                    </div>
-                    <div class="bbcf-actions">
-                        <button class="menu_button" type="button" id="bbcf-test-api"><i class="fa-solid fa-wifi"></i><span>Проверить</span></button>
-                    </div>
-                </details>
-
-                <details class="bbcf-section bbcf-settings-details" id="bbcf-draft-settings">
-                    <summary class="bbcf-section-title"><span><i class="fa-solid fa-scroll"></i> AI-черновик</span></summary>
-                    <div class="bbcf-row">
-                        <label for="bbcf-context-messages">Контекст сообщений из чата</label>
-                        <input id="bbcf-context-messages" class="text_pole" type="number" min="0" max="20" value="${settings.contextMessages}">
-                    </div>
-                    <details class="bbcf-advanced">
-                        <summary><i class="fa-solid fa-image"></i> Иллюстрация · инструкция</summary>
-                        <div class="bbcf-advanced-body bbcf-field">
-                            <label for="bbcf-illustration-prompt">Промпт AI-черновика иллюстрации</label>
-                            <textarea id="bbcf-illustration-prompt" class="text_pole" rows="10">${escapeHtml(illustrationInstruction(settings.illustrationPrompt))}</textarea>
-                            ${illustrationPromptHint}
-                        </div>
-                    </details>
-                    <details class="bbcf-advanced">
-                        <summary><i class="fa-solid fa-book-open"></i> Комикс · инструкция</summary>
-                        <div class="bbcf-advanced-body bbcf-field">
-                            <label for="bbcf-draft-prompt">Промпт AI-черновика комикса</label>
-                            <textarea id="bbcf-draft-prompt" class="text_pole" rows="6">${escapeHtml(settings.draftPrompt)}</textarea>
-                        </div>
-                    </details>
-                    <p class="bbcf-hint bbcf-draft-connection-note" id="bbcf-draft-connection-note"></p>
-                    <div class="bbcf-compact-tools">
-                        <div class="bbcf-row">
-                            <label for="bbcf-draft-connection-profile">Профиль подключения</label>
-                            <select id="bbcf-draft-connection-profile" class="text_pole">
-                                ${buildDraftConnectionProfileOptionsHtml(settings)}
-                            </select>
-                        </div>
-                        <div class="bbcf-row">
-                            <label for="bbcf-draft-connection-profile-name">Название профиля</label>
-                            <input id="bbcf-draft-connection-profile-name" class="text_pole" type="text" value="${escapeHtml(activeDraftConnectionProfile?.label || '')}" placeholder="Например: OpenAI draft proxy">
-                        </div>
-                        <div class="bbcf-compact-actions bbcf-image-profile-actions">
-                            <button class="menu_button" type="button" id="bbcf-save-draft-connection-profile" ${activeDraftConnectionProfile ? '' : 'disabled'}><i class="fa-solid fa-bookmark"></i><span>Обновить выбранный</span></button>
-                            <button class="menu_button" type="button" id="bbcf-new-draft-connection-profile"><i class="fa-solid fa-plus"></i><span>Сохранить как новый…</span></button>
-                            <button class="menu_button bbcf-danger" type="button" id="bbcf-delete-draft-connection-profile" ${activeDraftConnectionProfile ? '' : 'disabled'}><i class="fa-solid fa-trash-can"></i><span>Удалить профиль…</span></button>
-                        </div>
-                    </div>
-                    <div class="bbcf-grid-2">
+                    <div id="bbcf-drafts-tab" class="bbcf-connection" hidden>
                         <div class="bbcf-row">
                             <label for="bbcf-draft-connection-mode">Кто пишет черновик</label>
                             <select id="bbcf-draft-connection-mode" class="text_pole">
-                                ${option('sillytavern', settings.draftConnectionMode, 'Текущая модель SillyTavern')}
-                                ${option('openai-chat', settings.draftConnectionMode, 'Отдельный OpenAI-compatible chat')}
-                                ${option('gemini', settings.draftConnectionMode, 'Отдельный Gemini-compatible')}
+                                ${option('sillytavern', settings.draftConnectionMode, 'SillyTavern')}
+                                ${option('openai-chat', settings.draftConnectionMode, 'Отдельное API · OpenAI Chat')}
+                                ${option('gemini', settings.draftConnectionMode, 'Отдельное API · Gemini')}
                             </select>
                         </div>
                         <div class="bbcf-row bbcf-draft-tavern-profile-row">
@@ -250,30 +225,85 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                                 ${draftTavernProfileOptionsHtml}
                             </select>
                         </div>
+                        <p class="bbcf-hint bbcf-draft-connection-note" id="bbcf-draft-connection-note"></p>
+                        <button type="button" class="bbcf-connect-link" data-draft-profiles aria-controls="bbcf-forge-profiles" aria-expanded="false"><i class="fa-solid fa-bookmark"></i>Профили Кузницы</button>
+                        <div id="bbcf-forge-profiles" hidden>
+                            <div class="bbcf-connection-pair">
+                                <div class="bbcf-row">
+                                    <label for="bbcf-draft-connection-profile">Профиль Кузницы</label>
+                                    <select id="bbcf-draft-connection-profile" class="text_pole">
+                                        ${buildDraftConnectionProfileOptionsHtml(settings)}
+                                    </select>
+                                </div>
+                                <button type="button" class="menu_button" data-manage-profile aria-label="Управление профилем" aria-expanded="false" aria-controls="bbcf-draft-manage"><i class="fa-solid fa-gear"></i></button>
+                            </div>
+                            <small class="bbcf-profile-dirty" data-dirty="draft" hidden>Настройки отличаются от профиля</small>
+                            <div id="bbcf-draft-manage" class="bbcf-profile-tools" hidden>
+                                <div class="bbcf-row">
+                                    <label for="bbcf-draft-connection-profile-name">Название профиля</label>
+                                    <input id="bbcf-draft-connection-profile-name" class="text_pole" type="text" value="${escapeHtml(activeDraftConnectionProfile?.label || '')}" placeholder="Например: OpenAI draft proxy">
+                                </div>
+                                <div class="bbcf-compact-actions bbcf-image-profile-actions">
+                                    <button class="menu_button" type="button" id="bbcf-save-draft-connection-profile" ${activeDraftConnectionProfile ? '' : 'disabled'}><i class="fa-solid fa-bookmark"></i><span>Обновить выбранный</span></button>
+                                    <button class="menu_button" type="button" id="bbcf-new-draft-connection-profile"><i class="fa-solid fa-plus"></i><span>Сохранить как новый…</span></button>
+                                    <button class="menu_button bbcf-danger" type="button" id="bbcf-delete-draft-connection-profile" ${activeDraftConnectionProfile ? '' : 'disabled'}><i class="fa-solid fa-trash-can"></i><span>Удалить профиль…</span></button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bbcf-grid-2 bbcf-draft-connection-row">
+                            <div class="bbcf-row">
+                                <label for="bbcf-draft-endpoint">Адрес сервера</label>
+                                <input id="bbcf-draft-endpoint" class="text_pole" type="text" value="${escapeHtml(settings.draftEndpoint)}" placeholder="${escapeHtml(getDraftEndpointPlaceholder(settings.draftConnectionMode))}">
+                            </div>
+                            <div class="bbcf-row">
+                                <label for="bbcf-draft-api-key">API-ключ</label>
+                                <input id="bbcf-draft-api-key" class="text_pole" type="password" value="${escapeHtml(settings.draftApiKey)}" placeholder="Для другого сервера нужен отдельный ключ">
+                            </div>
+                        </div>
                         <div class="bbcf-row bbcf-draft-connection-row">
                             <label for="bbcf-draft-model">Модель</label>
-                            <input id="bbcf-draft-model" class="text_pole" type="text" list="bbcf-draft-model-options" value="${escapeHtml(settings.draftModel)}" placeholder="${escapeHtml(getDraftModelPlaceholder(settings.draftConnectionMode))}">
+                            <div class="bbcf-connection-pair">
+                                <input id="bbcf-draft-model" class="text_pole" type="text" list="bbcf-draft-model-options" value="${escapeHtml(settings.draftModel)}" placeholder="${escapeHtml(getDraftModelPlaceholder(settings.draftConnectionMode))}">
+                                <button class="menu_button bbcf-reload" type="button" id="bbcf-load-draft-models" aria-label="Обновить список моделей" title="Обновить список моделей"><i class="fa-solid fa-rotate"></i></button>
+                            </div>
                             <datalist id="bbcf-draft-model-options">${buildDraftModelOptionsHtml(settings)}</datalist>
                         </div>
+                        <button class="menu_button bbcf-check" type="button" id="bbcf-test-draft-api"><i class="fa-solid fa-wifi"></i>Проверить черновик</button>
+                        <small role="status" class="bbcf-check-note" data-check="draft">Короткий тестовый запрос к текстовой модели</small>
+                        <button class="bbcf-connect-link" type="button" data-go="settings">Контекст и инструкции <i class="fa-solid fa-arrow-down"></i></button>
                     </div>
-                    <div class="bbcf-grid-2 bbcf-draft-connection-row">
-                        <div class="bbcf-row">
-                            <label for="bbcf-draft-endpoint">Endpoint</label>
-                            <input id="bbcf-draft-endpoint" class="text_pole" type="text" value="${escapeHtml(settings.draftEndpoint)}" placeholder="${escapeHtml(getDraftEndpointPlaceholder(settings.draftConnectionMode))}">
-                        </div>
-                        <div class="bbcf-row">
-                            <label for="bbcf-draft-api-key">API key</label>
-                            <input id="bbcf-draft-api-key" class="text_pole" type="password" value="${escapeHtml(settings.draftApiKey)}" placeholder="Для другого сервера нужен отдельный ключ">
+                </details>
+
+                <details class="bbcf-section bbcf-settings-details" id="bbcf-draft-settings">
+                    <summary class="bbcf-section-title"><span><i class="fa-solid fa-scroll"></i> Настройки черновика</span></summary>
+                    <div class="bbcf-context-step">
+                        <label for="bbcf-context-messages">Контекст чата<small>Последние сообщения</small></label>
+                        <div>
+                            <button type="button" data-step="-1" aria-label="Уменьшить контекст">−</button>
+                            <input id="bbcf-context-messages" class="text_pole" type="number" min="0" max="20" value="${settings.contextMessages}">
+                            <button type="button" data-step="1" aria-label="Увеличить контекст">+</button>
                         </div>
                     </div>
+                    <details class="bbcf-advanced">
+                        <summary><i class="fa-solid fa-book-open"></i> Комикс · инструкция</summary>
+                        <div class="bbcf-advanced-body bbcf-field">
+                            <label for="bbcf-draft-prompt">Промпт AI-черновика комикса</label>
+                            <textarea id="bbcf-draft-prompt" class="text_pole" rows="6">${escapeHtml(settings.draftPrompt)}</textarea>
+                        </div>
+                    </details>
+                    <details class="bbcf-advanced">
+                        <summary><i class="fa-solid fa-image"></i> Иллюстрация · инструкция</summary>
+                        <div class="bbcf-advanced-body bbcf-field">
+                            <label for="bbcf-illustration-prompt">Промпт AI-черновика иллюстрации</label>
+                            <textarea id="bbcf-illustration-prompt" class="text_pole" rows="10">${escapeHtml(illustrationInstruction(settings.illustrationPrompt))}</textarea>
+                            ${illustrationPromptHint}
+                        </div>
+                    </details>
                     <div class="bbcf-row bbcf-draft-connection-row">
                         <label for="bbcf-draft-temperature">Температура</label>
                         <input id="bbcf-draft-temperature" class="text_pole" type="number" min="0" max="2" step="0.05" value="${settings.draftTemperature}">
                     </div>
-                    <div class="bbcf-actions">
-                        <button class="menu_button bbcf-draft-connection-row" type="button" id="bbcf-load-draft-models"><i class="fa-solid fa-plug-circle-bolt"></i><span>Подключить</span></button>
-                        <button class="menu_button" type="button" id="bbcf-test-draft-api"><i class="fa-solid fa-wifi"></i><span>Проверить черновик</span></button>
-                    </div>
+                    <button class="bbcf-connect-link" type="button" data-go="draft">Выбор модели черновика <i class="fa-solid fa-arrow-up"></i></button>
                 </details>
 
                 <details class="bbcf-section bbcf-settings-details" id="bbcf-reference-settings">

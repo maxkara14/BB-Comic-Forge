@@ -100,7 +100,7 @@ If your connection does not support the illustration preset’s size, **Разм
 
 Both editors ask AI for English scene and character descriptions and Russian dialogue by default. Review appearance details under **Персонажи и отправка**. Click **Скорректировать черновик** to open the revision field. Only **Применить правки** sends those instructions.
 
-Edit the illustration template under **AI-черновик → Иллюстрация · инструкция** or **Настройки пресета**. Macros determine which values Comic Forge includes in the draft request. Omitted fields stay out. For compatibility, a short instruction without macros supplements the default template with its full context.
+Edit the illustration template under **Настройки черновика → Иллюстрация · инструкция** or **Настройки пресета**. Macros determine which values Comic Forge includes in the draft request. Omitted fields stay out. For compatibility, a short instruction without macros supplements the default template with its full context.
 
 | Macros | Values |
 |---|---|
@@ -118,9 +118,9 @@ Each chat has separate comic and illustration drafts. Opening another message sh
 
 ## 🚀 Quick start
 
-1. Under image generation settings, choose an API type, endpoint, key, and model.
-2. Optionally save the connection as a profile.
-3. Configure the AI draft source: the current SillyTavern model, a SillyTavern connection profile, or a separate OpenAI/Gemini-compatible endpoint.
+1. Open **Connections → Images** (`Подключения → Изображения`). Choose an API type and enter the server address, key and model. Use ↻ to load models.
+2. In **Draft** (`Черновик`), choose the current SillyTavern model, a SillyTavern profile or a separate OpenAI Chat or Gemini endpoint.
+3. In **Draft settings** (`Настройки черновика`), set the context length and instructions for each mode. External connections also support temperature here.
 4. Click **Open workshop** (`Открыть кузницу`).
 5. Select **Draft from chat** (`Черновик из чата`) or fill in the page manually.
 6. Review the scene, characters, generation mode, layout, style, panels, dialogue, insets, and SFX.
@@ -146,7 +146,7 @@ Click **Model** to open suggestions; typing filters the entire list. Selecting a
 
 OpenAI Images uses `images/generations` without references and `images/edits` when reference images are attached. If a compatible service explicitly reports that the edit endpoint or image input is unsupported, **Comic Forge retries without files**, retaining textual descriptions of references and clothing in the prompt.
 
-Under **OpenAI Images → Model parameters** (labelled “Параметры модели”), select the API format and save it in the connection profile:
+For OpenAI Images, under **Image parameters → Model parameters** (labelled “Параметры модели”), select the API format and save it in the connection profile:
 
 - **OpenAI-compatible** uses `size`, `quality`, and `response_format`. For an NAI proxy, select **832×1216 · 13:19** under **Размер и пропорции** in the illustration editor. For comics, choose **832×1216 · NAI** under **Размер комикса, пикс.** in connection settings. This applies to each separately generated panel or the whole page for a single request. A landscape option of 1216×832 is also available. The proxy must support the requested size.
 - **GPT Image 1 / 1.5 / Mini** offers standard sizes and `auto`, `low`, `medium`, `high` quality.
@@ -182,7 +182,9 @@ Enter a separate API key if the draft server uses a different scheme, host, or p
 
 ### Saving image and draft connection profiles
 
-Both sections use the same actions:
+Use the gear next to the profile selector. With SillyTavern, open **Профили Кузницы** first. “Configured” means the required fields are filled in. Checking image connectivity requests the model list. Naistera only validates fields locally. The draft check sends a short text request that may incur a charge.
+
+Both tabs use the same actions:
 
 - **Update selected** (`Обновить выбранный`): overwrite the selected profile with the current settings.
 - **Save as new…** (`Сохранить как новый…`): enter a name and create a separate profile, keeping the original.

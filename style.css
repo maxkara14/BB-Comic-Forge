@@ -88,14 +88,107 @@
     overflow-wrap: anywhere;
 }
 
-#bbcf-settings .bbcf-model-picker {
+#bbcf-settings .bbcf-connection-pair,
+#bbcf-settings .bbcf-connection .bbcf-model-picker {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) 40px;
+    align-items: end;
     gap: 8px;
     min-width: 0;
 }
 
+#bbcf-settings .bbcf-connection-tabs,
+#bbcf-settings .bbcf-context-step,
+#bbcf-settings .bbcf-context-step > div {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+#bbcf-settings .bbcf-connection-tabs {
+    background: #090c10;
+    border: 1px solid var(--bbcf-border);
+    padding: 4px;
+    border-radius: 10px;
+}
+
+#bbcf-settings .bbcf-connection-tabs button,
+#bbcf-settings .bbcf-context-step button,
+#bbcf-settings .bbcf-connect-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    color: #bac6d6;
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: 7px;
+    font: inherit;
+    font-size: .84rem;
+    cursor: pointer;
+}
+
+#bbcf-settings .bbcf-connection-tabs button { flex: 1; padding: 4px; }
+#bbcf-settings .bbcf-connection-tabs button[aria-pressed=true],
+#bbcf-settings [data-manage-profile][aria-expanded=true] {
+    background: #1b3539;
+    border-color: #376166;
+    color: #95dedb;
+    font-weight: 600;
+}
+
+#bbcf-settings .bbcf-connection:not([hidden]),
+#bbcf-settings #bbcf-forge-profiles:not([hidden]),
+#bbcf-settings .bbcf-profile-tools:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+}
+
+#bbcf-settings .bbcf-connection [hidden],
+#bbcf-settings .bbcf-connection[hidden] { display: none !important; }
+#bbcf-settings [data-draft-profiles][aria-expanded=true] { text-decoration: underline; }
+#bbcf-settings .bbcf-connection .text_pole { margin: 0; min-height: 39px; }
+#bbcf-settings .bbcf-connection-pair > button,
+#bbcf-settings .bbcf-connection .bbcf-reload { width: 100%; margin: 0; min-height: 39px; }
+#bbcf-settings .bbcf-connection .bbcf-advanced-body { display: grid; gap: 9px; }
+#bbcf-settings .bbcf-connection .bbcf-grid-2:not(:has(> :not(.bbcf-hidden))) { display: none; }
+#bbcf-settings .bbcf-profile-tools,
+#bbcf-settings .bbcf-draft-connection-note {
+    background: var(--bbcf-panel);
+    padding: 10px;
+    border-radius: 8px;
+    margin: 0;
+}
+
+#bbcf-settings .bbcf-connection .bbcf-check {
+    width: 100%;
+    min-height: 42px;
+    margin: 2px 0 0;
+    border: none;
+    border-radius: 8px;
+    background: #91d6d3;
+    color: #10242a;
+    font-weight: 650;
+    text-shadow: none;
+}
+
+#bbcf-settings .bbcf-check-note { color: #b7c3d3; text-align: center; margin-top: -6px; }
+#bbcf-settings .bbcf-profile-dirty { color: #f4d681; }
+#bbcf-settings .bbcf-size-fold .bbcf-disclosure-toggle { flex-wrap: wrap; }
+#bbcf-settings [data-size-label] { margin-left: auto; color: #95dedb; font-weight: 500; }
+#bbcf-settings .bbcf-size-fold .bbcf-disclosure-toggle::after { margin-left: 0; }
+#bbcf-settings .bbcf-connect-link { justify-self: start; color: #95dedb; }
+#bbcf-settings .bbcf-connect-link:hover { text-decoration: underline; }
+#bbcf-settings .bbcf-context-step { justify-content: space-between; flex-wrap: wrap; }
+#bbcf-settings .bbcf-context-step small { display: block; color: var(--bbcf-muted); }
+#bbcf-settings .bbcf-context-step button { width: 38px; font-size: 1.1rem; background: var(--bbcf-panel-2); }
+#bbcf-settings #bbcf-context-messages { width: 48px; margin: 0; text-align: center; appearance: textfield; }
+#bbcf-context-messages::-webkit-inner-spin-button { appearance: none; }
+
 #bbcf-settings .bbcf-model-options {
+    grid-column: 1 / -1;
     max-height: 220px;
     overflow-y: auto;
     min-width: 0;

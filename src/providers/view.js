@@ -84,6 +84,6 @@ export function getProviderNote(apiType, imageMode = 'compatible') {
     if (apiType === 'gemini') return 'Gemini хорошо подходит для референсов и образов. Gemini-compatible endpoint можно указывать базой, например /compatible.';
     if (apiType === 'openai-images') return 'OpenAI Images: без референсов используется /images/generations. С включёнными референсами Comic Forge пробует /images/edits; если источник его не поддерживает, запрос повторяется без файлов — только с текстовыми описаниями референсов. Endpoint можно указывать как /v1 или просто базовый URL.';
     if (apiType === 'openai-chat') return 'OpenAI chat: режим для прокси, которые умеют возвращать изображения и читать референсы. OpenAI-compatible endpoint можно указывать базовым URL.';
-    if (apiType === 'naistera') return 'Naistera использует отдельные поля model и preset ниже.';
+    if (apiType === 'naistera') return 'Для Naistera выбери модель и при необходимости укажи пресет.';
     return '';
 }

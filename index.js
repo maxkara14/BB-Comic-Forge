@@ -85,7 +85,7 @@ import { createIllustrationEditor } from './src/ui/illustration.js';
 import { canIllustrate, createIllustrationPlan, illustrationMessages } from './src/draft/illustration.js';
 import { validateComicTags } from './src/draft/tags.js';
 import { bindCatalog } from './src/presets/view.js';
-import { bindPresetCreators, bindSettingsNavigation, updateSettingsDashboard } from './src/ui/settings-dashboard.js';
+import { bindConnections, bindPresetCreators, bindSettingsNavigation, updateSettingsDashboard } from './src/ui/settings-dashboard.js';
 import { renderSettingsHtml } from './src/ui/settings-view.js';
 import { getWardrobeActiveEntries } from './src/wardrobe/selectors.js';
 import { createWardrobeController } from './src/wardrobe/controller.js';
@@ -588,6 +588,8 @@ function saveSettingsImmediately() {
 function getSettingsDashboardState(settings = getSettings()) {
     const imageProfile = getActiveImageConnectionProfile(settings);
     const draftProfile = getActiveDraftConnectionProfile(settings);
+    const changed = profile => profile && Object.keys(profile).some(key =>
+        !['id', 'label', 'availableModels', 'availableDraftModels'].includes(key) && settings[key] !== profile[key]);
     const activeDraft = getSavedDraft(settings);
     const style = getStylePresetById(activeDraft.stylePreset, settings);
     const layout = getLayoutPresetById(activeDraft.layout, settings);
@@ -605,9 +607,11 @@ function getSettingsDashboardState(settings = getSettings()) {
         : Boolean(settings.draftModel && (settings.draftEndpoint || settings.endpoint) && resolveDraftApiKey(settings));
     return {
         imageReady,
-        imageTitle: imageProfile?.label || settings.model || getImageApiLabel(settings.apiType),
+        imageDirty: changed(imageProfile),
+        draftDirty: changed(draftProfile),
+        imageTitle: imageProfile?.label || (settings.apiType === 'naistera' ? settings.naisteraModel : settings.model) || getImageApiLabel(settings.apiType),
         draftReady,
-        draftTitle: draftProfile?.label || (settings.draftConnectionMode === 'sillytavern' ? 'Текущая модель SillyTavern' : settings.draftModel || 'AI-черновик'),
+        draftTitle: draftProfile?.label || (settings.draftConnectionMode === 'sillytavern' ? getDraftTavernProfileLabel(settings.draftTavernProfileId) || 'SillyTavern' : settings.draftModel || 'Черновик'),
         recipeMeta: [
             activeDraft.promptFormat === 'danbooru' ? 'Danbooru' : style?.label,
             layout?.label || activeDraft.layout,
@@ -697,6 +701,7 @@ function bindLegacyProfile(root) {
 
 function bindSettingsUi(root) {
     bindSettingsNavigation(root);
+    bindConnections(root, getSettings);
     bindLegacyProfile(root);
     bindImageModelPicker(root);
     root.querySelector('#bbcf-open-modal')?.addEventListener('click', openForgeModal);
@@ -2118,25 +2123,43 @@ async function regeneratePanel(button) {
     }
 }
 
-async function testApiSettings() {
+async function testApiSettings(event) {
+    const button = event.currentTarget;
+    const note = button.nextElementSibling;
     try {
         validateGenerationSettings();
     } catch (error) {
+        note.textContent = 'Заполни обязательные поля подключения.';
         toastr.error(error?.message || String(error), 'Comic Forge');
         return;
     }
-    // Let the controller report only requests that still belong to the selected profile.
-    await loadProviderModels({ button: document.querySelector('#bbcf-test-api') }).catch(() => {});
+    if (getSettings().apiType === 'naistera') {
+        note.textContent = 'Поля заполнены. Доступ к Naistera не проверялся.';
+        return;
+    }
+    note.textContent = 'Проверяю доступ к списку моделей…';
+    await loadProviderModels({ button }).catch(() => {});
 }
 
-async function testDraftSettings() {
+async function testDraftSettings(event) {
+    const button = event.currentTarget;
+    const note = button.nextElementSibling;
+    const pending = 'Ожидаю ответ модели…';
+    button.disabled = true;
+    note.textContent = pending;
     try {
         const raw = await runDraftPrompt('Return exactly this JSON object and nothing else: {"ok":true}');
+        if (note.textContent !== pending || !button.isConnected) return;
         const parsed = extractJsonObject(raw);
         if (parsed?.ok !== true) throw new Error('Черновик ответил, но JSON-тест не совпал.');
+        note.textContent = 'Проверено · Получен корректный JSON';
         toastr.success('Черновик отвечает корректным JSON.', 'Comic Forge');
     } catch (error) {
+        if (note.textContent !== pending || !button.isConnected) return;
+        note.textContent = 'Ошибка проверки черновика';
         toastr.error(error?.message || String(error), 'Comic Forge');
+    } finally {
+        button.disabled = false;
     }
 }
 

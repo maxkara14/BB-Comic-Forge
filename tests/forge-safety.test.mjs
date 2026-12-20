@@ -688,6 +688,40 @@ test('catalog keeps user labels, descriptions and ids out of markup', async () =
     assert.doesNotMatch(html, /<b>|<img>/);
 });
 
+test('connection tabs share one copy of each field and keep instructions outside the provider panels', async () => {
+    const document = { createElement: () => ({ get innerHTML() { return this.textContent; } }) };
+    const { renderSettingsHtml } = await load('ui/settings-view.js', { document });
+    const { DEFAULT_SETTINGS } = await load('settings/defaults.js');
+    const html = renderSettingsHtml(DEFAULT_SETTINGS);
+    const connections = html.slice(html.indexOf('id="bbcf-image-settings"'), html.indexOf('id="bbcf-draft-settings"'));
+    const instructions = html.slice(html.indexOf('id="bbcf-draft-settings"'), html.indexOf('id="bbcf-reference-settings"'));
+    for (const id of ['api-key', 'model', 'image-connection-profile', 'draft-api-key', 'draft-model',
+        'draft-tavern-profile', 'draft-connection-profile', 'test-api', 'test-draft-api']) {
+        assert.ok(connections.includes('id="bbcf-' + id + '"'), id);
+    }
+    for (const id of ['context-messages', 'illustration-prompt', 'draft-prompt', 'draft-temperature']) {
+        assert.ok(instructions.includes('id="bbcf-' + id + '"'), id);
+    }
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.match(connections, /id="bbcf-drafts-tab"[^>]*hidden/);
+    assert.match(connections, /id="bbcf-image-manage"[^>]*hidden/);
+});
+
+test('collapsed comic size distinguishes exact proxy dimensions from dynamic panel ratios', async () => {
+    const { comicSizeLabel } = await load('ui/settings-dashboard.js');
+    const settings = { apiType: 'openai-images', openaiImageMode: 'compatible', openaiSize: '832x1216' };
+    assert.equal(comicSizeLabel(settings), '832×1216');
+    settings.openaiSize = 'auto';
+    assert.equal(comicSizeLabel(settings), 'Авто');
+    Object.assign(settings, { openaiImageMode: 'gpt-image-2', imageAspectRatio: 'auto', imageSize: '2K' });
+    assert.equal(comicSizeLabel(settings), '2K · По макету');
+    settings.openaiCustomSize = '1536x1024';
+    assert.equal(comicSizeLabel(settings), '1536×1024');
+    settings.openaiCustomSize = 'invalid';
+    assert.equal(comicSizeLabel(settings), 'Проверь размер');
+});
+
 test('settings navigation scrolls both ways, keeps focus and respects reduced motion', async () => {
     for (const reduced of [false, true]) {
         const { bindSettingsNavigation } = await load('ui/settings-dashboard.js', {

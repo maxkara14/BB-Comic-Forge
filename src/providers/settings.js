@@ -151,6 +151,7 @@ export function createProviderSettingsController(dependencies) {
         settings.activeImageConnectionProfileId = profile.id;
         saveSettings();
         syncImageConnectionProfileUi(root, { forceName: true });
+        refreshSettingsDashboard(root);
         notifySuccess(existingIndex >= 0 ? 'Профиль генерации картинок обновлён.' : 'Профиль генерации картинок сохранён.');
     }
 
@@ -164,6 +165,7 @@ export function createProviderSettingsController(dependencies) {
         settings.activeImageConnectionProfileId = '';
         saveSettings();
         syncImageConnectionProfileUi(root, { forceName: true });
+        refreshSettingsDashboard(root);
         notifySuccess('Профиль генерации картинок удалён.');
     }
 
@@ -311,6 +313,7 @@ export function createProviderSettingsController(dependencies) {
         settings.activeDraftConnectionProfileId = profile.id;
         saveSettings();
         syncDraftConnectionProfileUi(root, { forceName: true });
+        refreshSettingsDashboard(root);
         notifySuccess(existingIndex >= 0 ? 'Профиль подключения обновлён.' : 'Профиль подключения сохранён.');
     }
 
@@ -324,6 +327,7 @@ export function createProviderSettingsController(dependencies) {
         settings.activeDraftConnectionProfileId = '';
         saveSettings();
         syncDraftConnectionProfileUi(root, { forceName: true });
+        refreshSettingsDashboard(root);
         notifySuccess('Профиль подключения удалён.');
     }
 
@@ -380,7 +384,7 @@ export function createProviderSettingsController(dependencies) {
         const previousHtml = button?.innerHTML;
         if (button) {
             button.disabled = true;
-            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Подключаю...</span>';
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
         }
         try {
             if (!settings.apiKey && settings.apiType !== 'naistera') throw new Error('API key не настроен.');
@@ -391,13 +395,19 @@ export function createProviderSettingsController(dependencies) {
             if (!current.model && current.model === requestSettings.model && current.availableModels.length) current.model = current.availableModels[0];
             saveSettings();
             updateModelPicker();
+            const root = button?.closest?.('#' + SETTINGS_ID);
+            if (root && current.apiType !== 'naistera') {
+                refreshSettingsDashboard(root);
+                root.querySelector('[data-check="image"]').textContent = 'Проверено · Сервер ответил на запрос списка моделей';
+            }
             if (!silent) {
-                const count = current.availableModels.length;
-                notifySuccess(count ? `Подключено. Найдено моделей: ${count}.` : 'Подключено.');
+                notifySuccess(models.length ? `Найдено моделей: ${models.length}.` : 'Сервер ответил без списка моделей. Введи название вручную.');
             }
             return current.availableModels;
         } catch (error) {
             if (stale(getSettings())) return [];
+            const note = button?.closest?.('#' + SETTINGS_ID)?.querySelector('[data-check="image"]');
+            if (note) note.textContent = 'Не удалось получить список моделей';
             if (!silent) notifyError(error?.message || String(error));
             throw error;
         } finally {
@@ -420,7 +430,7 @@ export function createProviderSettingsController(dependencies) {
         }
         if (button) {
             button.disabled = true;
-            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Подключаю...</span>';
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
         }
         try {
             const models = await fetchDraftModels(settings);
