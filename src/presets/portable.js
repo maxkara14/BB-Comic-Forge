@@ -1,3 +1,4 @@
+import { normalizeFormat } from '../draft/formats.js';
 // Portable presets contain visual/generation behavior only; connections and scene data never cross installations.
 import { MAX_PANELS, VALID_ASPECT_RATIOS } from '../core/constants.js';
 import { clampInt } from '../core/numbers.js';
@@ -63,7 +64,7 @@ export function normalizePortablePreset(raw) {
             panelCount: clampInt(recipe.panelCount, 1, MAX_PANELS, DEFAULT_SETTINGS.panelCount),
             draftPrompt: cleanText(recipe.draftPrompt || DEFAULT_DRAFT_PROMPT, 50000),
             customPrompt: cleanText(recipe.customPrompt, 20000),
-            promptFormat: recipe.promptFormat === 'danbooru' ? 'danbooru' : 'text',
+            promptFormat: normalizeFormat(recipe.promptFormat),
             styleTags: cleanText(recipe.styleTags, 20000),
             negativePrompt: cleanText(recipe.negativePrompt ?? DEFAULT_NEGATIVE_PROMPT, 20000),
         },

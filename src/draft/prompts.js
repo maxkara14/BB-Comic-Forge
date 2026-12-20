@@ -1,3 +1,4 @@
+import { normalizeFormat } from '../draft/formats.js';
 import { MAX_PANELS } from '../core/constants.js';
 import { makeId } from '../core/id.js';
 import { clampInt } from '../core/numbers.js';
@@ -63,7 +64,7 @@ export function normalizeDraftPromptPresets(rawPresets) {
             panelCount: clampInt(preset.panelCount, 1, MAX_PANELS, DEFAULT_SETTINGS.panelCount),
             layout: String(preset.layout || DEFAULT_SETTINGS.layout),
             stylePreset: String(preset.stylePreset || DEFAULT_SETTINGS.stylePreset),
-            promptFormat: preset.promptFormat === 'danbooru' ? 'danbooru' : 'text',
+            promptFormat: normalizeFormat(preset.promptFormat),
             styleTags: String(preset.styleTags || ''),
             characterLock: String(preset.characterLock || ''),
             panelNotes: String(preset.panelNotes || ''),

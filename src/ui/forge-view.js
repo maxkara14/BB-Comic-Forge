@@ -1,3 +1,4 @@
+import { formatPicker, groupEditor } from './converter.js';
 import { MAX_PANELS } from '../core/constants.js';
 import { buildDraftPromptPresetOptionsHtml } from '../draft/view.js';
 import { renderTagEditor } from '../presets/tag-styles.js';
@@ -12,8 +13,8 @@ export function renderForgeHtml(settings, savedDraft) {
             <header class="bbcf-modal-header">
                 <h3 class="bbcf-modal-title" id="bbcf-forge-title"><i class="fa-solid fa-book-open"></i> BB Comic Forge</h3>
                 <div class="bbcf-kind" role="group" aria-label="Что создать">
-                    <button type="button" data-bbcf-kind="comic" aria-pressed="true">Комикс</button>
-                    <button type="button" data-bbcf-kind="illustration" aria-pressed="false">Иллюстрация</button>
+                    <button type="button" data-bbcf-kind="comic" aria-pressed="true"><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i> Комикс</button>
+                    <button type="button" data-bbcf-kind="illustration" aria-pressed="false"><i class="fa-solid fa-image" aria-hidden="true"></i> Иллюстрация</button>
                 </div>
                 <div class="bbcf-modal-header-actions">
                     <button class="bbcf-modal-action bbcf-modal-presets" type="button" title="Открыть библиотеку пресетов" aria-label="Открыть библиотеку пресетов" data-bbcf-open-preset-library><i class="fa-solid fa-palette"></i><span>Пресеты</span></button>
@@ -39,6 +40,7 @@ export function renderForgeHtml(settings, savedDraft) {
                         </div>
                     </div>
                     <div class="bbcf-moment"><strong id="bbcf-forge-page-summary"></strong></div>
+                    ${formatPicker('draft', settings, savedDraft)}
                     <div class="bbcf-field bbcf-scene-field">
                         <div class="bbcf-art-row">
                             <label for="bbcf-draft-scene">Черновик сцены</label>
@@ -74,7 +76,8 @@ export function renderForgeHtml(settings, savedDraft) {
                         </div>
                         <div class="bbcf-art-mini"><div class="bbcf-layout-mini" aria-hidden="true"></div></div>
                     </div>
-                    <div data-bbcf-tags>${renderTagEditor('draft')}</div>
+                    <details class="bbcf-advanced" data-bbcf-tags><summary><i class="fa-solid fa-palette"></i><span>Стиль в тегах</span></summary>${renderTagEditor('draft')}</details>
+                    ${groupEditor(false)}
                     <div class="bbcf-art-sections">
                         <details class="bbcf-advanced" id="bbcf-comic-panels">
                             <summary><i class="fa-solid fa-table-cells-large"></i> Панели и вставки <small id="bbcf-forge-panel-summary"></small></summary>
@@ -82,11 +85,6 @@ export function renderForgeHtml(settings, savedDraft) {
                                 <div class="bbcf-field">
                                     <label for="bbcf-draft-notes">План панелей, по одной строке</label>
                                     <textarea id="bbcf-draft-notes" class="text_pole" rows="5" placeholder="1. Общий план коридора&#10;2. Крупный план лица&#10;3. Комедийный insert">${escapeHtml(savedDraft.panelNotes)}</textarea>
-                                </div>
-                                <div class="bbcf-field" data-bbcf-tags>
-                                    <label for="bbcf-draft-panel-tags">Теги для генерации · одна строка на панель</label>
-                                    <textarea id="bbcf-draft-panel-tags" class="text_pole" rows="4" placeholder="solo, train station, rain&#10;close-up, smile">${escapeHtml(savedDraft.panelTags)}</textarea>
-                                    <small class="bbcf-hint">После правок плана обнови теги вручную или через AI.</small>
                                 </div>
                                 <div class="bbcf-field">
                                     <label for="bbcf-draft-inserts">Вставки · панель | тип | место | описание</label>
@@ -111,13 +109,6 @@ export function renderForgeHtml(settings, savedDraft) {
                             <summary><i class="fa-solid fa-sliders"></i> Настройки пресета <small id="bbcf-forge-tuning-summary"></small></summary>
                             <div class="bbcf-advanced-body">
                                 <div class="bbcf-grid-2">
-                                    <div class="bbcf-field">
-                                        <label for="bbcf-draft-format">Формат промпта</label>
-                                        <select class="text_pole" id="bbcf-draft-format">
-                                            ${option('text', savedDraft.promptFormat, 'Обычный текст')}
-                                            ${option('danbooru', savedDraft.promptFormat, 'Danbooru · NAI')}
-                                        </select>
-                                    </div>
                                     <div class="bbcf-field" data-bbcf-prose>
                                         <label for="bbcf-draft-style">Стиль</label>
                                         <select id="bbcf-draft-style" class="text_pole">
@@ -170,7 +161,7 @@ export function renderForgeHtml(settings, savedDraft) {
                             </div>
                         </details>
                         <details class="bbcf-advanced">
-                            <summary><i class="fa-solid fa-user"></i> Персонажи и отправка <small id="bbcf-forge-character-summary"></small></summary>
+                            <summary><i class="fa-solid fa-user"></i> Персонажи и гардероб <small id="bbcf-forge-character-summary"></small></summary>
                             <div class="bbcf-advanced-body">
                                 <div class="bbcf-art-row">
                                     <span id="bbcf-comic-refs" class="bbcf-hint"></span>
@@ -196,7 +187,7 @@ export function renderForgeHtml(settings, savedDraft) {
                         <button class="menu_button bbcf-primary" type="submit"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Сгенерировать страницу</span></button>
                     </div>
                 </form>
-                ${renderIllustrationForm()}
+                ${renderIllustrationForm(settings)}
                 <div class="bbcf-preview" id="bbcf-preview-panel">
                     <div class="bbcf-preview-actions">
                         <button class="menu_button bbcf-hidden" type="button" id="bbcf-retry-failed"><i class="fa-solid fa-rotate"></i><span>Повторить неудачные</span></button>

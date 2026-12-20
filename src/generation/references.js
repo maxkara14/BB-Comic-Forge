@@ -110,10 +110,11 @@ export function createReferenceService(dependencies) {
         const outfits = getWardrobeActiveEntries(settings).filter(entry => entry.item.description);
         if (!outfits.length) return '';
         const lines = outfits.map(({ owner, item }) => `${owner.label}, ${item.name}: ${item.description}`);
-        return `Wardrobe lock from BB Comic Forge. Keep these outfits unchanged when the matching character or NPC appears. These notes specify clothing, accessories, colors, materials and fit only, not character identity, body features, rendering style, poses or scene content. Render the outfits in the requested ${illustration ? 'illustration' : 'comic'} style:\n${lines.join('\n')}`;
+        return `Wardrobe lock from BB Comic Forge. Use these details only for items currently worn. The scene takes priority over stock appearance, including damage, dirt, wetness, removals and replacements. These notes specify clothing, accessories, colors, materials and fit only, not character identity, body features, rendering style, poses or scene content. Render the outfits in the requested ${illustration ? 'illustration' : 'comic'} style:\n${lines.join('\n')}`;
     }
 
     function buildFullPrompt(panel) {
+        if (panel.strictTags) return panel.prompt;
         const styleNotes = normalizeStyleReferences(getSettings().styleReferences)
             .filter(ref => ref.enabled && ref.description)
             .map(ref => `${ref.name || ref.label}: ${ref.description}`);
@@ -126,15 +127,15 @@ export function createReferenceService(dependencies) {
         return parts.filter(Boolean).join('\n\n');
     }
 
-    function buildReferenceInstruction(references, { illustration = false } = {}) {
-        if (!references.length) return '';
+    function buildReferenceInstruction(references, { illustration = false, strictTags = false } = {}) {
+        if (strictTags || !references.length) return '';
         const lines = references.map((ref, index) => {
             const name = ref.name || ref.label || `reference ${index + 1}`;
             if (ref.kind === 'style') {
                 return `Reference image ${index + 1} (${name}) is an ARTISTIC STYLE REFERENCE ONLY. Apply its linework, color treatment, shading and texture to the requested ${illustration ? 'illustration' : 'comic'}. Do not copy its characters, faces, outfits, objects, poses, panel layout, story, lettering or dialogue. Preserve the requested cast, scene and layout; take identity from character references and clothing from wardrobe references.${ref.description ? ` Style focus: ${ref.description}` : ''}`;
             }
             if (ref.kind === 'wardrobe') {
-                return `Reference image ${index + 1} shows ${name}. Use it as clothing reference only: copy the outfit, accessories, garment colors, materials, patterns and fit faithfully when that character appears. Do not copy the depicted person's identity, face, hair, body features, pose, background, composition or rendering style. Render the outfit in the requested ${illustration ? 'illustration' : 'comic'} style; take appearance from character references.`;
+                return `Reference image ${index + 1} shows ${name}. Use it as clothing reference only: use garment details only for items still worn. Follow the scene for damage, wetness, dirt and clothing changes. Do not copy the depicted person's identity, face, hair, body features, pose, background, composition or rendering style. Render the outfit in the requested ${illustration ? 'illustration' : 'comic'} style; take appearance from character references.`;
             }
             if (ref.kind === 'previous') {
                 return `Reference image ${index + 1} is a recent Comic Forge output. Use it for continuity of character identity, clothing state, lighting, and environment. Render this continuity in the currently requested ${illustration ? 'illustration' : 'comic'} style. Do not copy the exact pose or composition unless the current ${illustration ? 'scene' : 'panel'} asks for it.`;

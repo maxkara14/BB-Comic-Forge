@@ -1,3 +1,4 @@
+import { normalizeFormat } from '../draft/formats.js';
 import {
     DRAFT_CONNECTION_MODES,
     IMAGE_API_TYPES,
@@ -64,6 +65,8 @@ export function normalizeImageConnectionProfiles(rawProfiles) {
                 imageSize: VALID_IMAGE_SIZES.includes(profile.imageSize) ? profile.imageSize : DEFAULT_SETTINGS.imageSize,
                 naisteraModel: String(profile.naisteraModel || DEFAULT_SETTINGS.naisteraModel),
                 naisteraAspectRatio,
+                ...(profile.promptFormat ? { promptFormat: normalizeFormat(profile.promptFormat) } : {}),
+                ...(typeof profile.converterId === 'string' ? { converterId: profile.converterId } : {}),
                 naisteraPreset: String(profile.naisteraPreset || DEFAULT_SETTINGS.naisteraPreset),
             });
         })

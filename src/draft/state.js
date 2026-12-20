@@ -1,3 +1,4 @@
+import { normalizeFormat } from './formats.js';
 import { DRAFT_SYNC_FIELDS, DRAFT_SYNC_SELECTORS, MAX_PANELS } from '../core/constants.js';
 import { clampInt } from '../core/numbers.js';
 import { uniqueStrings } from '../core/strings.js';
@@ -99,6 +100,8 @@ export function createDraftStateController(dependencies) {
             scene: valueOf(root, '#bbcf-draft-scene'),
             promptFormat: valueOf(root, '#bbcf-draft-format') || 'text',
             styleTags: valueOf(root, '#bbcf-draft-style-tags'),
+            converterId: valueOf(root, '#bbcf-draft-converter') || 'plain',
+            tagBundle: root.comicTags,
             panelTags: valueOf(root, '#bbcf-draft-panel-tags'),
             characterLock: valueOf(root, '#bbcf-draft-lock'),
             panelNotes: valueOf(root, '#bbcf-draft-notes'),
@@ -124,7 +127,9 @@ export function createDraftStateController(dependencies) {
             layout: getLayoutPresetById(synced('layout'), settings) ? synced('layout') : settings.layout,
             stylePreset: getStylePresetById(synced('stylePreset'), settings) ? synced('stylePreset') : settings.stylePreset,
             scene: String(raw.scene || ''),
-            promptFormat: synced('promptFormat') === 'danbooru' ? 'danbooru' : 'text',
+            promptFormat: normalizeFormat(raw.promptFormat ?? synced('promptFormat')),
+            converterId: raw.converterId || settings.converterId || 'plain',
+            tagBundle: raw.tagBundle,
             styleTags: String(synced('styleTags') || ''),
             panelTags: String(raw.panelTags || ''),
             characterLock: String(synced('characterLock') ?? settings.characterLock ?? ''),
@@ -151,6 +156,8 @@ export function createDraftStateController(dependencies) {
         setValueSilent(root, '#bbcf-draft-format', draft.promptFormat || 'text');
         setValueSilent(root, '#bbcf-draft-style-tags', draft.styleTags || '');
         root.tagEditors?.draft.refresh();
+        root.comicTags = draft.tagBundle;
+        setValueSilent(root, '#bbcf-draft-converter', draft.converterId || 'plain');
         setValueSilent(root, '#bbcf-draft-panel-tags', draft.panelTags || '');
         setValueSilent(root, '#bbcf-draft-lock', draft.characterLock || '');
         setValueSilent(root, '#bbcf-draft-notes', draft.panelNotes || '');
@@ -179,7 +186,9 @@ export function createDraftStateController(dependencies) {
             layout: draft.layout || settings.layout,
             stylePreset: draft.stylePreset || settings.stylePreset,
             scene: String(draft.scene || ''),
-            promptFormat: draft.promptFormat === 'danbooru' ? 'danbooru' : 'text',
+            promptFormat: normalizeFormat(draft.promptFormat),
+            converterId: draft.converterId || settings.converterId || 'plain',
+            tagBundle: draft.tagBundle,
             styleTags: String(draft.styleTags || ''),
             panelTags: String(draft.panelTags || ''),
             characterLock: String(draft.characterLock || ''),

@@ -16,16 +16,16 @@ async function harness() {
         if (module.status === 'linked') await module.evaluate();
         return module.namespace;
     }
-    return { ai: await load('draft/ai.js'), planner: await load('comic/planner.js'), syntax: await load('comic/syntax.js'), prompts: await load('draft/prompts.js') };
+    return { converter: await load('draft/converter.js'), ai: await load('draft/ai.js'), planner: await load('comic/planner.js'), syntax: await load('comic/syntax.js'), prompts: await load('draft/prompts.js') };
 }
 
 const settings = { panelCount: 2, layout: 'custom', imageSize: '2K', draftConnectionMode: 'openai-chat', draftEndpoint: 'https://example.invalid/v1', draftApiKey: 'test', draftModel: 'test' };
 const planningContext = { settings, recentContext: '', referenceLock: 'Appearance notes', wardrobeLock: 'Outfit notes', resolveStylePreset: () => ({ prompt: 'Detailed ink drawing.' }), resolveLayoutPreset: () => ({ pattern: ['1:1', '3:4'], singleAspect: '3:4' }), resolveLayoutIntent: () => 'Borderless panels with readable composition' };
 
-test('Danbooru generates one editable tag line per comic panel, preserves speaker and rejects incomplete AI output', async () => {
-    const { ai, planner } = await harness();
+test('Comic conversion is separate, keeps panel order and dialogue and rejects incomplete output', async () => {
+    const { ai, planner, converter } = await harness();
     const original = { promptFormat: 'danbooru', styleTags: 'manga', panelCount: 2, layout: 'custom', scene: 'Сцена' };
-    const reply = { scene: 'Сцена', panel_notes: ['Начало', 'Конец'], panel_tags: ['rain, solo', 'smile, sky'],
+    const reply = { scene: 'Сцена', panel_notes: ['Начало', 'Конец'],
         bubbles: [{ panel: 2, speaker: 'Лев', text: 'Привет!' }], sfx: [], inserts: [] };
     const chat = [];
     const root = { isConnected: true, querySelector: () => null };
@@ -33,27 +33,79 @@ test('Danbooru generates one editable tag line per comic panel, preserves speake
         getContext: () => ({ chat }), getSettings: () => settings, getSavedDraftProfileKey: () => 'A', readDraftFromModal: () => original,
         substituteParams: () => '', collectRecentChat: () => 'story',
         fetchJson: async (_url, init) => {
-            assert.match(init.body, /panel_tags/);
-            assert.match(init.body, /scene, character_lock and panel_notes in English/);
-            assert.match(init.body, /dialogue in Russian/);
+            assert.doesNotMatch(init.body, /panel_tags/);
+            assert.match(init.body, /story/);
             return { choices: [{ message: { content: JSON.stringify(reply) } }] };
         },
     });
     const options = { autoDefaults: original, throwErrors: true };
     const draft = await controller.fillDraftFromAi(root, options);
-    assert.equal(draft.panelTags, 'rain, solo\nsmile, sky');
+    assert.equal(draft.panelTags, undefined);
+    const frames = ['rain, solo', 'smile, sky'].map(environment => ({ style: 'manga', characters: [], environment, composition: '' }));
+    assert.match(converter.conversionPrompt(draft, settings), /exactly 2 frames/);
+    const parsed = converter.parseGroups(JSON.stringify({ frames }), 2);
+    Object.assign(draft, converter.groupFields({ frames: parsed }, false));
+    assert.equal(draft.panelTags, 'manga, rain, solo\nmanga, smile, sky');
     const panels = planner.createPanelPlans(draft, planningContext);
     assert.match(panels[0].prompt, /rain, solo/);
     assert.doesNotMatch(panels[0].prompt, /smile|Привет|Сцена/);
     assert.match(panels[1].prompt, /speaker Лев: Привет!/);
     const page = planner.createSinglePagePanel(draft, panels, planningContext);
-    assert.match(page.prompt, /manga, comic, multiple panels/);
-    assert.match(page.prompt, /Panel 1: rain, solo[\s\S]*Panel 2: smile, sky/);
+    assert.match(page.prompt, /comic, multiple panels/);
+    assert.match(page.prompt, /Panel 1: manga, rain, solo[\s\S]*Panel 2: manga, smile, sky/);
     const lastNote = reply.panel_notes.pop();
     await assert.rejects(controller.fillDraftFromAi(root, options), /описаний панелей: 2/);
     reply.panel_notes.push(lastNote);
-    reply.panel_tags.pop();
-    await assert.rejects(controller.fillDraftFromAi(root, options), /тегов для каждой панели/);
+    frames.pop();
+    assert.throws(() => converter.parseGroups(JSON.stringify({ frames }), 2), /неполные группы/);
+    draft.promptFormat = 'tags';
+    const strict = planner.createPanelPlans(draft, planningContext);
+    const single = planner.createSinglePagePanel(draft, strict, planningContext);
+    for (const plan of [...strict, single]) {
+        assert.equal(plan.strictTags, true);
+        assert.doesNotMatch(plan.prompt, /Привет|Panel|Начало|Конец|notes|Сцена|bubble/);
+    }
+    assert.match(single.prompt, /rain, solo.*smile, sky/);
+});
+
+test('Converter expands only opted-in macros once and only includes active text descriptions', async () => {
+    const { converter } = await harness();
+    const prefs = {
+        wardrobeEnabled: true, wardrobeSendDescription: true,
+        wardrobeAssignments: { char: { mode: 'full', full: 'dress' } },
+        wardrobeItems: [{ id: 'dress', name: 'Silk', description: 'gold embroidery', path: 'PRIVATE_PATH' },
+            { id: 'unused', description: 'PRIVATE_UNUSED' }],
+        references: [{ enabled: false, description: 'PRIVATE_REF' }, { enabled: true, description: 'blue eyes', path: 'PRIVATE_PHOTO' }],
+        styleReferences: [{ enabled: true, description: 'watercolor' }],
+        converters: [{ id: 'own', label: 'Minimal', prompt: 'Only {{scene}}' }],
+        apiKey: 'PRIVATE_KEY',
+    };
+    const draft = { scene: 'Torn sleeve {{references}}', characterLock: 'elf', styleTags: 'ink', bubbles: 'PRIVATE_LINE' };
+    const full = converter.conversionPrompt(draft, prefs);
+    for (const detail of ['Torn sleeve {{references}}', 'gold embroidery', 'blue eyes', 'watercolor', 'elf']) assert.ok(full.includes(detail));
+    assert.doesNotMatch(full, /PRIVATE/);
+    prefs.wardrobeSendDescription = false;
+    assert.doesNotMatch(converter.conversionPrompt(draft, prefs), /gold embroidery/);
+    const limited = converter.conversionPrompt({ ...draft, converterId: 'own' }, prefs);
+    assert.match(limited, /^Only Torn sleeve {{references}}/);
+    assert.doesNotMatch(limited, /blue eyes|watercolor|ink|elf|PRIVATE/);
+});
+
+test('Grouped tags preserve weights and cast order, changes invalidate only the supplied inputs', async () => {
+    const { converter } = await harness();
+    const actor = { name: 'Elina', appearance: '{silver hair}', outfit: '(shirt:1.2)', action: '[walking]' };
+    const frame = { style: 'ink', characters: [actor, { ...actor, name: 'Mira', appearance: 'red_hair' }],
+        environment: 'rain', composition: 'wide shot' };
+    const frames = converter.parseGroups(JSON.stringify({ frames: [frame] }), 1);
+    const draft = { scene: 'Rain', converterId: 'plain' };
+    const bundle = { frames, source: converter.tagSource(draft, settings) };
+    Object.assign(draft, converter.groupFields(bundle, true));
+    assert.equal(draft.sceneTags, 'ink, {silver hair}, (shirt:1.2), [walking], red_hair, (shirt:1.2), [walking], rain, wide shot');
+    assert.equal(converter.tagState({ ...draft, bubbles: 'hello' }, settings), 'ready');
+    for (const update of [{ scene: 'Snow' }, { converterId: 'numeric' }, { characterLock: 'elf' }, { styleTags: 'ink' }]) {
+        assert.equal(converter.tagState({ ...draft, ...update }, settings), 'stale');
+    }
+    assert.throws(() => converter.parseGroups(JSON.stringify({ frames: [{ ...frame, characters: [{}] }] }), 1), /неполные/);
 });
 
 test('AI JSON reaches editor and both render modes with neutral chibi inserts and supplied languages', async () => {

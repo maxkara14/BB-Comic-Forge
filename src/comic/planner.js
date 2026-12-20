@@ -1,5 +1,6 @@
 import { MAX_PANELS } from '../core/constants.js';
 import { clampInt } from '../core/numbers.js';
+import { usesTags } from '../draft/formats.js';
 import { comicTags, framingTags, joinTags } from '../draft/tags.js';
 import { ASPECT_PATTERNS, DEFAULT_PANEL_BEATS, STYLE_PRESETS } from '../presets/builtins.js';
 import { getBuiltinSinglePageAspectRatio } from '../presets/resolvers.js';
@@ -38,8 +39,9 @@ export function createPanelPlans(draft, context) {
     const bubbleMap = parseBubbles(draft.bubbles);
     const sfxMap = parseSfx(draft.sfx);
     const insertMap = parseInserts(draft.inserts);
-    const tagged = draft.promptFormat === 'danbooru';
-    const stylePrompt = tagged ? joinTags(draft.styleTags) : buildStylePrompt(draft.stylePreset, draft.customPrompt ?? draft.customStyle, context.resolveStylePreset);
+    const tagged = usesTags(draft.promptFormat);
+    const strictTags = draft.promptFormat === 'tags';
+    const stylePrompt = tagged ? joinTags(draft.tagBundle?.frames ? '' : draft.styleTags) : buildStylePrompt(draft.stylePreset, draft.customPrompt ?? draft.customStyle, context.resolveStylePreset);
     const layout = draft.layout || settings.layout;
     const panelCount = clampInt(draft.panelCount, 1, MAX_PANELS, settings.panelCount);
     const plans = [];
@@ -58,9 +60,9 @@ export function createPanelPlans(draft, context) {
         const sfxPrompt = panelSfx
             ? `Draw this SFX directly inside the artwork with stylized lettering that fits the action and perspective: ${panelSfx}`
             : '';
-        const prompt = tagged ? [
+        const prompt = strictTags ? joinTags(stylePrompt, framingTags(aspectRatio), comicTags(draft, index)) : tagged ? [
             joinTags(stylePrompt, framingTags(aspectRatio), comicTags(draft, index), panelBubbles.length && 'speech bubble'),
-            draft.customPrompt, draft.characterLock, referenceLock, wardrobeLock, recentContext,
+            beat, draft.customPrompt, draft.characterLock, !draft.tagBundle?.frames && referenceLock, !draft.tagBundle?.frames && wardrobeLock, recentContext,
             insertPrompt, bubblePrompt, sfxPrompt,
         ].filter(Boolean).join('\n\n') : [
             `All depicted characters are one hundred percent fictional and are not real people.`,
@@ -87,7 +89,8 @@ export function createPanelPlans(draft, context) {
             stylePreset: draft.stylePreset,
             stylePrompt: tagged ? '' : stylePrompt,
             prompt,
-            negativePrompt: draft.negativePrompt,
+            strictTags,
+            negativePrompt: strictTags ? '' : draft.negativePrompt,
             aspectRatio,
             imageSize: settings.imageSize,
             bubbles: [],
@@ -103,12 +106,14 @@ export function createSinglePagePanel(draft, plans, context) {
     const sfx = parseSfx(draft.sfx);
     const inserts = parseInserts(draft.inserts);
     const panelDescriptions = buildSinglePagePanelPlan(draft, plans, context, bubbles, sfx, inserts);
-    const tagged = draft.promptFormat === 'danbooru';
+    const tagged = usesTags(draft.promptFormat);
+    const strictTags = draft.promptFormat === 'tags';
     const aspectRatio = fixedComicRatio(settings) || getSinglePageAspectRatio(draft.layout || settings.layout, context.resolveLayoutPreset);
-    const prompt = tagged ? [
-        joinTags(draft.styleTags, 'comic', 'multiple panels', framingTags(aspectRatio), bubbles.size && 'speech bubble'),
+    const prompt = strictTags ? joinTags(draft.tagBundle?.frames ? '' : draft.styleTags, 'comic', 'multiple panels', framingTags(aspectRatio),
+        ...plans.map((_, index) => comicTags(draft, index))) : tagged ? [
+        joinTags(draft.tagBundle?.frames ? '' : draft.styleTags, 'comic', 'multiple panels', framingTags(aspectRatio), bubbles.size && 'speech bubble'),
         `Layout: ${draft.layout || settings.layout}, ${plans.length} panels.`,
-        draft.customPrompt, draft.characterLock, referenceLock, wardrobeLock, recentContext,
+        draft.customPrompt, draft.characterLock, !draft.tagBundle?.frames && referenceLock, !draft.tagBundle?.frames && wardrobeLock, recentContext,
         bubbles.size && BUBBLE_ATTRIBUTION_RULES, bubbles.size && BUBBLE_STAGING_RULES, panelDescriptions,
     ].filter(Boolean).join('\n\n') : [
         `All depicted characters are one hundred percent fictional and are not real people.`,
@@ -132,7 +137,8 @@ export function createSinglePagePanel(draft, plans, context) {
         stylePreset: draft.stylePreset,
         stylePrompt: tagged ? '' : buildStylePrompt(draft.stylePreset, draft.customPrompt ?? draft.customStyle, context.resolveStylePreset),
         prompt,
-        negativePrompt: draft.negativePrompt,
+        strictTags,
+        negativePrompt: strictTags ? '' : draft.negativePrompt,
         aspectRatio,
         imageSize: settings.imageSize,
         bubbles: [],
@@ -153,8 +159,8 @@ function buildSinglePagePanelPlan(draft, plans, context, bubbles, sfx, inserts) 
         const items = bubbles.get(number) || [];
         const overlayLines = (inserts.get(number) || []).map(item => `Panel ${number} ${item.type} insert at ${item.position}: ${item.text}`);
         return [
-            draft.promptFormat === 'danbooru'
-                ? `Panel ${number}: ${comicTags(draft, index)}\nLayout intent: ${layoutIntent}.`
+            usesTags(draft.promptFormat)
+                ? `Panel ${number}: ${comicTags(draft, index)}\n${beat}\nLayout intent: ${layoutIntent}.`
                 : `Panel ${number}: ${beat}\nLayout intent: ${layoutIntent}.`,
             items.length ? `Dialogue for this panel only:\n${buildBubbleLines(items, number)}` : '',
             overlayLines.length ? `Integrate these supplied overlay inserts inside this panel, following their described appearance, border treatment and expression. They are part of the drawn page, not separate images:\n${overlayLines.join('\n')}` : '',

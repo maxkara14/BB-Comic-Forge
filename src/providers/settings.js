@@ -186,6 +186,8 @@ export function createProviderSettingsController(dependencies) {
             naisteraModel: settings.naisteraModel,
             naisteraAspectRatio: settings.naisteraAspectRatio,
             naisteraPreset: settings.naisteraPreset,
+            promptFormat: settings.promptFormat,
+            converterId: settings.converterId,
         };
     }
 
@@ -205,9 +207,13 @@ export function createProviderSettingsController(dependencies) {
         settings.naisteraModel = profile.naisteraModel;
         settings.naisteraAspectRatio = profile.naisteraAspectRatio;
         settings.naisteraPreset = profile.naisteraPreset;
+        settings.promptFormat = profile.promptFormat ?? settings.promptFormat;
+        settings.converterId = profile.converterId ?? settings.converterId;
     }
 
     function setImageConnectionControls(root, settings) {
+        setSettingsControlValue(root, '#bbcf-format', settings.promptFormat);
+        setSettingsControlValue(root, '#bbcf-converter', settings.converterId);
         setSettingsControlValue(root, '#bbcf-api-type', settings.apiType);
         setSettingsControlValue(root, '#bbcf-endpoint', settings.endpoint);
         setSettingsControlValue(root, '#bbcf-api-key', settings.apiKey);

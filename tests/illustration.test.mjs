@@ -161,16 +161,16 @@ test('compatible illustrations send explicit dimensions for all ratios, classic 
     assert.throws(() => buildImageRequestOptions(classic, { illustration: true, aspectRatio: '3:4' }), /пропорции/);
 });
 
-test('Danbooru illustration has editable tags and model dialogue, does not submit scene prose or manual chat', async () => {
+test('Hybrid illustration reuses editable tags, scene and model dialogue without manual chat', async () => {
     const load = await harness();
     const { createAiDraftController } = await load('draft/ai.js');
     const { createIllustrationPlan } = await load('draft/illustration.js');
     const draft = { scene: 'Ручная сцена', promptFormat: 'danbooru', styleTags: 'manga, monochrome', framing: 'upper body',
         sourceMode: 'manual', dialogue: 'ai', aspectRatio: '3:4' };
-    const reply = { scene: 'Changed', scene_tags: 'rain, solo', character_lock: 'Mira: dark hair',
+    const reply = { scene: 'Updated scene', character_lock: 'Mira: dark hair',
         bubbles: [{ speaker: 'Мира', text: 'Привет!', type: 'speech', position: 'top-left' }] };
     const ctx = { async generateRaw({ prompt }) {
-        assert.match(prompt, /scene_tags/);
+        assert.doesNotMatch(prompt, /scene_tags/);
         assert.match(prompt, /scene and character_lock in English/);
         assert.match(prompt, /lines in Russian/);
         assert.match(prompt, /upper body/);
@@ -178,7 +178,9 @@ test('Danbooru illustration has editable tags and model dialogue, does not submi
     } };
     const controller = createAiDraftController({ getSettings: () => settings, getContext: () => ctx, substituteParams: () => '', collectRecentChat: assert.fail });
     const fields = await controller.describeIllustration(draft, null);
-    assert.equal(fields.scene, draft.scene);
+    assert.equal(fields.scene, reply.scene);
+    assert.equal(fields.sceneTags, undefined);
+    fields.sceneTags = 'rain, solo';
     assert.equal(fields.characterLock, reply.character_lock);
     assert.equal(fields.bubbles, '1|speech|top-left|Мира|Привет!');
     const context = { settings, recentContext: 'PRIVATE', resolveStylePreset: assert.fail };
@@ -187,8 +189,10 @@ test('Danbooru illustration has editable tags and model dialogue, does not submi
     assert.match(plan.prompt, /speaker Мира: До встречи!/);
     assert.match(plan.prompt, /Character appearance: Mira: dark hair/);
     assert.doesNotMatch(plan.prompt, /PRIVATE|Привет!|Ручная сцена|No lettering/);
-    reply.scene_tags = '';
-    await assert.rejects(controller.describeIllustration(draft, null), /теги сцены/);
+    assert.match(plan.prompt, /Updated scene/);
+    const strict = createIllustrationPlan({ ...draft, ...fields, promptFormat: 'tags', negativePrompt: 'SECRET' }, context);
+    assert.equal(strict.prompt, 'manga, monochrome, rain, solo, upper body, portrait orientation');
+    assert.equal(strict.negativePrompt, '');
     delete ctx.generateRaw;
     ctx.generateQuietPrompt = assert.fail;
     await assert.rejects(controller.describeIllustration(draft, null), /generateRaw/);

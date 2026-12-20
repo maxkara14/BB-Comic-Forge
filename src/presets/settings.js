@@ -602,7 +602,7 @@ export function createPresetSettingsController(dependencies) {
             getSettings, saveSettings, initial: tags?.value, onSaved: refreshStyles,
             apply: async value => {
                 if (!canApply()) return;
-                format.value = 'danbooru';
+                if (format.value === 'text') format.value = 'danbooru';
                 tags.value = value;
                 for (const control of [format, tags]) {
                     control.dispatchEvent(new Event('input', { bubbles: true }));

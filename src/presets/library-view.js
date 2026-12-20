@@ -1,3 +1,4 @@
+import { formatLabel, usesTags } from '../draft/formats.js';
 // The library keeps preset discovery separate from the generation form so the primary workflow stays compact.
 import { escapeHtml } from '../ui/html.js';
 import { getLayoutPresetById, getStylePresetById } from './resolvers.js';
@@ -57,7 +58,7 @@ export function buildPresetLibraryCardsHtml(settings, { filter = 'all', query = 
                 <div class="bbcf-preset-library-card-head">
                     <span class="bbcf-preset-card-icon"><i class="fa-solid fa-image"></i></span>
                     <span class="bbcf-preset-library-card-title"><strong>${escapeHtml(p.label)}</strong>
-                        <small>${escapeHtml(p.aspectRatio)} · ${p.promptFormat === 'danbooru' ? 'Danbooru' : 'Текст'}</small>
+                        <small>${escapeHtml(p.aspectRatio)} · ${formatLabel(p.promptFormat)}</small>
                     </span>
                 </div>
                 <p>${escapeHtml(p.styleTags || getStylePresetById(p.stylePreset, settings)?.label || '')}</p>
@@ -94,13 +95,13 @@ export function buildPresetDetailsHtml(settings, preset) {
             <div class="bbcf-preset-details-grid">
                 <span><small>Режим</small><b>${escapeHtml(modeLabel(preset.generationMode))}</b></span>
                 <span><small>Панели</small><b>${escapeHtml(panelLabel(preset.panelCount))}</b></span>
-                <span><small>Стиль</small><b>${preset.promptFormat === 'danbooru' ? 'Danbooru' : escapeHtml(style?.label || 'Не найден')}</b></span>
+                <span><small>Стиль</small><b>${usesTags(preset.promptFormat) ? formatLabel(preset.promptFormat) : escapeHtml(style?.label || 'Не найден')}</b></span>
                 <span><small>Макет</small><b>${escapeHtml(layout?.label || layout?.id || 'Не найден')}</b></span>
             </div>
             ${recommendation ? `<p class="bbcf-preset-recommendation"><b>Рекомендация:</b> ${escapeHtml(recommendation)}</p>` : ''}
             ${detailsSection('AI-черновик', preset.draftPrompt)}
             ${detailsSection('Дополнительные инструкции', preset.customPrompt)}
-            ${preset.promptFormat === 'danbooru' ? detailsSection('Danbooru · NAI', preset.styleTags || 'Без тегов стиля') : ''}
+            ${usesTags(preset.promptFormat) ? detailsSection(formatLabel(preset.promptFormat), preset.styleTags || 'Без тегов стиля') : ''}
             ${detailsSection('Negative prompt', preset.negativePrompt)}
         </div>
     `;
@@ -111,7 +112,7 @@ function buildPresetCardHtml(settings, preset) {
     const layout = getLayoutPresetById(preset.layout, settings);
     const imported = Boolean(preset.importedAt);
     const active = settings.activeDraftPromptPresetId === preset.id;
-    const description = preset.description || (preset.promptFormat === 'danbooru' ? preset.styleTags || 'Danbooru' : style?.label || 'Сохранённый стиль');
+    const description = preset.description || (usesTags(preset.promptFormat) ? preset.styleTags || 'Danbooru' : style?.label || 'Сохранённый стиль');
     const tags = (preset.tags || []).slice(0, 4);
     const model = preset.recommendations?.model;
     return `
@@ -130,7 +131,7 @@ function buildPresetCardHtml(settings, preset) {
                 ${model ? `<span><i class="fa-solid fa-microchip"></i> ${escapeHtml(model)}</span>` : ''}
             </div>
             <div class="bbcf-preset-card-meta">
-                <span>${preset.promptFormat === 'danbooru' ? 'NAI' : 'Текст'} · ${escapeHtml(layout?.label || layout?.id || 'Макет')}</span>
+                <span>${formatLabel(preset.promptFormat)} · ${escapeHtml(layout?.label || layout?.id || 'Макет')}</span>
                 <span><i class="fa-solid fa-table-cells-large"></i> ${escapeHtml(panelLabel(preset.panelCount))}</span>
                 <span><i class="fa-solid fa-bolt"></i> ${preset.generationMode === 'single' ? 'Экономно' : 'По панелям'}</span>
             </div>

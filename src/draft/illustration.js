@@ -4,7 +4,8 @@ import { CLASSIC_SIZES, COMPATIBLE_SIZES, getImageParameterMode, GROK_ASPECT_RAT
 import { DEFAULT_ART_INSTRUCTION, DEFAULT_NEGATIVE_PROMPT } from '../settings/defaults.js';
 import { buildModelDialogue } from '../comic/planner.js';
 import { parseBubbles } from '../comic/syntax.js';
-import { framingTags, joinTags, TAG_INSTRUCTION } from './tags.js';
+import { normalizeFormat, usesTags } from './formats.js';
+import { framingTags, joinTags } from './tags.js';
 import { stripHtml } from '../ui/html.js';
 
 export function canIllustrate(message) {
@@ -66,7 +67,9 @@ export function illustrationDraft(settings, saved, source, sourceMode = source ?
         generationMode: 'illustration',
         sourceMode,
         presetId: saved?.presetId || 'base',
-        promptFormat: saved?.promptFormat === 'danbooru' ? 'danbooru' : 'text',
+        promptFormat: normalizeFormat(saved?.promptFormat ?? settings.promptFormat),
+        converterId: saved?.converterId || settings.converterId || 'plain',
+        tagBundle: same ? saved?.tagBundle : undefined,
         draftPrompt: illustrationInstruction(saved?.draftPrompt, illustrationInstruction(settings.illustrationPrompt)),
         framing: saved?.framing || '',
         styleTags: saved?.styleTags ?? '',
@@ -88,7 +91,6 @@ export function illustrationDraft(settings, saved, source, sourceMode = source ?
 
 export function buildIllustrationDraftPrompt(draft, source, { recentChat, userPersona, characterContext }) {
     const manual = draft.sourceMode === 'manual';
-    const tagged = draft.promptFormat === 'danbooru';
     const values = {
         recent_chat: manual ? '' : recentChat,
         selected_message: !manual && source ? JSON.stringify({ name: source.name, text: source.text }) : '',
@@ -103,12 +105,7 @@ export function buildIllustrationDraftPrompt(draft, source, { recentChat, userPe
         framing: draft.framing || 'Choose a framing that fits the moment.',
         aspect_ratio: draft.aspectRatio,
         panel_count: '1',
-        format_rules: tagged ? [
-            'Add "scene_tags" as a single string to the JSON. ' + TAG_INSTRUCTION,
-            draft.scene && !draft.instruction && 'Keep the supplied scene unchanged. Describe this exact scene in scene_tags.',
-            draft.styleTags && 'Style: ' + draft.styleTags,
-            draft.instruction && draft.sceneTags && 'Current scene tags: ' + draft.sceneTags,
-        ].filter(Boolean).join('\n') : 'Use prose for the shot description.',
+        format_rules: 'Use prose for the shot description.',
         dialogue_rules: draft.dialogue === 'ai' ? [
             'Add "bubbles": [{"type":"speech","position":"top-left","speaker":"Latin-transliterated name","text":"Русская реплика"}] to the JSON.',
             'Write brief speech or thought lines in Russian only for this moment. Translate faithfully. Use [] when no line is supported. Never print speaker metadata on the image.',
@@ -125,9 +122,10 @@ export function buildIllustrationDraftPrompt(draft, source, { recentChat, userPe
 
 export function createIllustrationPlan(draft, context) {
     const { settings, referenceLock, wardrobeLock, recentContext, resolveStylePreset } = context;
-    const tagged = draft.promptFormat === 'danbooru';
+    const tagged = usesTags(draft.promptFormat);
+    const strictTags = draft.promptFormat === 'tags';
     const dialogue = buildModelDialogue([...parseBubbles(draft.bubbles).values()].flat());
-    if (tagged && !draft.sceneTags?.trim()) throw new Error('Введи теги сцены или собери AI-черновик.');
+    if (tagged && !draft.sceneTags?.trim()) throw new Error('Введи теги сцены или нажми «Собрать теги».');
     return {
         illustration: true,
         number: 1,
@@ -135,16 +133,18 @@ export function createIllustrationPlan(draft, context) {
         aspectRatio: draft.aspectRatio,
         imageSize: settings.imageSize,
         stylePrompt: tagged ? '' : resolveStylePreset(draft.stylePreset)?.prompt || '',
-        prompt: [
-            tagged ? joinTags(draft.styleTags, draft.sceneTags, draft.framing, framingTags(draft.aspectRatio), dialogue && 'speech bubble')
+        strictTags,
+        prompt: strictTags ? joinTags(draft.tagBundle?.frames ? '' : draft.styleTags, draft.sceneTags, draft.framing, framingTags(draft.aspectRatio)) : [
+            tagged ? joinTags(draft.tagBundle?.frames ? '' : draft.styleTags, draft.sceneTags, draft.framing, framingTags(draft.aspectRatio), dialogue && 'speech bubble')
                 : ['Create a single uninterrupted full-bleed illustration of one moment. No frames, gutters or split views.',
                     !dialogue && 'No lettering, captions or speech balloons.', draft.scene, draft.framing].filter(Boolean).join('\n'),
+            tagged && draft.scene,
             draft.instruction && 'Direction: ' + draft.instruction,
             draft.characterLock && 'Character appearance: ' + draft.characterLock,
-            referenceLock, wardrobeLock,
+            (!tagged || !draft.tagBundle?.frames) && referenceLock, (!tagged || !draft.tagBundle?.frames) && wardrobeLock,
             draft.sourceMode !== 'manual' && recentContext && 'Context for continuity only: ' + recentContext,
             dialogue,
         ].filter(Boolean).join('\n\n'),
-        negativePrompt: draft.negativePrompt,
+        negativePrompt: strictTags ? '' : draft.negativePrompt,
     };
 }

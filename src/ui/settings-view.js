@@ -1,3 +1,4 @@
+import { converterEditor, formatPicker } from './converter.js';
 import { MAX_CONCURRENCY, MAX_PANELS, MAX_PREVIOUS_CONTEXT_IMAGES } from '../core/constants.js';
 import { buildCatalogHtml, buildLayoutOptionsHtml, buildStyleOptionsHtml } from '../presets/view.js';
 import {
@@ -146,6 +147,7 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                         </div>
                         <button class="menu_button bbcf-check" type="button" id="bbcf-test-api"><i class="fa-solid fa-wifi"></i>Проверить подключение</button>
                         <small role="status" class="bbcf-check-note" data-check="image">Проверка доступа к списку моделей</small>
+                        ${formatPicker('', settings)}
                         <details class="bbcf-advanced bbcf-size-fold">
                             <summary><i class="fa-solid fa-crop-simple"></i>Параметры изображения<small data-size-label></small></summary>
                             <div class="bbcf-advanced-body">
@@ -299,6 +301,7 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                             ${illustrationPromptHint}
                         </div>
                     </details>
+                    ${converterEditor(settings)}
                     <div class="bbcf-row bbcf-draft-connection-row">
                         <label for="bbcf-draft-temperature">Температура</label>
                         <input id="bbcf-draft-temperature" class="text_pole" type="number" min="0" max="2" step="0.05" value="${settings.draftTemperature}">
@@ -438,14 +441,7 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                         ${buildCatalogHtml()}
                     </details>
                     <div class="bbcf-grid-2">
-                        <div class="bbcf-row">
-                            <label for="bbcf-format">Комикс · промпт</label>
-                            <select class="text_pole" id="bbcf-format">
-                                ${option('text', settings.promptFormat, 'Обычный текст')}
-                                ${option('danbooru', settings.promptFormat, 'Danbooru · NAI')}
-                            </select>
-                        </div>
-                        <div class="bbcf-row"><label for="bbcf-style-tags">Теги стиля NAI</label>
+                        <div class="bbcf-row"><label for="bbcf-style-tags">Теги стиля</label>
                             <input id="bbcf-style-tags" class="text_pole" value="${escapeHtml(settings.styleTags)}" placeholder="manga, monochrome">
                         </div>
                     </div>

@@ -8,7 +8,6 @@ import {
 } from '../comic/syntax.js';
 import { extractJsonObject } from './parser.js';
 import { buildIllustrationDraftPrompt } from './illustration.js';
-import { TAG_INSTRUCTION } from './tags.js';
 import { DEFAULT_DRAFT_PROMPT } from '../settings/defaults.js';
 import {
     draftApiHeaders,
@@ -52,7 +51,7 @@ export function createAiDraftController(dependencies) {
         }
         try {
             throwIfAborted(signal);
-            const prompt = buildDraftPrompt(root, autoDefaults) + (revision ? `\n\nRevise the current comic draft according to the user's request below. Use the chat context to select the requested moment, including a later part of the same message if requested. Preserve unaffected details and character continuity. Return the COMPLETE updated draft in the original JSON schema, not a patch. Use empty arrays for removed bubbles, inserts or SFX. The current editor fields below contain plain text and pipe-separated lines. Do not generate an image.\n\nCurrent draft:\n${JSON.stringify(original)}\n\nUser revision request:\n${revision}` : '');
+            const prompt = buildDraftPrompt(root, autoDefaults) + (revision ? `\n\nRevise the current comic draft according to the user's request below. Use the chat context to select the requested moment, including a later part of the same message if requested. Preserve unaffected details and character continuity. Return the COMPLETE updated draft in the original JSON schema, not a patch. Use empty arrays for removed bubbles, inserts or SFX. The current editor fields below contain plain text and pipe-separated lines. Do not generate an image.\n\nCurrent draft:\n${JSON.stringify({ ...original, tagBundle: undefined, panelTags: undefined })}\n\nUser revision request:\n${revision}` : '');
             const raw = await runCancellableDraftPrompt(prompt, signal);
             throwIfAborted(signal);
             if (target && !target(getContext())) throw createCancellationError();
@@ -69,13 +68,7 @@ export function createAiDraftController(dependencies) {
             if (!root.isConnected || scope !== getSavedDraftProfileKey() || chat !== getContext().chat) throw createCancellationError();
             if (JSON.stringify(readDraftFromModal(root)) !== JSON.stringify(original)) throw new Error('Черновик изменён во время запроса. Ответ не применён; ваши правки сохранены.');
             const fields = getAiDraftFields(draft);
-            if ((autoDefaults ?? original).promptFormat === 'danbooru') {
-                if (!Array.isArray(draft.panel_tags) || draft.panel_tags.length !== count
-                    || draft.panel_tags.some(tags => typeof tags !== 'string' || !tags.trim())) {
-                    throw new Error('В ответе нет тегов для каждой панели. Прежний черновик сохранён.');
-                }
-                fields.panelTags = draft.panel_tags.map(tags => tags.replace(/[\r\n]+/g, ', ').trim()).join('\n');
-            } else if (original.panelTags) fields.panelTags = '';
+
             if (autoDefaults) return { ...autoDefaults, ...fields };
             const selectors = { ...DRAFT_SYNC_SELECTORS, title: '#bbcf-draft-title', scene: '#bbcf-draft-scene', panelTags: '#bbcf-draft-panel-tags' };
             for (const [field, value] of Object.entries(fields)) setValue(root, selectors[field], value);
@@ -122,16 +115,10 @@ export function createAiDraftController(dependencies) {
         if (typeof result?.scene !== 'string' || !result.scene.trim()) {
             throw new Error('AI не вернул описание кадра. Попробуй ещё раз или заполни его вручную.');
         }
-        const tagged = draft.promptFormat === 'danbooru';
         const dialogue = draft.dialogue === 'ai';
         const fields = { scene: result.scene.trim() };
         const characterLock = readCharacterLock(result);
         if (characterLock) fields.characterLock = characterLock;
-        if (tagged) {
-            if (typeof result.scene_tags !== 'string' || !result.scene_tags.trim()) throw new Error('AI не вернул теги сцены. Черновик сохранён без изменений.');
-            if (draft.scene?.trim() && !draft.instruction?.trim()) fields.scene = draft.scene;
-            fields.sceneTags = result.scene_tags.trim();
-        }
         if (dialogue) {
             if (!Array.isArray(result.bubbles) || result.bubbles.some(item => typeof item?.text !== 'string')) {
                 throw new Error('AI вернул неверный формат реплик. Черновик сохранён без изменений.');
@@ -167,7 +154,6 @@ export function createAiDraftController(dependencies) {
         const characterLock = autoDefaults?.characterLock ?? root.querySelector('#bbcf-draft-lock')?.value ?? settings.characterLock ?? '';
         const userPersona = resolveMacroText('{{persona}}') || 'No user persona description is available.';
         const characterContext = buildCharacterMacroContext() || 'No character card context is available.';
-        const draft = autoDefaults ?? readDraftFromModal(root);
         const prompt = String(settings.draftPrompt || DEFAULT_DRAFT_PROMPT)
             .replace('- Visual descriptions may be in English for better image generation.', '- Write scene, character_lock, panel_notes and visual descriptions in English.')
             .replaceAll('{{recent_chat}}', recentChat || 'No recent chat context is available.')
@@ -175,8 +161,7 @@ export function createAiDraftController(dependencies) {
             .replaceAll('{{user_persona}}', userPersona)
             .replaceAll('{{character_context}}', characterContext)
             .replaceAll('{{panel_count}}', String(panelCount));
-        if (draft.promptFormat !== 'danbooru') return prompt;
-        return prompt + `\n\nExtend the JSON with "panel_tags": an array of exactly ${panelCount} strings, one per panel in reading order. Write scene, character_lock and panel_notes in English. Write dialogue in Russian. For panel_tags: ${TAG_INSTRUCTION} Layout: ${draft.layout}. Style: ${draft.styleTags || ''}.`;
+        return prompt;
     }
 
     function buildCharacterMacroContext() {
@@ -424,5 +409,6 @@ export function createAiDraftController(dependencies) {
         describeIllustration,
         fillDraftFromAi,
         runDraftPrompt,
+        runCancellableDraftPrompt,
     };
 }

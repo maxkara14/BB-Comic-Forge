@@ -1,3 +1,6 @@
+import { tagSource } from '../draft/converter.js';
+import { formatPicker, groupEditor } from './converter.js';
+import { usesTags, formatLabel } from '../draft/formats.js';
 import { getIllustrationSource, illustrationDraft, illustrationRatios } from '../draft/illustration.js';
 import { buildStyleOptionsHtml } from '../presets/view.js';
 import { getWardrobeActiveEntries } from '../wardrobe/selectors.js';
@@ -9,9 +12,9 @@ import { setDisclosureExpanded } from './disclosure.js';
 import { renderTagEditor } from '../presets/tag-styles.js';
 
 export const illustrationPromptHint = `<small class="bbcf-hint">Контекст задают {{recent_chat}}, {{selected_message}}, {{character_lock}}, {{user_persona}} и {{character_context}}. Без макросов используется прежний полный контекст. В ручном режиме текст чата исключён.</small>
-    <small class="bbcf-hint">{{format_rules}} добавляет правила Danbooru, {{dialogue_rules}} учитывает режим реплик. Оставь их для переключения формата и текста.</small>`;
+    <small class="bbcf-hint">{{format_rules}} задаёт описание кадра, {{dialogue_rules}} учитывает режим реплик. Оставь их для переключения формата и текста.</small>`;
 
-export function renderIllustrationForm() {
+export function renderIllustrationForm(settings = {}) {
     return `
     <form class="bbcf-form bbcf-hidden" id="bbcf-illustration-form">
         <div class="bbcf-form-content">
@@ -19,6 +22,7 @@ export function renderIllustrationForm() {
                 <div class="bbcf-field"><label for="bbcf-art-source">Источник</label><select class="text_pole" id="bbcf-art-source"></select></div>
                 <div class="bbcf-field"><label for="bbcf-art-preset">Пресет иллюстрации</label><select class="text_pole" id="bbcf-art-preset" name="presetId"></select></div>
             </div>
+            ${formatPicker('art', settings)}
             <section class="bbcf-moment bbcf-art-row">
                 <strong id="bbcf-moment-name"></strong>
                 <button class="menu_button" type="button" id="bbcf-art-resume">Продолжить черновик</button>
@@ -53,12 +57,8 @@ export function renderIllustrationForm() {
                 <div class="bbcf-art-mini" aria-hidden="true"><span></span></div>
             </div>
             <small class="bbcf-hint" id="bbcf-art-size"></small>
-            <div class="bbcf-field" data-art-tags>
-                <label for="bbcf-art-tags">Теги сцены · Danbooru</label>
-                <textarea class="text_pole" id="bbcf-art-tags" name="sceneTags" rows="2" placeholder="solo, looking back, train station, rain"></textarea>
-                <small class="bbcf-hint" id="bbcf-art-tags-note">При генерации используются эти теги. После правок сцены обнови их через AI или вручную.</small>
-                ${renderTagEditor('art')}
-            </div>
+            <details class="bbcf-advanced" data-art-tags><summary><i class="fa-solid fa-palette"></i><span>Стиль в тегах</span></summary>${renderTagEditor('art')}</details>
+            ${groupEditor(true)}
             <div class="bbcf-art-sections">
             <details class="bbcf-advanced" id="bbcf-art-dialogue">
                 <summary><i class="fa-regular fa-comment"></i> Реплики <small id="bbcf-art-lines"></small></summary>
@@ -81,7 +81,6 @@ export function renderIllustrationForm() {
                         ${illustrationPromptHint}
                     </div>
                     <div class="bbcf-grid-2">
-                        <div class="bbcf-field"><label for="bbcf-art-format">Формат промпта</label><select id="bbcf-art-format" class="text_pole" name="promptFormat"><option value="text">Обычный текст</option><option value="danbooru">Danbooru · NAI</option></select></div>
                         <div class="bbcf-field" data-art-text><label for="bbcf-art-style">Стиль</label><select class="text_pole" id="bbcf-art-style" name="stylePreset"></select></div>
                     </div>
                     <div class="bbcf-field"><label for="bbcf-art-negative">Негативный промпт</label><textarea class="text_pole" rows="2" name="negativePrompt" id="bbcf-art-negative"></textarea></div>
@@ -94,7 +93,7 @@ export function renderIllustrationForm() {
                 </div>
             </details>
             <details class="bbcf-advanced">
-                <summary><i class="fa-solid fa-user"></i> Персонажи и отправка <small id="bbcf-art-cast"></small></summary>
+                <summary><i class="fa-solid fa-user"></i> Персонажи и гардероб <small id="bbcf-art-cast"></small></summary>
                 <div class="bbcf-advanced-body">
                     <div class="bbcf-art-row">
                         <span class="bbcf-hint" id="bbcf-art-refs"></span>
@@ -151,6 +150,8 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     find('clear').addEventListener('click', () => {
         if (busy || scope !== getScope() || !contentFields.some(key => fields[key].value.trim())) return;
         undo = Object.fromEntries(contentFields.map(key => [key, fields[key].value]));
+        undo.tagBundle = base.tagBundle;
+        base.tagBundle = undefined;
         for (const key of contentFields) fields[key].value = '';
         find('undo').hidden = false;
         showRevision(false);
@@ -158,7 +159,8 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     });
     find('undo').addEventListener('click', () => {
         if (!undo || busy || scope !== getScope()) return;
-        for (const [key, value] of Object.entries(undo)) fields[key].value = value;
+        base.tagBundle = undo.tagBundle;
+        for (const key of contentFields) fields[key].value = undo[key];
         discardUndo();
         changed();
     });
@@ -212,7 +214,9 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         const match = source && saved?.sourceKey === source.key;
         const previous = restore || match ? saved : saved && { ...artRecipe(saved), presetId: saved.presetId, insertMode: saved.insertMode };
         if (previous && !restore && !match && previous.presetId === 'base') previous.draftPrompt = settings.illustrationPrompt;
+        if (previous && !restore && !match) previous.promptFormat = settings.promptFormat;
         base = illustrationDraft(settings, previous, source, mode);
+        if (restore) base.tagBundle = saved.tagBundle;
         if (!source) base.sourceKey = mode;
         if (restore && !source) {
             base.scene = saved.scene || '';
@@ -222,6 +226,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
             base.bubbles = saved.bubbles || '';
             base.dialogue = saved.dialogue || 'manual';
         }
+        if (!base.tagBundle && base.sceneTags.trim()) base.tagBundle = { source: tagSource(base, settings), manual: true };
         resumeButton.classList.toggle('bbcf-hidden', !saved || !!match || restore);
         form.querySelector('#bbcf-moment-name').textContent = source ? source.name + ' · #' + source.id
             : mode === 'context' ? 'AI выберет момент из недавнего диалога' : 'Без текста чата';
@@ -318,14 +323,15 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
 
     function refreshFormat() {
         const settings = getSettings();
-        const tags = fields.promptFormat.value === 'danbooru';
+        const tags = usesTags(fields.promptFormat.value);
         form.querySelectorAll('[data-art-tags]').forEach(node => node.classList.toggle('bbcf-hidden', !tags));
         form.querySelector('[data-art-text]').classList.toggle('bbcf-hidden', tags);
-        find('format-label').textContent = tags ? 'Danbooru · NAI' : 'Текст';
+        find('format-label').textContent = formatLabel(fields.promptFormat.value);
         find('cast').textContent = fields.characterLock.value?.trim() ? 'Есть описание' : '';
         find('update').classList.toggle('bbcf-hidden', !settings.illustrationPresets.some(p => p.id === fields.presetId.value));
+        root.refreshArtGroups?.();
         const lines = fields.bubbles.value.split('\n').filter(line => line.trim()).length;
-        find('lines').textContent = lines ? 'Строк · ' + lines : fields.dialogue.value === 'ai' ? 'Подберёт AI' : 'Без текста';
+        find('lines').textContent = fields.promptFormat.value === 'tags' ? 'Не отправляются' : lines ? 'Строк · ' + lines : fields.dialogue.value === 'ai' ? 'Подберёт AI' : 'Без текста';
         const ratio = form.elements.aspectRatio.value;
         const pixels = ratio && illustrationPixels(settings, ratio);
         find('size').textContent = !ratio ? 'Этот размер недоступен для подключения. Выбери другой размер.'
@@ -365,10 +371,10 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     function updateBusy(value) {
         busy = value;
         origin.disabled = resumeButton.disabled = busy;
-        const tagged = fields.promptFormat.value === 'danbooru';
+        const tagged = usesTags(fields.promptFormat.value);
         const ready = Boolean(tagged ? fields.sceneTags.value.trim() : fields.scene.value.trim());
         const manual = origin.value === 'manual';
-        ai.textContent = busy && !revising ? 'Отменить' : tagged && !ready && fields.scene.value.trim() ? 'Собрать теги'
+        ai.textContent = busy && !revising ? 'Отменить'
             : manual ? 'Собрать с AI' : 'Черновик из чата';
         ai.disabled = busy ? revising : manual && !fields.scene.value.trim();
         for (const key of ['revise', 'apply', 'clear', 'undo', 'close']) find(key).disabled = busy;
@@ -390,7 +396,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         discardUndo();
         fields.scene.value = result.scene;
         if (result.characterLock) fields.characterLock.value = result.characterLock;
-        fields.sceneTags.value = result.sceneTags || '';
+
         if (typeof result.bubbles === 'string') {
             fields.bubbles.value = result.bubbles;
             if (result.bubbles) setDisclosureExpanded(find('dialogue'), true);
@@ -425,5 +431,12 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         applyPreset();
         changed();
     }
-    return { load, read, validateSource, applyScene, updateBusy, refreshReferences, refreshFormat, refreshSizes, choosePreset };
+    function setTags({ tagBundle, sceneTags }) {
+        base.tagBundle = tagBundle;
+        fields.sceneTags.value = sceneTags;
+        discardUndo();
+        changed();
+    }
+
+    return { load, read, setTags, validateSource, applyScene, updateBusy, refreshReferences, refreshFormat, refreshSizes, choosePreset };
 }

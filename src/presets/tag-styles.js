@@ -6,7 +6,7 @@ import { artPresets } from './illustration.js';
 // silently change an existing draft in another chat or a pending retry.
 export function tagStyles(settings) {
     const saved = (settings.tagStyles || []).filter(s => s?.id && typeof s.label === 'string' && typeof s.tags === 'string' && s.label && s.tags);
-    const presets = artPresets(settings).filter(p => p.promptFormat === 'danbooru' && p.styleTags);
+    const presets = artPresets(settings).filter(p => ['danbooru', 'tags'].includes(p.promptFormat) && p.styleTags);
     return [
         ...saved.map(s => ({ ...s, editable: true })),
         ...presets.map(p => ({ id: 'preset:' + p.id, label: p.label, tags: p.styleTags, editable: false })),

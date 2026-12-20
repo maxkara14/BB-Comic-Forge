@@ -36,14 +36,14 @@ export function renderWardrobeModalHtml({
     showSlots = true,
 }) {
     const ownerLabel = slot => settings.references?.find(ref => ref.id === slot.id)?.name?.trim()
-        || ({ char: 'Персонаж', user: 'Пользователь' })[slot.id] || slot.label;
+        || slot.label;
     return `
         <aside class="bbcf-wardrobe-closet" ${editingId ? 'inert' : ''}>
             <h4>Кого одеваем</h4>
-            <select class="text_pole bbcf-wardrobe-owner-select" aria-label="Персонаж">
+            <select class="text_pole bbcf-wardrobe-owner-select" aria-label="Владелец вещи">
                 ${REFERENCE_SLOTS.map(slot => option(slot.id, owner.id, ownerLabel(slot))).join('')}
             </select>
-            <div class="bbcf-wardrobe-tabs" role="group" aria-label="Персонаж">
+            <div class="bbcf-wardrobe-tabs" role="group" aria-label="Владелец вещи">
                 ${REFERENCE_SLOTS.map(slot => `<button type="button" class="${slot.id === owner.id ? 'active' : ''}" aria-pressed="${slot.id === owner.id}" data-bbcf-wardrobe-owner="${escapeHtml(slot.id)}">${escapeHtml(ownerLabel(slot))}</button>`).join('')}
             </div>
             <h4>Образ</h4>
@@ -167,7 +167,7 @@ function buildWardrobeEditorHtml(settings, ownerId, selectedCategory, editingId)
                     </select></div>
                     <div class="bbcf-field"><label for="bbcf-wardrobe-editor-target">Для кого</label>
                     <select class="text_pole" id="bbcf-wardrobe-editor-target">
-                        ${Object.entries(WARDROBE_TARGETS).map(([key, label]) => option(key, target, ({ char: 'Персонаж', user: 'Пользователь' })[key] || label)).join('')}
+                        ${Object.entries(WARDROBE_TARGETS).map(([key, label]) => option(key, target, label)).join('')}
                     </select></div>
                 </div>
                 <label for="bbcf-wardrobe-editor-description">Описание для изображения</label>

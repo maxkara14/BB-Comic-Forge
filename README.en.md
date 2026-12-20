@@ -108,9 +108,19 @@ Edit the illustration template under **Настройки черновика →
 | `{{character_lock}}`, `{{user_persona}}`, `{{character_context}}` | Appearance notes, user persona and the character card's name, description, personality and scenario. |
 | `{{current_scene}}`, `{{user_direction}}` | Current scene and revision instructions. |
 | `{{source_rule}}`, `{{framing}}`, `{{aspect_ratio}}` | Moment selection rule, framing and aspect ratio. `{{panel_count}}` is 1 for illustrations. |
-| `{{format_rules}}`, `{{dialogue_rules}}` | Format and dialogue instructions. Keep both macros so the model receives the rules for `scene_tags` and `bubbles` when enabled. |
+| `{{format_rules}}`, `{{dialogue_rules}}` | Shot description and dialogue rules. Tag conversion runs separately. |
 
-**Danbooru · NAI** works with any connection. Choose this format in **Настройки пресета**. AI prepares English tags for the illustration or each panel. Update tags manually or via AI after editing the scene. The image prompt uses those tags along with any reference, layout and dialogue instructions.
+### Prompt format and tag converter
+
+Choose a default format and converter under **Подключения → Изображения** and save the image profile. Override either in the Forge for a single draft.
+
+- **Текст** uses prose and dialogue.
+- **Danbooru** sends only tags in the prompt. Dialogue, sound effects, negative prompts and prose instructions stay in the editor. Reference images can still be attached. Use panel generation for precise separation. Single-page generation combines all panel tags.
+- **Гибридный** combines tags with prose and dialogue. Existing Danbooru drafts and presets open in this mode.
+
+Click **Собрать теги** or generate an image. If tags are missing, the Forge makes one separate text-model request for all panels. Edit the tag groups for style, appearance, clothing, action, environment and composition. Subsequent generations reuse the saved tags. After edits, choose **Обновить теги** to rebuild or **Оставить мои** to keep them.
+
+Edit the instructions under **Настройки черновика → Преобразование в теги**, click **Сохранить как…** and select the new preset. The Forge appends the JSON schema. The macros `{{scene}}`, `{{character_lock}}`, `{{panel_notes}}`, `{{framing}}` and `{{style_tags}}` supply draft fields. Built-in presets also pass descriptions of enabled references via `{{references}}` and equipped items via `{{wardrobe}}` when wardrobe descriptions are enabled. Remove a macro to omit that input. The conversion request excludes photos and chat history.
 
 Both editors share **Пресеты → Стили NAI**. Edit style tags directly in the current draft. To reuse a variation, enter a name and click **Сохранить как новый**. Use **Обновить** to update your own library style. Existing drafts keep their copy of the tags.
 

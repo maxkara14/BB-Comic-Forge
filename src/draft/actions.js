@@ -58,7 +58,8 @@ export function createDraftActionsController({ runAiDraft, cancelAiDraft, isBusy
             if (busy()) return;
             const values = Object.fromEntries(Object.entries(CONTENT_FIELDS).map(([field, selector]) => [field, root.querySelector(selector).value]));
             if (!Object.values(values).some(value => value.trim())) return;
-            state.undo = { scope: getScopeKey(), values, manualFields: getSavedDraft().manualFields || [] };
+            state.undo = { tags: root.comicTags, scope: getScopeKey(), values, manualFields: getSavedDraft().manualFields || [] };
+            root.comicTags = undefined;
             for (const selector of Object.values(CONTENT_FIELDS)) root.querySelector(selector).value = '';
             saveDraftFromModal(root, { manualFields: Object.keys(CONTENT_FIELDS) });
             refreshForgeWorkflowSummary(root);
@@ -69,6 +70,7 @@ export function createDraftActionsController({ runAiDraft, cancelAiDraft, isBusy
             if (busy() || !state.undo) return;
             if (state.undo.scope !== getScopeKey()) { resetUndo(); return; }
             for (const [field, selector] of Object.entries(CONTENT_FIELDS)) root.querySelector(selector).value = state.undo.values[field];
+            root.comicTags = state.undo.tags;
             const content = new Set(Object.keys(CONTENT_FIELDS));
             const manualFields = [...getSavedDraft().manualFields.filter(field => !content.has(field)), ...state.undo.manualFields.filter(field => content.has(field))];
             saveDraftFromModal(root, { replaceManualFields: manualFields });

@@ -147,6 +147,8 @@ export const DEFAULT_SETTINGS = {
     stylePreset: 'manhwa',
     customPrompt: '',
     promptFormat: 'text',
+    converterId: 'plain',
+    converters: [],
     styleTags: '',
     tagStyles: [],
     savedStyles: [],

@@ -37,6 +37,25 @@ function assertSafe(logs) {
 }
 
 for (const [apiType, mode] of [['gemini', 'generateContent'], ['openai-chat', 'chat/completions'], ['openai-images', 'edit'], ['grok', 'grok-edit'], ['naistera', 'reference_images']]) {
+    test(`${apiType} sends strict tags without reference prose, weights intact`, async () => {
+        const { api } = await harness('providers/image-generation.js');
+        const prompt = '{silver hair}, (wet shirt:1.3), [rain]';
+        const generate = api.createImageProviderGenerator({
+            getSettings: () => ({ ...settings, openaiImageMode: apiType === 'grok' ? 'grok' : 'compatible' }),
+            buildFullPrompt: assert.fail, buildReferenceInstruction: assert.fail,
+            fetchJson: async (_url, options) => {
+                const body = options.body instanceof FormData ? options.body : JSON.parse(options.body);
+                const submitted = apiType === 'gemini' ? body.contents[0].parts.at(-1).text
+                    : apiType === 'openai-chat' ? body.messages[0].content[0].text
+                        : body instanceof FormData ? body.get('prompt') : body.prompt;
+                assert.equal(submitted, prompt);
+                return response;
+            },
+        });
+        for (const refs of [[], references]) {
+            await generate(apiType === 'grok' ? 'openai-images' : apiType, { ...panel, strictTags: true, prompt }, refs);
+        }
+    });
     test(`${apiType} logs ordered reference roles matching the submitted images`, async () => {
         const { api, logs } = await harness('providers/image-generation.js');
         const calls = [];

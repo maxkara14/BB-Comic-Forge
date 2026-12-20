@@ -77,12 +77,15 @@ import { DEFAULT_SETTINGS } from './src/settings/defaults.js';
 import { normalizeBaseSettings } from './src/settings/normalize.js';
 import { hydrateScopedSettings, legacyProfileChoices, linkLegacyProfile, persistCharacterLockProfileValue, persistWardrobeProfile } from './src/settings/profiles.js';
 import { buildScopedProfileKey } from './src/settings/scope.js';
-import { isDisclosureExpanded, upgradeDisclosures } from './src/ui/disclosure.js';
+import { isDisclosureExpanded, setDisclosureExpanded, upgradeDisclosures } from './src/ui/disclosure.js';
 import { decodeJsonAttr, encodeJsonAttr, escapeHtml, stripHtml } from './src/ui/html.js';
 import { renderForgeHtml } from './src/ui/forge-view.js';
 import { bindTagEditor } from './src/presets/tag-styles.js';
 import { createIllustrationEditor } from './src/ui/illustration.js';
 import { canIllustrate, createIllustrationPlan, illustrationMessages } from './src/draft/illustration.js';
+import { bindFormat, bindGroups, syncFormat } from './src/ui/converter.js';
+import { conversionPrompt, groupFields, parseGroups, tagSource, tagState } from './src/draft/converter.js';
+import { usesTags, formatLabel } from './src/draft/formats.js';
 import { validateComicTags } from './src/draft/tags.js';
 import { bindCatalog } from './src/presets/view.js';
 import { bindConnections, bindPresetCreators, bindSettingsNavigation, updateSettingsDashboard } from './src/ui/settings-dashboard.js';
@@ -133,6 +136,7 @@ const {
     onWardrobeClose: () => {
         if (!state.modal?.isConnected) return;
         refreshForgeWorkflowSummary(state.modal);
+        if (state.editorKind === 'illustration') state.modal.refreshArtGroups?.();
         refreshActivePrompt(state.modal);
     },
     fetchJson,
@@ -246,6 +250,7 @@ const {
 
 const {
     describeIllustration,
+    runCancellableDraftPrompt,
     fillDraftFromAi,
     runDraftPrompt,
 } = createAiDraftController({
@@ -480,7 +485,7 @@ async function runAutoComicAfterMessage(rawMessageId, renderType, target) {
         if (!draft.scene.trim()) throw new Error('AI-черновик не заполнил сцену.');
         state.generating = false;
         finishGenerationSession(controller);
-        const result = await handleGenerateFromModal(root, false, job, { draft, editorSnapshot });
+        const result = await handleGenerateFromModal(root, 'image', job, { draft, editorSnapshot, target });
         if (result?.completed && !result.failed && result === state.pendingComic && !result.insertion) {
             job.checkOwner();
             if (!target(SillyTavern.getContext())) {
@@ -613,7 +618,7 @@ function getSettingsDashboardState(settings = getSettings()) {
         draftReady,
         draftTitle: draftProfile?.label || (settings.draftConnectionMode === 'sillytavern' ? getDraftTavernProfileLabel(settings.draftTavernProfileId) || 'SillyTavern' : settings.draftModel || 'Черновик'),
         recipeMeta: [
-            activeDraft.promptFormat === 'danbooru' ? 'Danbooru' : style?.label,
+            usesTags(activeDraft.promptFormat) ? formatLabel(activeDraft.promptFormat) : style?.label,
             layout?.label || activeDraft.layout,
             `${activeDraft.panelCount} пан.`,
             activeDraft.generationMode === 'single' ? 'экономно' : 'по панелям',
@@ -629,6 +634,7 @@ function refreshSettingsDashboard(root = document.getElementById(SETTINGS_ID)) {
     const settings = getSettings();
     const dashboard = getSettingsDashboardState(settings);
     updateSettingsDashboard(root, settings, dashboard);
+    syncFormat(root, settings);
 }
 
 function createSettingsUi() {
@@ -702,6 +708,17 @@ function bindLegacyProfile(root) {
 function bindSettingsUi(root) {
     bindSettingsNavigation(root);
     bindConnections(root, getSettings);
+    bindFormat(root, { getSettings, saveSettings, apply(format, converter) {
+        const modal = state.modal;
+        if (!modal?.isConnected || state.generating) return toastr.info('Сначала открой черновик и заверши генерацию.', 'Comic Forge');
+        const prefix = state.editorKind === 'illustration' ? 'art' : 'draft';
+        for (const [key, value] of [['format', format], ['converter', converter]]) {
+            const field = modal.querySelector('#bbcf-' + prefix + '-' + key);
+            field.value = value;
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        openForgeModal();
+    } });
     bindLegacyProfile(root);
     bindImageModelPicker(root);
     root.querySelector('#bbcf-open-modal')?.addEventListener('click', openForgeModal);
@@ -788,7 +805,8 @@ function bindSettingsUi(root) {
     bindSettingInput(root, '#bbcf-previous-image-count', 'previousImageCount', 'int');
     bindSettingInput(root, '#bbcf-layout', 'layout', 'value', () => syncDefaultDraftField('layout'));
     bindSettingInput(root, '#bbcf-style-preset', 'stylePreset', 'value', () => syncDefaultDraftField('stylePreset'));
-    bindSettingInput(root, '#bbcf-format', 'promptFormat', 'value', () => syncDefaultDraftField('promptFormat'));
+    bindSettingInput(root, '#bbcf-format', 'promptFormat', 'value', () => refreshSettingsDashboard(root));
+    bindSettingInput(root, '#bbcf-converter', 'converterId', 'value', () => refreshSettingsDashboard(root));
     bindSettingInput(root, '#bbcf-style-tags', 'styleTags', 'value', () => syncDefaultDraftField('styleTags'));
     bindSettingInput(root, '#bbcf-custom-style', 'customPrompt', 'value', () => {
         syncDefaultDraftField('customPrompt');
@@ -937,6 +955,9 @@ function updateSelectOptions(select, html, value) {
 function updateFloatingButton() {
     if (state.modal?.isConnected) {
         draftActions.updateBusy(state.modal);
+        state.modal.querySelectorAll('[data-convert="convert"], [data-convert="keep"]').forEach(button => {
+            button.disabled = state.generating && !button.dataset.pending;
+        });
         state.modal.querySelectorAll('[data-bbcf-kind]').forEach(button => { button.disabled = state.generating; });
         state.modal.querySelectorAll('[data-bbcf-history-preview]').forEach(button => { button.disabled = state.generating; });
         if (state.editorKind === 'illustration') state.modal.artEditor.updateBusy(state.generating);
@@ -1023,17 +1044,19 @@ function refreshForgeWorkflowSummary(root = state.modal) {
     const panelCount = clampInt(valueOf(root, '#bbcf-draft-count'), 1, MAX_PANELS, settings.panelCount);
     const generationMode = valueOf(root, '#bbcf-draft-mode') === 'single' ? 'экономно' : 'по панелям';
     const layoutLabel = getSelectedControlLabel(root, '#bbcf-draft-layout', settings.layout);
-    const tagged = valueOf(root, '#bbcf-draft-format') === 'danbooru';
+    root.refreshComicGroups?.();
+    const format = valueOf(root, '#bbcf-draft-format');
+    const tagged = usesTags(format);
     root.querySelectorAll('[data-bbcf-tags]').forEach(node => node.classList.toggle('bbcf-hidden', !tagged));
     root.querySelector('[data-bbcf-prose]')?.classList.toggle('bbcf-hidden', tagged);
-    const styleLabel = tagged ? 'Danbooru' : getSelectedControlLabel(root, '#bbcf-draft-style', getStylePresetById(settings.stylePreset, settings)?.label || 'Стиль');
+    const styleLabel = tagged ? formatLabel(format) : getSelectedControlLabel(root, '#bbcf-draft-style', getStylePresetById(settings.stylePreset, settings)?.label || 'Стиль');
     const setSummary = (selector, value) => {
         const node = root.querySelector(selector);
         if (node) node.textContent = value;
     };
     setSummary('#bbcf-draft-context', settings.contextMessages ? `Контекст · до ${settings.contextMessages} сообщ.` : 'Без текста чата');
     setSummary('#bbcf-forge-page-summary', `${styleLabel} · ${layoutLabel} · ${panelCount} пан. · ${generationMode}`);
-    setSummary('#bbcf-forge-tuning-summary', tagged ? 'Danbooru · NAI' : 'Текст');
+    setSummary('#bbcf-forge-tuning-summary', formatLabel(format));
     const mini = root.querySelector('.bbcf-layout-mini');
     if (mini) {
         const layout = valueOf(root, '#bbcf-draft-layout');
@@ -1049,7 +1072,7 @@ function refreshForgeWorkflowSummary(root = state.modal) {
     const notes = countLines(tagged ? 'panel-tags' : 'notes');
     const lines = countLines('bubbles') + countLines('sfx');
     setSummary('#bbcf-forge-panel-summary', notes ? `${notes} из ${panelCount}` : 'Нет плана');
-    setSummary('#bbcf-comic-lines', lines ? 'Строк · ' + lines : 'Без текста');
+    setSummary('#bbcf-comic-lines', format === 'tags' ? 'Не отправляются' : lines ? 'Строк · ' + lines : 'Без текста');
 
     const sceneReady = Boolean(valueOf(root, '#bbcf-draft-scene').trim());
     const ready = root.querySelector('.bbcf-generate-ready');
@@ -1189,7 +1212,7 @@ function openForgeModal(options = {}) {
             }
             refreshActivePrompt(root);
         },
-        onDraft: () => handleGenerateFromModal(root, true),
+        onDraft: () => handleGenerateFromModal(root, 'draft'),
         onGenerate: () => handleGenerateFromModal(root),
     });
     root.querySelectorAll('[data-bbcf-kind]').forEach(button => button.addEventListener('click', () => {
@@ -1198,6 +1221,19 @@ function openForgeModal(options = {}) {
         }
     }));
     upgradeDisclosures(root);
+    root.comicTags = savedDraft.tagBundle || (savedDraft.panelTags.trim() ? { source: tagSource(savedDraft, settings), manual: true } : undefined);
+    root.querySelector('#bbcf-draft-panel-tags').value = savedDraft.panelTags;
+    for (const art of [false, true]) {
+        const form = root.querySelector(art ? '#bbcf-illustration-form' : '#bbcf-draft-form');
+        bindFormat(form, { getSettings, saveSettings });
+        root[art ? 'refreshArtGroups' : 'refreshComicGroups'] = bindGroups(form, {
+            getSettings,
+            read: () => art ? root.artEditor.read() : readDraftFromModal(root),
+            commit: fields => commitTags(root, art, fields),
+            convert: () => handleGenerateFromModal(root, 'tags'),
+            cancel: cancelActiveGeneration,
+        });
+    }
     root.querySelectorAll('[data-bbcf-close]').forEach(node => node.addEventListener('click', closeForgeModal));
     root.querySelector('#bbcf-modal-minimize')?.addEventListener('click', minimizeForgeModal);
     root.querySelectorAll('[data-bbcf-mobile-view]').forEach(button => button.addEventListener('click', () => setForgeMobileView(root, button.dataset.bbcfMobileView)));
@@ -1314,7 +1350,23 @@ async function handleAiDraftFromModal(root, options = {}) {
     }
 }
 
-async function handleGenerateFromModal(root, draftOnly = false, job = startImageJob(), automatic = null) {
+function commitTags(root, art, fields) {
+    if (art) return root.artEditor.setTags(fields);
+    root.comicTags = fields.tagBundle;
+    const input = root.querySelector('#bbcf-draft-panel-tags');
+    input.value = fields.panelTags;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+async function convertDraft(draft, settings, signal) {
+    const source = tagSource(draft, settings);
+    const raw = await runCancellableDraftPrompt(conversionPrompt(draft, settings), signal, { isolated: true });
+    throwIfAborted(signal);
+    const frames = parseGroups(raw, draft.panelCount || 1);
+    return groupFields({ source, frames }, draft.generationMode === 'illustration');
+}
+
+async function handleGenerateFromModal(root, action = 'image', job = startImageJob(), automatic = null) {
     if (state.generating || state.sending) return;
     let draft = automatic?.draft ?? readActiveDraft(root);
     const art = draft.generationMode === 'illustration';
@@ -1331,9 +1383,9 @@ async function handleGenerateFromModal(root, draftOnly = false, job = startImage
         updateFloatingButton();
         if (art) {
             const source = root.artEditor.validateSource();
-            if (!draftOnly) validateGenerationSettings(job.settings);
-            const needsDraft = draft.promptFormat === 'danbooru' ? !draft.sceneTags.trim() : !draft.scene.trim();
-            if (draftOnly || needsDraft) {
+            if (action === 'image') validateGenerationSettings(job.settings);
+            const needsDraft = !draft.scene.trim() && !(usesTags(draft.promptFormat) && draft.sceneTags.trim());
+            if (action === 'draft' || needsDraft) {
                 stage = 'draft';
                 const result = await describeIllustration(draft, source, controller.signal);
                 throwIfGenerationStale(controller);
@@ -1342,10 +1394,40 @@ async function handleGenerateFromModal(root, draftOnly = false, job = startImage
                     throw new Error('Описание изменено во время запроса. Твои правки сохранены.');
                 }
                 root.artEditor.applyScene(result);
-                if (draftOnly) return;
+                if (action === 'draft') return;
                 draft = root.artEditor.read();
             }
-        } else if (!automatic) {
+        }
+        if (usesTags(draft.promptFormat)) {
+            const form = root.querySelector(art ? '#bbcf-illustration-form' : '#bbcf-draft-form');
+            const status = tagState(draft, job.settings);
+            if (status === 'stale' && action !== 'tags') throw new Error('Теги устарели. Обнови их или выбери «Оставить мои».');
+            if (status === 'empty' || action === 'tags') {
+                stage = 'draft';
+                const snapshot = JSON.stringify(draft);
+                if (!automatic) form.querySelector('[data-tag-state]').textContent = 'Преобразую в теги…';
+                const fields = await convertDraft(draft, job.settings, controller.signal);
+                throwIfGenerationStale(controller);
+                job.checkOwner();
+                if (automatic) {
+                    if (!automatic.target(SillyTavern.getContext())) throw createCancellationError();
+                    Object.assign(draft, fields);
+                } else {
+                    if (art) root.artEditor.validateSource();
+                    if (!root.isConnected || snapshot !== JSON.stringify(readActiveDraft(root))
+                        || fields.tagBundle.source !== tagSource(draft, getSettings())) {
+                        throw new Error('Исходные данные изменились. Прежние теги сохранены.');
+                    }
+                    commitTags(root, art, fields);
+                    draft = readActiveDraft(root);
+                    if (action === 'tags') {
+                        setDisclosureExpanded(form.querySelector('[data-groups]'), true);
+                        return;
+                    }
+                }
+            }
+        }
+        if (!art && !automatic) {
             validateComicTags(draft);
             saveDraftToSettings(draft);
         }
@@ -1393,6 +1475,7 @@ async function handleGenerateFromModal(root, draftOnly = false, job = startImage
         finishGenerationSession(controller);
         state.generating = false;
         if (scope !== getScopedProfileKey()) refreshModalForCurrentContext();
+        else if (root.isConnected && !automatic) (art ? root.refreshArtGroups : root.refreshComicGroups)();
         updateSendToChatButton(root);
         updateFloatingButton();
     }
@@ -1411,7 +1494,13 @@ function valueOf(root, selector) {
 async function generateFromDraft(draft, ui = {}) {
     const { signal, cleanup } = combineAbortSignals(ui.signal, state.chatController.signal);
     try {
-        const result = await generateResult(draft, { ...ui, signal, job: startImageJob() });
+        const job = startImageJob();
+        if (usesTags(draft.promptFormat)) {
+            const status = tagState(draft, job.settings);
+            if (status === 'stale') throw new Error('Обнови теги черновика.');
+            if (status === 'empty') draft = { ...draft, ...await convertDraft(draft, job.settings, signal) };
+        }
+        const result = await generateResult(draft, { ...ui, signal, job });
         if (!result.completed) throw new Error('Не создано ни одного изображения.');
         return makeShareHtml(result.html);
     } finally {
@@ -1711,7 +1800,7 @@ function renderFinalPromptPreview(root) {
         const end = Number.isInteger(draft.sourceId) ? draft.sourceId + 1 : chat.length;
         const count = draft.sourceMode === 'manual' ? 0 : draft.generationMode === 'illustration'
             ? illustrationMessages(chat, settings.contextMessages, end).length : chat.length;
-        root.querySelector('#bbcf-image-destination').textContent = describeImageRequest(settings, count);
+        root.querySelector('#bbcf-image-destination').textContent = describeImageRequest(settings, draft.promptFormat === 'tags' ? 0 : count);
         const items = buildFinalPromptPreviewItems(draft);
         root.bbcfFinalPromptItems = items;
         if (!items.length) {
@@ -1740,7 +1829,7 @@ function renderFinalPromptPreview(root) {
 function buildFinalPromptPreviewItems(draft) {
     const settings = getSettings();
     if (draft.generationMode === 'illustration') {
-        if (draft.promptFormat === 'danbooru' ? !draft.sceneTags.trim() : !draft.scene.trim()) return [];
+        if (usesTags(draft.promptFormat) ? !draft.sceneTags.trim() : !draft.scene.trim()) return [];
         return [{ label: 'Иллюстрация', text: buildProviderPromptPreview(buildSinglePagePanel(draft), settings) }];
     }
     const plans = buildPanelPlans(draft);
@@ -1764,6 +1853,7 @@ function joinFinalPromptPreviewItems(items = []) {
 
 function buildProviderPromptPreview(panel, settings) {
     const prompt = previewReferences.buildFullPrompt(panel);
+    if (panel.strictTags) return prompt;
     if (settings.apiType === 'openai-images') {
         if (['gpt-image-2', 'gpt-image-2.5', 'grok'].includes(settings.openaiImageMode)) return prompt;
         return `${prompt}\n\nAspect ratio target: ${panel.aspectRatio}.`;
@@ -1880,6 +1970,7 @@ async function regeneratePreviewPanel(root, panelNumber, button) {
         button?.classList.add('is-busy');
         if (draft !== state.pendingComic?.draft) saveDraftToSettings(draft);
         const job = startImageJob();
+        if (usesTags(draft.promptFormat) && tagState(draft, job.settings) === 'stale') throw new Error('Сначала обнови теги или выбери «Оставить мои».');
         const plans = buildPanelPlans(draft, job);
         const plan = plans.find(panel => panel.number === panelNumber);
         if (!plan) throw new Error(`Panel ${panelNumber} is not in this draft.`);
@@ -2072,6 +2163,7 @@ async function regeneratePanel(button) {
         const panel = {
             number: Number(data.panelNumber) || Number(figure.dataset.bbcfPanel) || 1,
             prompt: data.prompt,
+            strictTags: data.strictTags === true,
             stylePrompt: data.stylePrompt,
             negativePrompt: data.negativePrompt,
             aspectRatio: data.aspectRatio || '1:1',

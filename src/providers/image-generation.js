@@ -17,6 +17,17 @@ import { referenceLogDetails } from '../generation/reference-log.js';
 
 export function createImageProviderGenerator(dependencies) {
     const { getSettings, fetchJson, buildFullPrompt, buildReferenceInstruction } = dependencies;
+    // Provider-specific prose, including size hints, must stay out of tag-only requests.
+    function imagePrompt(panel, references = [], suffix = '') {
+        if (panel.strictTags) return panel.prompt;
+        return [references.length && buildReferenceInstruction(references, panel), buildFullPrompt(panel), suffix].filter(Boolean).join('\n\n');
+    }
+
+    function openAiPrompt(settings, panel, references) {
+        const hint = ['compatible', 'gpt-image'].includes(getImageParameterMode(settings)) ? `Aspect ratio target: ${panel.aspectRatio}.` : '';
+        return imagePrompt(panel, references, hint);
+    }
+
     const readEditImage = shareImageReads(decodeEditImage);
 
     async function requestImage(url, options, apiType, mode, panel, references = []) {
@@ -51,7 +62,7 @@ export function createImageProviderGenerator(dependencies) {
         const url = `${baseUrl}/images/generations`;
         const body = {
             model: settings.model,
-            prompt: ['compatible', 'gpt-image'].includes(getImageParameterMode(settings)) ? `${buildFullPrompt(panel)}\n\nAspect ratio target: ${panel.aspectRatio}.` : buildFullPrompt(panel),
+            prompt: openAiPrompt(settings, panel),
             ...buildImageRequestOptions(settings, panel),
             n: 1,
         };
@@ -69,11 +80,7 @@ export function createImageProviderGenerator(dependencies) {
         const url = `${normalizeOpenAiBase(settings.endpoint)}/images/edits`;
         if (getImageParameterMode(settings) !== 'compatible' && references.length > 16) throw new Error('GPT Image принимает до 16 референсов. Уменьшите количество изображений.');
         const formData = new FormData();
-        const prompt = [
-            buildReferenceInstruction(references, panel),
-            buildFullPrompt(panel),
-            ['compatible', 'gpt-image'].includes(getImageParameterMode(settings)) ? `Aspect ratio target: ${panel.aspectRatio}.` : '',
-        ].filter(Boolean).join('\n\n');
+        const prompt = openAiPrompt(settings, panel, references);
         formData.append('model', settings.model);
         formData.append('prompt', prompt);
         const options = buildImageRequestOptions(settings, panel);
@@ -102,7 +109,7 @@ export function createImageProviderGenerator(dependencies) {
         const settings = getSettings();
         const body = {
             model: settings.model,
-            prompt: [buildReferenceInstruction(references, panel), buildFullPrompt(panel)].filter(Boolean).join('\n\n'),
+            prompt: imagePrompt(panel, references),
             ...buildImageRequestOptions(settings, panel),
             n: 1,
         };
@@ -159,7 +166,7 @@ export function createImageProviderGenerator(dependencies) {
     async function generateOpenAiChatImage(panel, references = [], signal = null) {
         const settings = getSettings();
         const url = `${normalizeOpenAiBase(settings.endpoint)}/chat/completions`;
-        const fullPrompt = `${buildReferenceInstruction(references, panel)}\n\n${buildFullPrompt(panel)}\n\n[aspect_ratio: ${panel.aspectRatio}] [image_size: ${panel.imageSize || settings.imageSize}]`;
+        const fullPrompt = imagePrompt(panel, references, `[aspect_ratio: ${panel.aspectRatio}] [image_size: ${panel.imageSize || settings.imageSize}]`);
         const imageParts = references.map(ref => ({ type: 'image_url', image_url: { url: ref.dataUrl } }));
         const result = await requestImage(url, {
             method: 'POST',
@@ -184,7 +191,7 @@ export function createImageProviderGenerator(dependencies) {
         const imageSize = VALID_IMAGE_SIZES.includes(panel.imageSize) ? panel.imageSize : settings.imageSize;
         const requestParts = [
             ...references.map(ref => ({ inlineData: { mimeType: ref.mimeType || 'image/jpeg', data: ref.base64 } })),
-            { text: `${buildReferenceInstruction(references, panel)}\n\n${buildFullPrompt(panel)}` },
+            { text: imagePrompt(panel, references) },
         ];
         const body = {
             contents: [{ role: 'user', parts: requestParts }],
@@ -216,7 +223,7 @@ export function createImageProviderGenerator(dependencies) {
             headers: imageApiHeaders(settings),
             signal,
             body: JSON.stringify({
-                prompt: `${buildReferenceInstruction(references, panel)}\n\n${buildFullPrompt(panel)}`,
+                prompt: imagePrompt(panel, references),
                 model: settings.naisteraModel || 'nano banana',
                 aspect_ratio: aspectRatio,
                 preset: settings.naisteraPreset || undefined,
