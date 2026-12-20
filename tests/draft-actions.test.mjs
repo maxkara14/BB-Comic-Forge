@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createContext, runInContext, SourceTextModule } from 'node:vm';
 
-const response = { title: 'Revised page', scene: 'Final fight', panel_notes: ['Close-up of the final fight'], bubbles: [], inserts: [], sfx: [] };
+const response = { title: 'Revised page', scene: 'Final fight', panel_notes: ['Close-up of the final fight', 'Reaction'], bubbles: [], inserts: [], sfx: [] };
 async function harness({ reply = async () => JSON.stringify(response), mode = 'sillytavern' } = {}) {
     const controls = new Map(), prompts = [], notices = [], requests = [];
     let settings, scope = 'chat-a', chat = [], busy = false, controller, saves = 0;
@@ -86,7 +86,8 @@ async function harness({ reply = async () => JSON.stringify(response), mode = 's
 }
 
 test('automatic drafting uses page defaults without writing into the manual editor or its profile', async () => {
-    const h = await harness();
+    const notes = ['Start', 'Middle', 'Close-up', 'Reaction'];
+    const h = await harness({ reply: async () => JSON.stringify({ ...response, panel_notes: notes }) });
     const before = JSON.stringify(h.settings.savedDraftProfiles);
     const manual = h.draftState.readDraftFromModal(h.root);
     const autoDefaults = { ...manual, panelCount: 4, characterLock: 'Auto cast', layout: 'grid' };
@@ -95,7 +96,7 @@ test('automatic drafting uses page defaults without writing into the manual edit
     assert.equal(draft.panelCount, 4);
     assert.equal(draft.characterLock, 'Auto cast');
     assert.match(h.prompts[0], /Auto cast/);
-    assert.equal(draft.panelNotes, '1. Close-up of the final fight');
+    assert.equal(draft.panelNotes, '1. Start\n2. Middle\n3. Close-up\n4. Reaction');
     assert.equal(draft.bubbles, '');
     assert.deepEqual(h.draftState.readDraftFromModal(h.root), manual);
     assert.equal(JSON.stringify(h.settings.savedDraftProfiles), before);
@@ -261,11 +262,36 @@ test('ordinary draft generation rejects partial and truncated responses without 
     }
 });
 
+test('wrong panel counts never replace manual, revised or automatic drafts', async () => {
+    for (const n of [0, 1, 3]) {
+        const h = await harness({ reply: async () => JSON.stringify({ ...response, panel_notes: Array(n).fill('Panel') }) });
+        const before = h.draftState.readDraftFromModal(h.root);
+        const saves = h.saves;
+        for (const options of [{}, { instruction: 'Revise' }, { autoDefaults: before }]) {
+            await assert.rejects(h.ai.fillDraftFromAi(h.root, { ...options, throwErrors: true }), /описаний панелей: 2/);
+        }
+        assert.deepEqual(h.draftState.readDraftFromModal(h.root), before);
+        assert.equal(h.saves, saves);
+    }
+});
+
+test('clearing the cast overrides the profile until undo', async () => {
+    const h = await harness({ reply: async () => '{}' });
+    h.settings.characterLock = 'PROFILE_MARKER';
+    h.settings.draftPrompt = '{{character_lock}}';
+    await h.input('draft-clear').emit('click');
+    await h.ai.fillDraftFromAi(h.root);
+    assert.doesNotMatch(h.prompts[0], /PROFILE_MARKER|Silver hair/);
+    await h.input('draft-clear-undo').emit('click');
+    await h.ai.fillDraftFromAi(h.root);
+    assert.match(h.prompts[1], /Silver hair/);
+});
+
 test('ordinary complete draft replaces old panels and clears returned empty arrays', async () => {
     const h = await harness();
     assert.equal(await h.ai.fillDraftFromAi(h.root), true);
     assert.equal(h.input('draft-title').value, response.title);
-    assert.equal(h.input('draft-notes').value, '1. ' + response.panel_notes[0]);
+    assert.equal(h.input('draft-notes').value, '1. Close-up of the final fight\n2. Reaction');
     for (const field of ['draft-bubbles', 'draft-inserts', 'draft-sfx']) assert.equal(h.input(field).value, '');
 });
 

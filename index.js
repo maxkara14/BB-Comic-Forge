@@ -15,11 +15,11 @@ import {
     FAB_WRAPPER_ID,
     MAX_CONCURRENCY,
     MAX_PANELS,
-    MAX_PREVIOUS_CONTEXT_IMAGES,
     MODAL_ID,
     MODULE_NAME,
     SETTINGS_ID,
 } from './src/core/constants.js';
+import { previousImageLimit } from './src/providers/image-options.js';
 import { clampInt } from './src/core/numbers.js';
 import { uniqueStrings } from './src/core/strings.js';
 import { splitLines } from './src/comic/syntax.js';
@@ -1435,9 +1435,7 @@ async function generateResult(draft, ui) {
 
 async function generatePanelComic(draft, plans, ui = {}) {
     const { settings } = ui.job;
-    const providerCanReadImages = settings.apiType !== 'openai-images';
-    const previousImageLimit = providerCanReadImages ? clampInt(settings.previousImageCount, 0, MAX_PREVIOUS_CONTEXT_IMAGES, 0) : 0;
-    const chatContextPaths = getRecentChatImagePaths(previousImageLimit);
+    const chatContextPaths = getRecentChatImagePaths(settings);
     const panels = await generatePanels(plans, ui, chatContextPaths);
     const failed = plans.filter((_, index) => !panels[index]?.imagePath);
     return {
@@ -1499,11 +1497,9 @@ async function generatePanels(plans, ui, chatContextPaths) {
 
 async function generateSingleImageComic(draft, plans, ui = {}) {
     const { settings, generatePanelImage, checkOwner } = ui.job;
-    const providerCanReadImages = settings.apiType !== 'openai-images';
-    const previousImageLimit = providerCanReadImages ? clampInt(settings.previousImageCount, 0, MAX_PREVIOUS_CONTEXT_IMAGES, 0) : 0;
     const panel = {
         ...buildSinglePagePanel(draft, plans, ui.job),
-        previousImagePaths: getRecentChatImagePaths(previousImageLimit, draft.sourceId),
+        previousImagePaths: getRecentChatImagePaths(settings, draft.sourceId),
     };
     updateProgress(ui.progressRoot, 1, 'running', panel.illustration ? 'Иллюстрация' : 'Запрос одной страницей');
     const stopTimer = startElapsedProgress(ui.progressRoot, 1, 'Генерация');
@@ -1581,8 +1577,8 @@ async function saveImageToFile(dataUrl, panelNumber = 0, signal = null) {
     });
 }
 
-function getRecentChatImagePaths(count = getSettings().previousImageCount, sourceId) {
-    const max = clampInt(count, 0, MAX_PREVIOUS_CONTEXT_IMAGES, 0);
+function getRecentChatImagePaths(settings, sourceId) {
+    const max = previousImageLimit(settings);
     if (!max) return [];
     const context = SillyTavern.getContext();
     const chat = Array.isArray(context.chat) ? context.chat : [];
@@ -1880,7 +1876,7 @@ async function regeneratePreviewPanel(root, panelNumber, button) {
         const plans = buildPanelPlans(draft, job);
         const plan = plans.find(panel => panel.number === panelNumber);
         if (!plan) throw new Error(`Panel ${panelNumber} is not in this draft.`);
-        plan.previousImagePaths = getRecentChatImagePaths();
+        plan.previousImagePaths = getRecentChatImagePaths(job.settings);
         renderProgress(root.querySelector('#bbcf-progress'), [plan]);
         updateProgress(root.querySelector('#bbcf-progress'), panelNumber, 'running', 'Запрос отправлен');
         const stopTimer = startElapsedProgress(root.querySelector('#bbcf-progress'), panelNumber, 'Перегенерация');
@@ -2065,17 +2061,17 @@ async function regeneratePanel(button) {
     figure.appendChild(status);
     button.classList.add('is-busy');
     try {
+        const job = startImageJob();
         const panel = {
             number: Number(data.panelNumber) || Number(figure.dataset.bbcfPanel) || 1,
             prompt: data.prompt,
             stylePrompt: data.stylePrompt,
             negativePrompt: data.negativePrompt,
             aspectRatio: data.aspectRatio || '1:1',
-            imageSize: data.imageSize || getSettings().imageSize,
+            imageSize: data.imageSize || job.settings.imageSize,
             singlePage: Boolean(data.singlePage),
-            previousImagePaths: getRecentChatImagePaths(),
+            previousImagePaths: getRecentChatImagePaths(job.settings),
         };
-        const job = startImageJob();
         const signal = state.chatController.signal;
         const dataUrl = await job.generatePanelImage(panel, text => { status.textContent = text || 'Перегенерация панели...'; }, signal);
         if (!figure.isConnected) return;
@@ -2149,10 +2145,17 @@ function collectRecentChat(count, end, illustration = false) {
     if (!max || !chat.length) return '';
     const limit = end ?? chat.length;
     const messages = illustration ? illustrationMessages(chat, max, limit) : chat.slice(Math.max(0, limit - max), limit);
-    return messages.map(message => {
+    const lines = [];
+    let remaining = 5000;
+    for (let i = messages.length - 1; i >= 0; i--) {
+        const message = messages[i];
         const name = message?.name || (message?.is_user ? 'User' : 'Assistant');
-        return `${name}: ${stripHtml(message?.mes || '').slice(0, 1200)}`;
-    }).join('\n\n').slice(0, 5000);
+        const line = `${name}: ${stripHtml(message?.mes || '').slice(0, 1200)}`;
+        if (line.length > remaining && lines.length) break;
+        lines.unshift(line.slice(0, remaining));
+        remaining -= line.length + 2;
+    }
+    return lines.join('\n\n');
 }
 
 function getCurrentCharacterName() {

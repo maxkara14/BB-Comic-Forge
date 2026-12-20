@@ -57,6 +57,10 @@ export function createAiDraftController(dependencies) {
             throwIfAborted(signal);
             if (target && !target(getContext())) throw createCancellationError();
             const draft = extractJsonObject(raw);
+            const count = (autoDefaults ?? original).panelCount;
+            if (Array.isArray(draft.panel_notes) && draft.panel_notes.length !== count) {
+                throw new Error(`Ожидалось описаний панелей: ${count}, получено: ${draft.panel_notes.length}. Прежний черновик сохранён.`);
+            }
             if (!isCompleteDraft(draft)) {
                 throw new Error(revision
                     ? 'Модель вернула неполную корректировку. Прежний черновик сохранён.'
@@ -66,7 +70,6 @@ export function createAiDraftController(dependencies) {
             if (JSON.stringify(readDraftFromModal(root)) !== JSON.stringify(original)) throw new Error('Черновик изменён во время запроса. Ответ не применён; ваши правки сохранены.');
             const fields = getAiDraftFields(draft);
             if ((autoDefaults ?? original).promptFormat === 'danbooru') {
-                const count = (autoDefaults ?? original).panelCount;
                 if (!Array.isArray(draft.panel_tags) || draft.panel_tags.length !== count
                     || draft.panel_tags.some(tags => typeof tags !== 'string' || !tags.trim())) {
                     throw new Error('В ответе нет тегов для каждой панели. Прежний черновик сохранён.');
@@ -161,7 +164,7 @@ export function createAiDraftController(dependencies) {
         const settings = getSettings();
         const recentChat = collectRecentChat(settings.contextMessages);
         const panelCount = autoDefaults?.panelCount ?? clampInt(valueOf(root, '#bbcf-draft-count'), 1, MAX_PANELS, settings.panelCount);
-        const characterLock = autoDefaults?.characterLock ?? (valueOf(root, '#bbcf-draft-lock') || settings.characterLock || '');
+        const characterLock = autoDefaults?.characterLock ?? root.querySelector('#bbcf-draft-lock')?.value ?? settings.characterLock ?? '';
         const userPersona = resolveMacroText('{{persona}}') || 'No user persona description is available.';
         const characterContext = buildCharacterMacroContext() || 'No character card context is available.';
         const draft = autoDefaults ?? readDraftFromModal(root);
@@ -342,7 +345,7 @@ export function createAiDraftController(dependencies) {
         const characterLock = readCharacterLock(draft);
         if (characterLock) fields.characterLock = characterLock;
         if (Array.isArray(draft.panel_notes)) {
-            fields.panelNotes = draft.panel_notes.map((note, index) => `${index + 1}. ${note}`).join('\n');
+            fields.panelNotes = draft.panel_notes.map((note, index) => `${index + 1}. ${note.replace(/[\r\n]+/g, ' ').trim()}`).join('\n');
         }
         if (Array.isArray(draft.bubbles)) {
             const bubbleText = draft.bubbles.map((bubble) => {

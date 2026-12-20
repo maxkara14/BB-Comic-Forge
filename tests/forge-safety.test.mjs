@@ -344,22 +344,51 @@ test('unscoped fields are backed up once and remain separate until explicitly li
     assert.equal(legacyProfileChoices(active, context).length, 0);
 });
 
-test('browsing another message leaves the saved illustration untouched until edited', async () => {
+async function illustrationEditorHarness(saveSettings = assert.fail) {
     const document = { createElement: () => ({
         set innerHTML(value) { this.content = { textContent: value }; },
         get innerHTML() { return this.textContent; },
     }) };
-    const { createIllustrationEditor } = await load('ui/illustration.js', { document });
+    const FormData = function(form) { return form.elements.map(field => [field.name, field.value]); };
+    const { createIllustrationEditor } = await load('ui/illustration.js', { document, FormData });
     const chat = [{ name: 'Fox', mes: 'zero' }, { name: 'Fox', mes: 'one' }];
     const saved = { sourceId: 1, sourceKey: '1:Fox\none', scene: 'one scene' };
     const settings = { illustrationDrafts: { A: saved }, contextMessages: 4, references: [], styleReferences: [], savedStyles: [], illustrationPresets: [] };
-    const elements = ['scene', 'instruction', 'aspectRatio', 'stylePreset', 'presetId', 'promptFormat', 'bubbles', 'dialogue', 'sceneTags', 'characterLock'].map(name => ({ name }));
+    const elements = ['scene', 'instruction', 'aspectRatio', 'stylePreset', 'presetId', 'promptFormat', 'bubbles', 'dialogue',
+        'sceneTags', 'characterLock', 'draftPrompt', 'negativePrompt', 'framing', 'styleTags'].map(name => ({ name }));
     for (const element of elements) elements[element.name] = element;
-    const control = { addEventListener() {}, setAttribute() {}, style: {}, classList: { toggle() {} } };
+    for (const select of [elements.aspectRatio, elements.presetId]) {
+        Object.defineProperty(select, 'innerHTML', { set(html) {
+            this.value = html.match(/value="([^"]*)" selected/)?.[1] ?? '';
+        } });
+    }
+    const control = { addEventListener() {}, setAttribute() {}, style: {}, classList: { toggle() {}, add() {} } };
     const form = { elements, querySelector: () => control, querySelectorAll: () => [], addEventListener() {} };
     const editor = createIllustrationEditor({ querySelector: () => form, style: { setProperty() {} } }, {
-        getSettings: () => settings, getChat: () => chat, getScope: () => 'A', hashText: text => text, saveSettings: assert.fail,
+        getSettings: () => settings, getChat: () => chat, getScope: () => 'A', hashText: text => text, saveSettings, onChange() {},
     });
+    return { editor, settings, elements, chat };
+}
+
+test('unsupported preset size requires an explicit replacement even on reopen', async () => {
+    const { editor, settings, elements } = await illustrationEditorHarness(() => {});
+    Object.assign(settings, { apiType: 'openai-images', openaiImageMode: 'gpt-image', imageAspectRatio: '1:1' });
+    settings.illustrationPresets.push({ id: 'nai', label: 'NAI', aspectRatio: '13:19', promptFormat: 'text' });
+    editor.load();
+    assert.equal(elements.aspectRatio.value, '1:1');
+    editor.choosePreset('nai');
+    assert.throws(() => editor.validateSource(), /размер/);
+    assert.equal(settings.illustrationDrafts.A.aspectRatio, '');
+    editor.load();
+    assert.throws(() => editor.validateSource(), /размер/);
+    settings.openaiImageMode = 'compatible';
+    editor.choosePreset('nai');
+    assert.equal(editor.validateSource(), null);
+    assert.equal(editor.read().aspectRatio, '13:19');
+});
+
+test('browsing another message leaves the saved illustration untouched until edited', async () => {
+    const { editor, elements, chat } = await illustrationEditorHarness();
     editor.load();
     assert.equal(editor.validateSource(), null);
     assert.equal(elements.scene.value, '');
@@ -616,6 +645,42 @@ test('batch retry reuses only remaining failed plans and rejects changed inputs'
         assert.equal(retry({ ...settings, ...change }, draft, remaining), null);
     }
     assert.equal(JSON.stringify({ retry }), '{}');
+});
+
+test('previous chat files respect the job provider on generation and both panel retry paths', async () => {
+    const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+    const { previousImageLimit } = await load('providers/image-options.js');
+    const context = createContext({
+        previousImageLimit, SillyTavern: { getContext: () => ({ chat: ['/old', '/recent'] }) },
+        extractImagePathsFromMessage: path => [path],
+    });
+    runInContext(source.slice(source.indexOf('function getRecentChatImagePaths('), source.indexOf('function extractImagePathsFromMessage(')), context);
+    const settings = { apiType: 'openai-images', previousImageCount: 1 };
+    assert.deepEqual(Array.from(context.getRecentChatImagePaths(settings)), []);
+    settings.apiType = 'gemini';
+    assert.deepEqual(Array.from(context.getRecentChatImagePaths(settings)), ['/recent']);
+    assert.deepEqual(Array.from(context.getRecentChatImagePaths(settings, 0)), ['/old']);
+    settings.previousImageCount = 0;
+    assert.deepEqual(Array.from(context.getRecentChatImagePaths(settings)), []);
+    assert.equal(source.match(/getRecentChatImagePaths\(job.settings\)/g)?.length, 2);
+});
+
+test('long context keeps the newest complete messages in order and respects the source boundary', async () => {
+    const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+    const { clampInt } = await load('core/numbers.js');
+    const { illustrationMessages } = await load('draft/illustration.js');
+    const chat = Array.from({ length: 6 }, (_, index) => ({ name: 'Actor', mes: 'M' + index + ' ' + 'z'.repeat(1170) }));
+    const context = createContext({ SillyTavern: { getContext: () => ({ chat }) }, stripHtml: text => text,
+        getSettings: () => ({ contextMessages: 4 }), clampInt, illustrationMessages });
+    runInContext(source.slice(source.indexOf('function collectRecentChat('), source.indexOf('function getCurrentCharacterName(')), context);
+    for (const art of [false, true]) {
+        const collect = (count, end) => context.collectRecentChat(count, end, art);
+        assert.equal(collect(0), '');
+        assert.equal(collect(6), collect(4));
+        assert.deepEqual(collect(20).match(/M\d/g), ['M2', 'M3', 'M4', 'M5']);
+        assert.doesNotMatch(collect(6, 5), /M5/);
+        assert.ok(collect(6).length <= 5000);
+    }
 });
 
 test('image preview counts attached references and context without printing credentials or addresses', async () => {

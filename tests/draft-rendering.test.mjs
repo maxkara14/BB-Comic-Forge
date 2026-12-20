@@ -49,6 +49,9 @@ test('Danbooru generates one editable tag line per comic panel, preserves speake
     const page = planner.createSinglePagePanel(draft, panels, planningContext);
     assert.match(page.prompt, /manga, comic, multiple panels/);
     assert.match(page.prompt, /Panel 1: rain, solo[\s\S]*Panel 2: smile, sky/);
+    const lastNote = reply.panel_notes.pop();
+    await assert.rejects(controller.fillDraftFromAi(root, options), /описаний панелей: 2/);
+    reply.panel_notes.push(lastNote);
     reply.panel_tags.pop();
     await assert.rejects(controller.fillDraftFromAi(root, options), /тегов для каждой панели/);
 });
@@ -60,7 +63,7 @@ test('AI JSON reaches editor and both render modes with neutral chibi inserts an
         const controls = new Map();
         const root = { isConnected: true, querySelector(selector) { if (!controls.has(selector)) controls.set(selector, { value: selector === '#bbcf-draft-count' ? '2' : '', dispatchEvent() {} }); return controls.get(selector); } };
         const chat = [], errors = [];
-        const controller = ai.createAiDraftController({ getSettings: () => settings, getContext: () => ({ chat }), getSavedDraftProfileKey: () => 'chat', readDraftFromModal: () => ({ scene: root.querySelector('#bbcf-draft-scene').value }), collectRecentChat: () => 'Alex talks and puts on a coat.', substituteParams: () => '', fetchJson: async () => ({ choices: [{ message: { content: JSON.stringify(result) } }] }), saveDraftFromModal() {}, refreshForgeWorkflowSummary() {}, notifySuccess() {}, notifyError: message => errors.push(message) });
+        const controller = ai.createAiDraftController({ getSettings: () => settings, getContext: () => ({ chat }), getSavedDraftProfileKey: () => 'chat', readDraftFromModal: () => ({ panelCount: 2, scene: root.querySelector('#bbcf-draft-scene').value }), collectRecentChat: () => 'Alex talks and puts on a coat.', substituteParams: () => '', fetchJson: async () => ({ choices: [{ message: { content: JSON.stringify(result) } }] }), saveDraftFromModal() {}, refreshForgeWorkflowSummary() {}, notifySuccess() {}, notifyError: message => errors.push(message) });
         assert.equal(await controller.fillDraftFromAi(root), true, errors.join());
         const value = key => root.querySelector('#bbcf-draft-' + key).value;
         const draft = { title: value('title'), scene: value('scene'), characterLock: value('lock'), panelCount: 2, panelNotes: value('notes'), bubbles: value('bubbles'), inserts: value('inserts'), sfx: value('sfx'), stylePreset: 'custom', layout: 'custom', customPrompt: 'Keep the requested palette.', negativePrompt: 'No blur.' };

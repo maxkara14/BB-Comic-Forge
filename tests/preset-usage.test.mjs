@@ -115,26 +115,42 @@ async function deletionHarness(answer, { builtin = false } = {}) {
         settings.draftPromptPresets = settings.draftPromptPresets.map(item => ({ ...item }));
         return settings;
     };
+    const state = { modal: null, chatController: new AbortController() };
     const controller = api.createPresetSettingsController({ getSettings, Popup, POPUP_RESULT: results, POPUP_TYPE: types,
-        getSavedDraftProfileKey: () => 'active',
-        state: { modal: null }, saveSettings: () => saved.push(true), saveDraftFromModal: noop,
+        getSavedDraftProfileKey: () => settings.activeSavedDraftProfileKey,
+        state, saveSettings: () => saved.push(true), saveDraftFromModal: noop,
         refreshSettingsDashboard: noop, refreshForgeWorkflowSummary: noop, updateSelectOptions: noop,
         valueOf: () => '', notifySuccess: noop, notifyWarning: text => warnings.push(text),
     });
     const root = element();
+    root.isConnected = true;
     controller.bindPresetLibraryActions(root);
     await root.handlers.click({ target: { closest: selector => selector === '[data-bbcf-open-preset-library]' ? {} : null }, preventDefault() {} });
     const library = popups[0];
-    return { settings, popups, warnings, saved, async remove() {
+    return { settings, popups, warnings, saved, state, async clickAction(action) {
         await library.content.handlers.click({ target: { closest: selector => selector === '[data-bbcf-library-action]'
-            ? { dataset: { bbcfLibraryAction: 'delete', presetId: 'target' } } : null }, preventDefault() {} });
+            ? { dataset: { bbcfLibraryAction: action, presetId: 'target' } } : null }, preventDefault() {} });
     } };
 }
+
+test('a stale library cannot apply a comic preset to B or a reopened A', async () => {
+    const h = await deletionHarness(null);
+    h.settings.activeDraftPromptPresetId = 'other';
+    h.settings.activeSavedDraftProfileKey = 'another';
+    await h.clickAction('apply');
+    assert.equal(h.settings.activeDraftPromptPresetId, 'other');
+    h.state.chatController.abort();
+    h.state.chatController = new AbortController();
+    h.settings.activeSavedDraftProfileKey = 'active';
+    await h.clickAction('apply');
+    assert.equal(h.settings.activeDraftPromptPresetId, 'other');
+    assert.equal(h.saved.length, 0);
+});
 
 test('preset deletion offers both explicit choices and explains shared use without exposing HTML', async () => {
     const h = await deletionHarness(null);
     const before = JSON.stringify(h.settings);
-    await h.remove();
+    await h.clickAction('delete');
     const popup = h.popups[1];
     assert.equal(popup.options.okButton, 'Удалить только пресет');
     assert.equal(popup.options.cancelButton, 'Отмена');
@@ -153,7 +169,7 @@ test('preset deletion offers both explicit choices and explains shared use witho
 test('deleting only the preset preserves shared assets and every other setting', async () => {
     const h = await deletionHarness(1);
     const before = structuredClone(h.settings);
-    await h.remove();
+    await h.clickAction('delete');
     before.draftPromptPresets.shift();
     before.activeDraftPromptPresetId = '';
     assert.equal(JSON.stringify(h.settings), JSON.stringify(before));
@@ -162,7 +178,7 @@ test('deleting only the preset preserves shared assets and every other setting',
 
 test('explicit combined deletion resets shared references and preserves story content and unrelated duplicate labels', async () => {
     const h = await deletionHarness(1001);
-    await h.remove();
+    await h.clickAction('delete');
     assert.deepEqual(h.settings.savedStyles.map(item => item.id), ['unrelated']);
     assert.deepEqual(h.settings.savedLayouts.map(item => item.id), ['unrelated']);
     assert.equal(h.settings.draftPromptPresets.length, 1);
@@ -179,7 +195,7 @@ test('explicit combined deletion resets shared references and preserves story co
 
 test('builtin-only presets have no combined deletion option', async () => {
     const h = await deletionHarness(1, { builtin: true });
-    await h.remove();
+    await h.clickAction('delete');
     assert.equal(h.popups[1].options.customButtons.length, 0);
     assert.match(h.popups[1].content, /Встроенные элементы останутся/);
     assert.equal(h.settings.savedStyles.length, 2);
@@ -188,7 +204,7 @@ test('builtin-only presets have no combined deletion option', async () => {
 
 test('a preset changed while deletion is pending cannot delete its former linked assets', async () => {
     const h = await deletionHarness(settings => { settings.draftPromptPresets[0].layout = 'webtoon'; return 1001; });
-    await h.remove();
+    await h.clickAction('delete');
     assert.equal(h.settings.draftPromptPresets.length, 2);
     assert.equal(h.settings.savedStyles.length, 2);
     assert.equal(h.settings.savedLayouts.length, 2);

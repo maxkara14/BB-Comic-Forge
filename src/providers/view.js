@@ -1,3 +1,4 @@
+import { previousImageLimit } from './image-options.js';
 import { uniqueStrings } from '../core/strings.js';
 import { escapeHtml, option } from '../ui/html.js';
 import { getWardrobeActiveEntries } from '../wardrobe/selectors.js';
@@ -47,7 +48,7 @@ export function describeImageRequest(settings, messageCount) {
     const outfits = settings.wardrobeEnabled && settings.wardrobeSendImages
         ? getWardrobeActiveEntries(settings).filter(entry => entry.item.path).length : 0;
     const context = settings.injectChatContextToImagePrompt ? Math.min(messageCount, settings.contextMessages) : 0;
-    const previous = settings.apiType !== 'openai-images' && settings.previousImageCount;
+    const previous = previousImageLimit(settings);
     return [
         [label + (changed ? ' (изменён)' : ''), getImageApiLabel(settings.apiType), model].filter(Boolean).join(' · '),
         [`Выбрано референсов: ${refs + outfits}`, context ? `Контекст: ${context} сообщ.` : 'Без текста чата',

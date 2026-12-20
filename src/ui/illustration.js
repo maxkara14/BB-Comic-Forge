@@ -229,13 +229,13 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         excerpt.textContent = source?.text || '';
         excerpt.scrollTop = 0;
         fields.stylePreset.innerHTML = buildStyleOptionsHtml(settings, base.stylePreset);
-        populateSizes(settings, base.aspectRatio);
         populatePresets(settings, base.presetId);
         for (const field of fields) {
             if (field.name && (field.tagName !== 'SELECT' || Array.from(field.options).some(o => o.value === base[field.name]))) {
                 field.value = base[field.name] ?? '';
             }
         }
+        populateSizes(settings, previous?.aspectRatio ?? base.aspectRatio);
         find('name').value = '';
         root.tagEditors?.art.refresh();
         find('feedback').textContent = '';
@@ -267,6 +267,10 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         find('feedback').textContent = '';
         for (const [key, value] of Object.entries(artRecipe(preset))) {
             const field = fields[key];
+            if (key === 'aspectRatio') {
+                populateSizes(getSettings(), value);
+                continue;
+            }
             if (field.options && !Array.from(field.options).some(o => o.value === value)) {
                 find('feedback').textContent = 'Профиль не поддерживает один из параметров. Проверь стиль и пропорции.';
                 continue;
@@ -277,6 +281,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     }
 
     function savePreset(update) {
+        if (!fields.aspectRatio.value) return fields.aspectRatio.reportValidity();
         if (scope !== getScope()) return;
         const settings = getSettings();
         const existing = settings.illustrationPresets.find(p => p.id === fields.presetId.value);
@@ -323,7 +328,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         find('lines').textContent = lines ? 'Строк · ' + lines : fields.dialogue.value === 'ai' ? 'Подберёт AI' : 'Без текста';
         const ratio = form.elements.aspectRatio.value;
         const pixels = ratio && illustrationPixels(settings, ratio);
-        find('size').textContent = !ratio ? 'Подключение изменилось. Выбери доступный размер.'
+        find('size').textContent = !ratio ? 'Этот размер недоступен для подключения. Выбери другой размер.'
             : !pixels ? 'Точный размер в пикселях определяет сервер.' : '';
         const [width, height] = (ratio || '1:1').split(':').map(Number);
         const mini = form.querySelector('.bbcf-art-mini span');
@@ -344,6 +349,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
 
     function read(includeRevision = revising) {
         const draft = { ...base, ...Object.fromEntries(new FormData(form)) };
+        draft.aspectRatio = fields.aspectRatio.value;
         if (!includeRevision) draft.instruction = '';
         return draft;
     }

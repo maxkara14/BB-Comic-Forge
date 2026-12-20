@@ -1,5 +1,10 @@
 // Explicit profile modes keep vendor-specific parameters away from compatible proxies.
-import { NAI_SIZES, OPENAI_IMAGE_QUALITIES, VALID_ASPECT_RATIOS } from '../core/constants.js';
+import { clampInt } from '../core/numbers.js';
+import { MAX_PREVIOUS_CONTEXT_IMAGES, NAI_SIZES, OPENAI_IMAGE_QUALITIES, VALID_ASPECT_RATIOS } from '../core/constants.js';
+
+export function previousImageLimit(settings) {
+    return settings.apiType === 'openai-images' ? 0 : clampInt(settings.previousImageCount, 0, MAX_PREVIOUS_CONTEXT_IMAGES, 0);
+}
 
 export const IMAGE_PARAMETER_MODES = ['compatible', 'gpt-image', 'gpt-image-2', 'gpt-image-2.5', 'grok'];
 export const GROK_ASPECT_RATIOS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '2:1', '1:2', '19.5:9', '9:19.5', '20:9', '9:20', '21:9', '5:2'];

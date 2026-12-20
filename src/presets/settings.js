@@ -589,13 +589,17 @@ export function createPresetSettingsController(dependencies) {
         const tags = root.querySelector(prefix + 'style-tags');
         const format = root.querySelector(prefix + 'format');
         const owner = getSavedDraftProfileKey();
+        const signal = state.chatController.signal;
+        const kind = root.dataset.kind;
+        const canApply = () => root.isConnected && !signal.aborted && owner === getSavedDraftProfileKey()
+            && kind === root.dataset.kind && !state.generating;
         const refreshStyles = () => {
             for (const editor of Object.values(state.modal?.tagEditors || {})) editor.refresh();
         };
         bindTagEditor(content.querySelector('[data-tag-editor]'), {
             getSettings, saveSettings, initial: tags?.value, onSaved: refreshStyles,
             apply: async value => {
-                if (!root.isConnected || owner !== getSavedDraftProfileKey() || state.generating) return;
+                if (!canApply()) return;
                 format.value = 'danbooru';
                 tags.value = value;
                 for (const control of [format, tags]) {
@@ -754,10 +758,11 @@ export function createPresetSettingsController(dependencies) {
             event.target.closest?.('details')?.removeAttribute('open');
             try {
                 if (action === 'art') {
-                    if (!root.isConnected || owner !== getSavedDraftProfileKey() || state.generating) return;
+                    if (!canApply()) return;
                     root.artEditor.choosePreset(presetId);
                     await popup.completeAffirmative();
                 } else if (action === 'apply') {
+                    if (!canApply()) return;
                     applyDraftPromptPreset(root, { source, presetId });
                     refreshCards();
                     await popup.completeAffirmative();
