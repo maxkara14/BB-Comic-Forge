@@ -351,9 +351,9 @@ test('browsing another message leaves the saved illustration untouched until edi
     const chat = [{ name: 'Fox', mes: 'zero' }, { name: 'Fox', mes: 'one' }];
     const saved = { sourceId: 1, sourceKey: '1:Fox\none', scene: 'one scene' };
     const settings = { illustrationDrafts: { A: saved }, contextMessages: 4, references: [], styleReferences: [], savedStyles: [], illustrationPresets: [] };
-    const elements = ['scene', 'instruction', 'aspectRatio', 'stylePreset', 'presetId', 'promptFormat', 'bubbles', 'dialogue', 'sceneTags'].map(name => ({ name }));
+    const elements = ['scene', 'instruction', 'aspectRatio', 'stylePreset', 'presetId', 'promptFormat', 'bubbles', 'dialogue', 'sceneTags', 'characterLock'].map(name => ({ name }));
     for (const element of elements) elements[element.name] = element;
-    const control = { addEventListener() {}, style: {}, classList: { toggle() {} } };
+    const control = { addEventListener() {}, setAttribute() {}, style: {}, classList: { toggle() {} } };
     const form = { elements, querySelector: () => control, querySelectorAll: () => [], addEventListener() {} };
     const editor = createIllustrationEditor({ querySelector: () => form, style: { setProperty() {} } }, {
         getSettings: () => settings, getChat: () => chat, getScope: () => 'A', hashText: text => text, saveSettings: assert.fail,

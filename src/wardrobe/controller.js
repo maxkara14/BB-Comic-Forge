@@ -36,7 +36,7 @@ import {
     getFilteredWardrobeItems,
     getWardrobeTagsForOwner,
 } from './selectors.js';
-import { renderWardrobeModalHtml, renderWardrobeShellHtml } from './view.js';
+import { buildWardrobeSummaryHtml, renderWardrobeModalHtml, renderWardrobeShellHtml } from './view.js';
 
 export function createWardrobeController(dependencies) {
     const {
@@ -50,6 +50,7 @@ export function createWardrobeController(dependencies) {
         notifySuccess,
         notifyWarning,
         onWardrobeClose,
+        refreshSettingsDashboard,
         persistWardrobeAssignments,
         saveSettings,
         saveSettingsImmediately,
@@ -76,7 +77,7 @@ export function createWardrobeController(dependencies) {
         root?.remove();
         state.wardrobeModal = null;
         state.wardrobeEditingId = null;
-        refreshSettingsUi();
+        refreshWardrobeSummary();
         onWardrobeClose?.();
         root?.releaseFocus?.();
     }
@@ -105,8 +106,10 @@ export function createWardrobeController(dependencies) {
             tags,
             editingId: state.wardrobeEditingId,
             visibleItems,
+            showSlots: body.querySelector('.bbcf-equipped')?.open ?? !globalThis.matchMedia?.('(max-width: 860px)').matches,
         });
         bindWardrobeModalEvents(body);
+        if (state.wardrobeEditingId) body.querySelector('#bbcf-wardrobe-editor-name')?.focus?.();
     }
 
     // A clear or a newer selection invalidates the previous upload for the slot.
@@ -253,7 +256,7 @@ export function createWardrobeController(dependencies) {
                 if (imported.length) {
                     settings.wardrobeItems = normalizeWardrobeItems([...imported, ...settings.wardrobeItems]);
                     await saveSettingsImmediately();
-                    refreshSettingsUi();
+                    refreshWardrobeSummary();
                     if (state.wardrobeModal?.isConnected) renderWardrobeModal();
                     notifySuccess(`Восстановлено вещей: ${imported.length}.`);
                 } else {
@@ -364,13 +367,15 @@ export function createWardrobeController(dependencies) {
 
     function bindWardrobeModalEvents(root) {
         bindWardrobeRecoveryButtons(root);
+        const selectOwner = id => {
+            state.wardrobeOwner = id || 'char';
+            state.wardrobeEditingId = null;
+            state.wardrobeTag = 'all';
+            renderWardrobeModal();
+        };
+        root.querySelector('.bbcf-wardrobe-owner-select')?.addEventListener('change', event => selectOwner(event.target.value));
         root.querySelectorAll('[data-bbcf-wardrobe-owner]').forEach(button => {
-            button.addEventListener('click', () => {
-                state.wardrobeOwner = button.getAttribute('data-bbcf-wardrobe-owner') || 'char';
-                state.wardrobeEditingId = null;
-                state.wardrobeTag = 'all';
-                renderWardrobeModal();
-            });
+            button.addEventListener('click', () => selectOwner(button.dataset.bbcfWardrobeOwner));
         });
         root.querySelectorAll('[data-bbcf-wardrobe-mode]').forEach(button => {
             button.addEventListener('click', () => {
@@ -578,7 +583,7 @@ export function createWardrobeController(dependencies) {
         }
         state.wardrobeEditingId = null;
         void saveSettingsImmediately();
-        refreshSettingsUi();
+        refreshWardrobeSummary();
     }
 
     function equipWardrobeItem(id) {
@@ -600,7 +605,7 @@ export function createWardrobeController(dependencies) {
         settings.wardrobeAssignments[state.wardrobeOwner] = assignment;
         persistWardrobeAssignments(settings);
         saveSettings();
-        refreshSettingsUi();
+        refreshWardrobeSummary();
     }
 
     function clearWardrobeSlot(category) {
@@ -611,7 +616,7 @@ export function createWardrobeController(dependencies) {
             settings.wardrobeAssignments[state.wardrobeOwner] = assignment;
             persistWardrobeAssignments(settings);
             saveSettings();
-            refreshSettingsUi();
+            refreshWardrobeSummary();
         }
     }
 
@@ -636,7 +641,7 @@ export function createWardrobeController(dependencies) {
         }
         persistWardrobeAssignments(settings);
         saveSettings();
-        refreshSettingsUi();
+        refreshWardrobeSummary();
     }
 
     async function describeWardrobeImage(path, category) {
@@ -707,6 +712,14 @@ export function createWardrobeController(dependencies) {
             .trim();
         if (!text) throw new Error('API не вернул описание.');
         return text.slice(0, 700);
+    }
+
+    function refreshWardrobeSummary() {
+        if (state.editorKind === 'illustration') state.modal?.artEditor?.refreshReferences();
+        const root = document.getElementById(SETTINGS_ID);
+        const summary = root?.querySelector?.('.bbcf-wardrobe-summary');
+        if (summary) summary.innerHTML = buildWardrobeSummaryHtml(getSettings());
+        if (root) refreshSettingsDashboard?.(root);
     }
 
     function refreshSettingsUi() {

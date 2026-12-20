@@ -34,6 +34,8 @@ test('Danbooru generates one editable tag line per comic panel, preserves speake
         substituteParams: () => '', collectRecentChat: () => 'story',
         fetchJson: async (_url, init) => {
             assert.match(init.body, /panel_tags/);
+            assert.match(init.body, /scene, character_lock and panel_notes in English/);
+            assert.match(init.body, /dialogue in Russian/);
             return { choices: [{ message: { content: JSON.stringify(reply) } }] };
         },
     });

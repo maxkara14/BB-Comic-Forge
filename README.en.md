@@ -93,7 +93,21 @@ Pick a preset, framing and aspect ratio. Use **Черновик из чата** 
 
 **Настройки пресета** saves the draft instruction, format, style, framing, ratio and negative prompt. Scene text, cast and dialogue stay in the draft. The illustration default instruction is separate from the comic prompt. Additional ratios such as 3:4 require compatible endpoints to accept the requested dimensions. Classic GPT Image retains 1:1, 2:3 and 3:2.
 
-**Danbooru · NAI** works with any connection. Choose a tagged illustration preset or change the format in its settings. For comics, choose the format above page settings. AI prepares readable scene notes and a separate English tag list for the illustration or each panel. Update tags manually or via AI after editing the scene. The image prompt uses those tags along with any reference, layout and dialogue instructions.
+Both editors ask AI for English scene and character descriptions and Russian dialogue by default. Review appearance details under **Персонажи и отправка**. Click **Скорректировать черновик** to open the revision field. Only **Применить правки** sends those instructions.
+
+Edit the illustration template under **AI-черновик → Иллюстрация · инструкция** or **Настройки пресета**. Macros determine which values Comic Forge includes in the draft request. Omitted fields stay out. For compatibility, a short instruction without macros supplements the default template with its full context.
+
+| Macros | Values |
+|---|---|
+| `{{recent_chat}}`, `{{selected_message}}` | Recent messages and the pinned moment. History stops before that moment. Both are empty in manual mode. |
+| `{{character_lock}}`, `{{user_persona}}`, `{{character_context}}` | Appearance notes, user persona and the character card's name, description, personality and scenario. |
+| `{{current_scene}}`, `{{user_direction}}` | Current scene and revision instructions. |
+| `{{source_rule}}`, `{{framing}}`, `{{aspect_ratio}}` | Moment selection rule, framing and aspect ratio. `{{panel_count}}` is 1 for illustrations. |
+| `{{format_rules}}`, `{{dialogue_rules}}` | Format and dialogue instructions. Keep both macros so the model receives the rules for `scene_tags` and `bubbles` when enabled. |
+
+**Danbooru · NAI** works with any connection. Choose this format in **Настройки пресета**. AI prepares English tags for the illustration or each panel. Update tags manually or via AI after editing the scene. The image prompt uses those tags along with any reference, layout and dialogue instructions.
+
+Both editors share **Пресеты → Стили NAI**. Edit style tags directly in the current draft. To reuse a variation, enter a name and click **Сохранить как новый**. Use **Обновить** to update your own library style. Existing drafts keep their copy of the tags.
 
 Each chat has separate comic and illustration drafts. Opening another message shows empty description and direction fields. Return to the previous message to resume your work. The first edit or a successful AI draft replaces the saved illustration draft. Both modes share references, wardrobe, history and connections. The illustration format overrides profile dimensions. Automatic generation still creates comics.
 

@@ -1,6 +1,8 @@
 // Centralizes current preset editing so import/export can build on one UI controller later.
 import { DRAFT_SYNC_FIELDS, MAX_PANELS, SETTINGS_ID } from '../core/constants.js';
 import { makeId } from '../core/id.js';
+import { buildDraftPromptPresetOptionsHtml } from '../draft/view.js';
+import { bindTagEditor } from './tag-styles.js';
 import { clampInt } from '../core/numbers.js';
 import { getLayoutPresetById as resolveLayoutPresetById, getStylePresetById as resolveStylePresetById } from './resolvers.js';
 import {
@@ -74,6 +76,8 @@ export function createPresetSettingsController(dependencies) {
         const settings = getSettings();
         const settingsRoot = document.getElementById(SETTINGS_ID);
         const modalRoot = state.modal?.isConnected ? state.modal : null;
+        const presetPicker = modalRoot?.querySelector('#bbcf-draft-preset');
+        if (presetPicker) presetPicker.innerHTML = buildDraftPromptPresetOptionsHtml(settings);
         refreshSettingsDashboard(settingsRoot);
         refreshForgeWorkflowSummary(modalRoot);
     }
@@ -101,6 +105,7 @@ export function createPresetSettingsController(dependencies) {
             setValueSilent(root, '#bbcf-draft-style', preset.stylePreset);
             setValueSilent(root, '#bbcf-draft-format', preset.promptFormat || 'text');
             setValueSilent(root, '#bbcf-draft-style-tags', preset.styleTags || '');
+            root.tagEditors?.draft.refresh();
             syncPresetUi({ styleValue: preset.stylePreset, layoutValue: preset.layout });
             if (!portableOnly) {
                 setValueSilent(root, '#bbcf-draft-lock', preset.characterLock);
@@ -554,6 +559,9 @@ export function createPresetSettingsController(dependencies) {
     function bindPresetLibraryActions(root, { source = 'settings' } = {}) {
         if (!root || root.dataset.bbcfPresetLibraryBound === '1') return;
         root.dataset.bbcfPresetLibraryBound = '1';
+        root.querySelector('#bbcf-draft-preset')?.addEventListener('change', event => {
+            applyDraftPromptPreset(root, { source, presetId: event.target.value });
+        });
         root.addEventListener('click', async event => {
             const openButton = event.target.closest?.('[data-bbcf-open-preset-library]');
             if (!openButton) return;
@@ -570,12 +578,40 @@ export function createPresetSettingsController(dependencies) {
         let filter = 'all';
         let query = '';
         const content = document.createElement('div');
-        content.innerHTML = buildPresetLibraryHtml(getSettings(), { filter, query });
+        const illustration = source === 'forge' && root.dataset.kind === 'illustration';
+        const prefix = source === 'settings' ? '#bbcf-' : illustration ? '#bbcf-art-' : '#bbcf-draft-';
+        content.innerHTML = buildPresetLibraryHtml(getSettings(), { filter, query, illustration });
         const popup = new Popup(content, POPUP_TYPE.DISPLAY, '', {
             leftAlign: true,
             allowVerticalScrolling: true,
         });
         popup.dlg.classList.add('bbcf-preset-library-popup');
+        const tags = root.querySelector(prefix + 'style-tags');
+        const format = root.querySelector(prefix + 'format');
+        const owner = getSavedDraftProfileKey();
+        const refreshStyles = () => {
+            for (const editor of Object.values(state.modal?.tagEditors || {})) editor.refresh();
+        };
+        bindTagEditor(content.querySelector('[data-tag-editor]'), {
+            getSettings, saveSettings, initial: tags?.value, onSaved: refreshStyles,
+            apply: async value => {
+                if (!root.isConnected || owner !== getSavedDraftProfileKey() || state.generating) return;
+                format.value = 'danbooru';
+                tags.value = value;
+                for (const control of [format, tags]) {
+                    control.dispatchEvent(new Event('input', { bubbles: true }));
+                    control.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                refreshStyles();
+                await popup.completeAffirmative();
+            },
+        });
+        content.querySelectorAll('[data-library-section]').forEach(button => button.addEventListener('click', () => {
+            const tab = button.dataset.librarySection;
+            content.querySelectorAll('[data-library-section]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+            content.querySelectorAll('[data-library-panel]').forEach(panel => panel.hidden = panel.dataset.libraryPanel !== tab);
+            content.querySelector('.bbcf-preset-library-header-actions').hidden = illustration || tab === 'styles';
+        }));
         const updateLibraryLayout = () => {
             const configuredColumns = Number(getSettings().presetLibraryColumns);
             const columns = [2, 4, 6].includes(configuredColumns) ? configuredColumns : DEFAULT_SETTINGS.presetLibraryColumns;
@@ -609,7 +645,7 @@ export function createPresetSettingsController(dependencies) {
         };
         const refreshCards = () => {
             const grid = content.querySelector('.bbcf-preset-library-grid');
-            if (grid) grid.innerHTML = buildPresetLibraryCardsHtml(getSettings(), { filter, query });
+            if (grid) grid.innerHTML = buildPresetLibraryCardsHtml(getSettings(), { filter, query, illustration });
             content.querySelectorAll('[data-bbcf-library-filter]').forEach(button => {
                 const active = button.dataset.bbcfLibraryFilter === filter;
                 button.classList.toggle('is-active', active);
@@ -717,7 +753,11 @@ export function createPresetSettingsController(dependencies) {
             const presetId = actionButton.dataset.presetId;
             event.target.closest?.('details')?.removeAttribute('open');
             try {
-                if (action === 'apply') {
+                if (action === 'art') {
+                    if (!root.isConnected || owner !== getSavedDraftProfileKey() || state.generating) return;
+                    root.artEditor.choosePreset(presetId);
+                    await popup.completeAffirmative();
+                } else if (action === 'apply') {
                     applyDraftPromptPreset(root, { source, presetId });
                     refreshCards();
                     await popup.completeAffirmative();

@@ -47,7 +47,6 @@ import {
     panelStyle,
 } from './src/comic/render.js';
 import { extractJsonObject } from './src/draft/parser.js';
-import { getActiveDraftPromptPreset } from './src/draft/view.js';
 import {
     formatDiagnostic,
     renderProgress,
@@ -78,9 +77,10 @@ import { DEFAULT_SETTINGS } from './src/settings/defaults.js';
 import { normalizeBaseSettings } from './src/settings/normalize.js';
 import { hydrateScopedSettings, legacyProfileChoices, linkLegacyProfile, persistCharacterLockProfileValue, persistWardrobeProfile } from './src/settings/profiles.js';
 import { buildScopedProfileKey } from './src/settings/scope.js';
-import { isDisclosureExpanded, setDisclosureExpanded, upgradeDisclosures } from './src/ui/disclosure.js';
+import { isDisclosureExpanded, upgradeDisclosures } from './src/ui/disclosure.js';
 import { decodeJsonAttr, encodeJsonAttr, escapeHtml, stripHtml } from './src/ui/html.js';
 import { renderForgeHtml } from './src/ui/forge-view.js';
+import { bindTagEditor } from './src/presets/tag-styles.js';
 import { createIllustrationEditor } from './src/ui/illustration.js';
 import { canIllustrate, createIllustrationPlan, illustrationMessages } from './src/draft/illustration.js';
 import { validateComicTags } from './src/draft/tags.js';
@@ -128,9 +128,10 @@ const {
     renderWardrobeModal,
 } = createWardrobeController({
     createSettingsUi,
+    refreshSettingsDashboard,
     onWardrobeClose: () => {
         if (!state.modal?.isConnected) return;
-        updateRetryButton(state.modal);
+        refreshForgeWorkflowSummary(state.modal);
         refreshActivePrompt(state.modal);
     },
     fetchJson,
@@ -215,7 +216,6 @@ const {
     buildDraftTavernProfileOptionsHtml,
     deleteDraftConnectionProfile,
     deleteImageConnectionProfile,
-    getDraftConnectionNote,
     getDraftTavernProfileLabel,
     getSupportedTavernDraftProfiles,
     invalidateModelRequests,
@@ -587,7 +587,6 @@ function saveSettingsImmediately() {
 function getSettingsDashboardState(settings = getSettings()) {
     const imageProfile = getActiveImageConnectionProfile(settings);
     const draftProfile = getActiveDraftConnectionProfile(settings);
-    const draftPreset = getActiveDraftPromptPreset(settings);
     const activeDraft = getSavedDraft(settings);
     const style = getStylePresetById(activeDraft.stylePreset, settings);
     const layout = getLayoutPresetById(activeDraft.layout, settings);
@@ -606,18 +605,14 @@ function getSettingsDashboardState(settings = getSettings()) {
     return {
         imageReady,
         imageTitle: imageProfile?.label || settings.model || getImageApiLabel(settings.apiType),
-        imageMeta: [getImageApiLabel(settings.apiType), settings.model].filter(Boolean).join(' · '),
         draftReady,
         draftTitle: draftProfile?.label || (settings.draftConnectionMode === 'sillytavern' ? 'Текущая модель SillyTavern' : settings.draftModel || 'AI-черновик'),
-        draftMeta: getDraftConnectionNote(settings.draftConnectionMode),
-        recipeTitle: draftPreset?.label || style?.label || 'Текущие настройки страницы',
         recipeMeta: [
-            style?.label,
+            activeDraft.promptFormat === 'danbooru' ? 'Danbooru' : style?.label,
             layout?.label || activeDraft.layout,
             `${activeDraft.panelCount} пан.`,
             activeDraft.generationMode === 'single' ? 'экономно' : 'по панелям',
         ].filter(Boolean).join(' · '),
-        referenceTitle: enabledReferences || activeWardrobe || styleReferences ? 'Референсы' : 'Референсы не добавлены',
         referenceMeta: enabledReferences || activeWardrobe || styleReferences
             ? `${enabledReferences} персонажей · ${styleReferences} рисовки · ${activeWardrobe} вещей`
             : 'Персонажи, рисовка и гардероб',
@@ -693,20 +688,7 @@ function bindSettingsUi(root) {
     bindLegacyProfile(root);
     bindImageModelPicker(root);
     root.querySelector('#bbcf-open-modal')?.addEventListener('click', openForgeModal);
-    root.querySelectorAll('[data-bbcf-open-settings]').forEach(button => {
-        const section = root.querySelector(`#${button.dataset.bbcfOpenSettings}`);
-        if (!section?.classList.contains('bbcf-disclosure')) return;
-        const syncExpandedState = () => button.setAttribute('aria-expanded', String(isDisclosureExpanded(section)));
-        button.setAttribute('aria-controls', section.id);
-        syncExpandedState();
-        section.addEventListener('bbcf:toggle', syncExpandedState);
-        button.addEventListener('click', () => {
-            const shouldOpen = !isDisclosureExpanded(section);
-            button.setAttribute('aria-expanded', String(shouldOpen));
-            setDisclosureExpanded(section, shouldOpen);
-            if (shouldOpen) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-    });
+    root.querySelector('#bbcf-quick-wardrobe').addEventListener('click', openWardrobeModal);
     root.addEventListener('change', () => setTimeout(() => refreshSettingsDashboard(root), 0));
     root.querySelector('#bbcf-test-api')?.addEventListener('click', testApiSettings);
     for (const [selector, load] of [['#bbcf-load-models', loadProviderModels], ['#bbcf-load-draft-models', loadDraftModels]]) {
@@ -1028,45 +1010,29 @@ function refreshForgeWorkflowSummary(root = state.modal) {
     root.querySelectorAll('[data-bbcf-tags]').forEach(node => node.classList.toggle('bbcf-hidden', !tagged));
     root.querySelector('[data-bbcf-prose]')?.classList.toggle('bbcf-hidden', tagged);
     const styleLabel = tagged ? 'Danbooru' : getSelectedControlLabel(root, '#bbcf-draft-style', getStylePresetById(settings.stylePreset, settings)?.label || 'Стиль');
-    const draftPresetLabel = getActiveDraftPromptPreset(settings)?.label || '';
-    const recipeTitle = root.querySelector('#bbcf-forge-recipe-title');
-    if (recipeTitle) recipeTitle.textContent = draftPresetLabel || styleLabel || 'Текущие настройки';
-    const pageSummary = root.querySelector('#bbcf-forge-page-summary');
-    if (pageSummary) pageSummary.textContent = `${styleLabel} · ${layoutLabel} · ${panelCount} пан. · ${generationMode}`;
-
+    const setSummary = (selector, value) => {
+        const node = root.querySelector(selector);
+        if (node) node.textContent = value;
+    };
+    setSummary('#bbcf-draft-context', settings.contextMessages ? `Контекст · до ${settings.contextMessages} сообщ.` : 'Без текста чата');
+    setSummary('#bbcf-forge-page-summary', `${styleLabel} · ${layoutLabel} · ${panelCount} пан. · ${generationMode}`);
+    setSummary('#bbcf-forge-tuning-summary', tagged ? 'Danbooru · NAI' : 'Текст');
+    const mini = root.querySelector('.bbcf-layout-mini');
+    if (mini) {
+        const layout = valueOf(root, '#bbcf-draft-layout');
+        mini.dataset.layout = layout;
+        if (mini.childElementCount !== panelCount) mini.replaceChildren(...Array.from({ length: panelCount }, () => document.createElement('i')));
+    }
     const characterText = valueOf(root, '#bbcf-draft-lock').trim();
-    const referenceCount = settings.references.filter(reference => reference.enabled && reference.path).length;
+    const referenceCount = [...settings.references, ...settings.styleReferences].filter(reference => reference.enabled && reference.path).length;
     const wardrobeCount = settings.wardrobeEnabled ? getWardrobeActiveEntries(settings).length : 0;
-    const characterSummary = root.querySelector('#bbcf-forge-character-summary');
-    if (characterSummary) {
-        const parts = [characterText ? 'описание заполнено' : 'описание не заполнено'];
-        if (referenceCount) parts.push(`${referenceCount} реф.`);
-        if (wardrobeCount) parts.push(`${wardrobeCount} вещей`);
-        characterSummary.textContent = parts.join(' · ');
-    }
-
-    const panelLines = splitLines(valueOf(root, '#bbcf-draft-notes')).length;
-    const bubbleLines = splitLines(valueOf(root, '#bbcf-draft-bubbles')).length;
-    const insertLines = splitLines(valueOf(root, '#bbcf-draft-inserts')).length;
-    const sfxLines = splitLines(valueOf(root, '#bbcf-draft-sfx')).length;
-    const panelSummary = root.querySelector('#bbcf-forge-panel-summary');
-    if (panelSummary) {
-        const parts = [panelLines ? `${panelLines} пан.` : 'план не заполнен'];
-        if (bubbleLines) parts.push(`${bubbleLines} репл.`);
-        if (insertLines) parts.push(`${insertLines} встав.`);
-        if (sfxLines) parts.push(`${sfxLines} SFX`);
-        panelSummary.textContent = parts.join(' · ');
-    }
-
-    const customPrompt = valueOf(root, '#bbcf-draft-custom-style').trim();
-    const negativePrompt = valueOf(root, '#bbcf-draft-negative').trim();
-    const tuningSummary = root.querySelector('#bbcf-forge-tuning-summary');
-    if (tuningSummary) {
-        const parts = [draftPresetLabel || 'текущий черновик'];
-        if (customPrompt) parts.push('есть доп. инструкции');
-        if (negativePrompt) parts.push('есть negative prompt');
-        tuningSummary.textContent = parts.join(' · ');
-    }
+    setSummary('#bbcf-forge-character-summary', characterText ? 'Есть описание' : '');
+    setSummary('#bbcf-comic-refs', `Референсов — ${referenceCount}, вещей — ${wardrobeCount}`);
+    const countLines = id => splitLines(valueOf(root, '#bbcf-draft-' + id)).length;
+    const notes = countLines(tagged ? 'panel-tags' : 'notes');
+    const lines = countLines('bubbles') + countLines('sfx');
+    setSummary('#bbcf-forge-panel-summary', notes ? `${notes} из ${panelCount}` : 'Нет плана');
+    setSummary('#bbcf-comic-lines', lines ? 'Строк · ' + lines : 'Без текста');
 
     const sceneReady = Boolean(valueOf(root, '#bbcf-draft-scene').trim());
     const ready = root.querySelector('.bbcf-generate-ready');
@@ -1135,7 +1101,6 @@ function selectEditor(root, kind, messageId) {
     });
     root.querySelector('#bbcf-draft-form').classList.toggle('bbcf-hidden', art);
     root.querySelector('#bbcf-illustration-form').classList.toggle('bbcf-hidden', !art);
-    root.querySelector('.bbcf-modal-presets').classList.toggle('bbcf-hidden', art);
     root.querySelector('[data-bbcf-mobile-view="editor"]').setAttribute('aria-controls', art ? 'bbcf-illustration-form' : 'bbcf-draft-form');
     root.querySelector('#bbcf-progress').replaceChildren();
     root.querySelector('#bbcf-history-panel').classList.add('bbcf-hidden');
@@ -1147,7 +1112,7 @@ function selectEditor(root, kind, messageId) {
 function focusForge(root, options) {
     if (root.releaseFocus) return;
     const art = state.editorKind === 'illustration';
-    const field = art ? '#bbcf-art-instruction' : '#bbcf-draft-scene';
+    const field = art ? '#bbcf-art-scene' : '#bbcf-draft-scene';
     activateDialog(root, {
         trigger: options?.trigger || options?.currentTarget,
         initial: window.matchMedia('(pointer: coarse)').matches ? '[data-bbcf-kind][aria-pressed="true"]' : field,
@@ -1186,6 +1151,15 @@ function openForgeModal(options = {}) {
         state.pendingComic = state.inactivePreview = null;
         state.editorScope = getScopedProfileKey();
     }
+    root.tagEditors = {};
+    for (const editor of root.querySelectorAll('[data-tag-editor]')) {
+        const key = editor.dataset.tagEditor;
+        root.tagEditors[key] = bindTagEditor(editor, {
+            getSettings, saveSettings, initial: key === 'draft' ? savedDraft.styleTags : '',
+            onSaved: () => root.tagEditors[key === 'art' ? 'draft' : 'art'].refresh(),
+        });
+    }
+    root.querySelector('#bbcf-comic-wardrobe').addEventListener('click', openWardrobeModal);
     root.artEditor = createIllustrationEditor(root, {
         getSettings, getScope: getScopedProfileKey, getChat: () => SillyTavern.getContext().chat || [],
         hashText, saveSettings, openWardrobeModal, cancel: cancelActiveGeneration,

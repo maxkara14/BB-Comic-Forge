@@ -47,6 +47,70 @@ test('ordinary launch considers recent story messages, the shortcut stops before
     assert.doesNotMatch(buildIllustrationDraftPrompt({ sourceMode: 'manual' }, null, args), /PRIVATE_CHAT/);
 });
 
+test('old factory prompts resolve on read in settings, saved drafts and presets without rewriting them', async () => {
+    const load = await harness();
+    const { illustrationDraft, illustrationInstruction } = await load('draft/illustration.js');
+    const { artPresets } = await load('presets/illustration.js');
+    const { DEFAULT_ART_INSTRUCTION } = await load('settings/defaults.js');
+    const old = 'Выбери один выразительный момент. Опиши видимых персонажей, их позы, эмоции, окружение, освещение и композицию. Сохрани внешность и детали сцены.';
+    const ink = 'Покажи эмоцию через силуэт, выражение лица и направление взгляда. Выбери один выразительный момент.';
+    const custom = old + ' Моя правка.';
+    const saved = { sourceKey: 'key', scene: 'Keep my scene', draftPrompt: old };
+    const prefs = { ...settings, illustrationPrompt: old, illustrationPresets: [
+        { id: 'one', label: 'One', draftPrompt: ink }, { id: 'two', label: 'Two', draftPrompt: custom },
+    ] };
+    const snapshot = JSON.stringify({ saved, prefs });
+    const current = illustrationDraft(prefs, saved, { key: 'key' });
+    assert.equal(current.scene, saved.scene);
+    assert.equal(current.draftPrompt, DEFAULT_ART_INSTRUCTION);
+    assert.equal(illustrationInstruction(old), DEFAULT_ART_INSTRUCTION);
+    assert.equal(illustrationInstruction(custom), custom);
+    assert.equal(illustrationInstruction(old + ' '), old + ' ');
+    for (const preset of artPresets(prefs)) {
+        if (preset.id === 'two') assert.equal(preset.draftPrompt, custom);
+        else assert.match(preset.draftPrompt, /{{character_context}}/);
+    }
+    assert.equal(JSON.stringify({ saved, prefs }), snapshot);
+});
+
+test('illustration macros control context and expand in a single pass, including the pinned moment', async () => {
+    const load = await harness();
+    const { buildIllustrationDraftPrompt } = await load('draft/illustration.js');
+    const context = { recentChat: 'before $& {{user_persona}}', userPersona: 'PERSONA', characterContext: 'CARD' };
+    const pin = { name: 'Fox', text: 'PIN' };
+    const draft = { draftPrompt: '{{recent_chat}} / {{selected_message}} / {{character_lock}} / {{panel_count}}',
+        characterLock: 'LOCK', scene: 'PRIVATE', instruction: 'EDIT' };
+    assert.equal(buildIllustrationDraftPrompt(draft, pin, context),
+        'before $& {{user_persona}} / {"name":"Fox","text":"PIN"} / LOCK / 1');
+    assert.equal(buildIllustrationDraftPrompt({ ...draft, sourceMode: 'manual' }, pin, context), ' /  / LOCK / 1');
+    const custom = buildIllustrationDraftPrompt({ ...draft, draftPrompt: '{{current_scene}} {{user_direction}}' }, pin, context);
+    assert.equal(custom, 'PRIVATE EDIT');
+    assert.equal(buildIllustrationDraftPrompt({ ...draft, draftPrompt: '{{recent_cht}}' }, pin, context), '{{recent_cht}}');
+    const legacy = buildIllustrationDraftPrompt({ ...draft, draftPrompt: 'Use warm light.' }, pin, context);
+    for (const token of ['Use warm light.', 'PERSONA', 'CARD', 'LOCK', 'PIN', 'before', 'PRIVATE', 'EDIT']) {
+        assert.equal(legacy.split(token).length, 2, token);
+    }
+});
+
+test('AI receives the resolved persona and card exactly once, with omitted context kept out of requests', async () => {
+    const { createAiDraftController } = await (await harness())('draft/ai.js');
+    const values = { '{{persona}}': 'USER_PROFILE', '{{char}}': 'FOX_NAME', '{{description}}': 'FOX_DESCRIPTION',
+        '{{personality}}': 'FOX_PERSONALITY', '{{scenario}}': 'FOX_SCENARIO' };
+    let request;
+    const controller = createAiDraftController({
+        getContext: () => ({ async generateRaw({ prompt }) { request = prompt; return '{"scene":"One frame"}'; } }),
+        getSettings: () => settings, substituteParams: key => values[key], collectRecentChat: () => 'STORY_TEXT',
+    });
+    const draft = { sourceMode: 'context', characterLock: 'CAST_LOCK', framing: 'close-up', aspectRatio: '3:4' };
+    await controller.describeIllustration(draft, null);
+    for (const text of [...Object.values(values), 'STORY_TEXT', 'CAST_LOCK', 'close-up', '3:4']) {
+        assert.equal(request.split(text).length, 2, text);
+    }
+    assert.doesNotMatch(request, /{{|undefined|panel_notes|scene_tags|bubbles/);
+    await controller.describeIllustration({ ...draft, draftPrompt: 'Only {{character_lock}}' }, null);
+    assert.equal(request, 'Only CAST_LOCK');
+});
+
 test('illustration presets exclude scene and chat fields, portable comics keep tag format and style only', async () => {
     const load = await harness();
     const { artPresets, artRecipe } = await load('presets/illustration.js');
@@ -59,6 +123,25 @@ test('illustration presets exclude scene and chat fields, portable comics keep t
     assert.equal(normalizePortablePreset(portable).recipe.styleTags, ink.styleTags);
     assert.equal(portable.recipe.promptFormat, 'danbooru');
     assert.doesNotMatch(JSON.stringify(portable), /PRIVATE/);
+});
+
+test('shared styles save only tags, protect built-ins and keep existing drafts unchanged on update', async () => {
+    const { saveTagStyle, tagStyles } = await (await harness())('presets/tag-styles.js');
+    const prefs = { ...settings, tagStyles: [] };
+    const ink = tagStyles(prefs).find(s => s.id === 'preset:ink');
+    assert.equal(ink.editable, false);
+    assert.throws(() => saveTagStyle(prefs, ink), /свой стиль/);
+    const variant = saveTagStyle(prefs, { label: ' Rain ', tags: ink.tags + ', rain', scene: 'PRIVATE' });
+    const existingDraft = { styleTags: tagStyles(prefs)[0].tags };
+    assert.equal(variant.label, 'Rain');
+    assert.throws(() => saveTagStyle(prefs, { label: 'rain', tags: 'cloud' }), /уже есть/);
+    assert.throws(() => saveTagStyle(prefs, { label: 'Snow', tags: ' ' }), /теги/);
+    saveTagStyle(prefs, { ...variant, tags: 'snow, cloudy' });
+    assert.equal(tagStyles(prefs)[0].tags, 'snow, cloudy');
+    assert.equal(existingDraft.styleTags, ink.tags + ', rain');
+    assert.equal(tagStyles(prefs).find(s => s.id === ink.id).tags, ink.tags);
+    assert.equal(prefs.tagStyles.length, 1);
+    assert.doesNotMatch(JSON.stringify(prefs.tagStyles), /PRIVATE/);
 });
 
 test('compatible illustrations send explicit dimensions for all ratios, classic profile remains constrained', async () => {
@@ -82,20 +165,25 @@ test('Danbooru illustration has editable tags and model dialogue, does not submi
     const { createIllustrationPlan } = await load('draft/illustration.js');
     const draft = { scene: 'Ручная сцена', promptFormat: 'danbooru', styleTags: 'manga, monochrome', framing: 'upper body',
         sourceMode: 'manual', dialogue: 'ai', aspectRatio: '3:4' };
-    const reply = { scene: 'Changed', scene_tags: 'rain, solo', bubbles: [{ speaker: 'Мира', text: 'Привет!', type: 'speech', position: 'top-left' }] };
+    const reply = { scene: 'Changed', scene_tags: 'rain, solo', character_lock: 'Mira: dark hair',
+        bubbles: [{ speaker: 'Мира', text: 'Привет!', type: 'speech', position: 'top-left' }] };
     const ctx = { async generateRaw({ prompt }) {
         assert.match(prompt, /scene_tags/);
+        assert.match(prompt, /scene and character_lock in English/);
+        assert.match(prompt, /lines in Russian/);
         assert.match(prompt, /upper body/);
         return JSON.stringify(reply);
     } };
     const controller = createAiDraftController({ getSettings: () => settings, getContext: () => ctx, substituteParams: () => '', collectRecentChat: assert.fail });
     const fields = await controller.describeIllustration(draft, null);
     assert.equal(fields.scene, draft.scene);
+    assert.equal(fields.characterLock, reply.character_lock);
     assert.equal(fields.bubbles, '1|speech|top-left|Мира|Привет!');
     const context = { settings, recentContext: 'PRIVATE', resolveStylePreset: assert.fail };
     const plan = createIllustrationPlan({ ...draft, ...fields, bubbles: fields.bubbles.replace('Привет!', 'До встречи!') }, context);
     assert.match(plan.prompt, /manga, monochrome, rain, solo, upper body/);
     assert.match(plan.prompt, /speaker Мира: До встречи!/);
+    assert.match(plan.prompt, /Character appearance: Mira: dark hair/);
     assert.doesNotMatch(plan.prompt, /PRIVATE|Привет!|Ручная сцена|No lettering/);
     reply.scene_tags = '';
     await assert.rejects(controller.describeIllustration(draft, null), /теги сцены/);
@@ -173,7 +261,11 @@ test('illustration AI uses the selected message, earlier context and user direct
         getContext: () => ctx, getSettings: () => settings, substituteParams: () => '',
         collectRecentChat: (count, end) => end === 2 && count === 4 ? 'Earlier scene' : 'FUTURE',
     });
-    assert.equal(await controller.describeIllustration(draft, source), 'Mira smiles');
+    const fields = await controller.describeIllustration(draft, source);
+    assert.equal(fields.scene, 'Mira smiles');
+    assert.equal({ ...draft, ...fields }.characterLock, 'Mira');
+    reply = JSON.stringify({ scene: 'Mira smiles', characters: [{ name: 'Mira', description: 'red coat' }] });
+    assert.equal((await controller.describeIllustration(draft, source)).characterLock, 'Mira: red coat');
     reply = '{"scene":""}';
     await assert.rejects(controller.describeIllustration(draft, source), /описание кадра/);
     reply = 'PRIVATE_STORY';

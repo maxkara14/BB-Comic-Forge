@@ -150,6 +150,7 @@ export function createDraftStateController(dependencies) {
         setValueSilent(root, '#bbcf-draft-scene', draft.scene || '');
         setValueSilent(root, '#bbcf-draft-format', draft.promptFormat || 'text');
         setValueSilent(root, '#bbcf-draft-style-tags', draft.styleTags || '');
+        root.tagEditors?.draft.refresh();
         setValueSilent(root, '#bbcf-draft-panel-tags', draft.panelTags || '');
         setValueSilent(root, '#bbcf-draft-lock', draft.characterLock || '');
         setValueSilent(root, '#bbcf-draft-notes', draft.panelNotes || '');

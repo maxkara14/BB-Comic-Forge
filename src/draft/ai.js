@@ -121,8 +121,9 @@ export function createAiDraftController(dependencies) {
         }
         const tagged = draft.promptFormat === 'danbooru';
         const dialogue = draft.dialogue === 'ai';
-        if (!tagged && !dialogue) return result.scene.trim();
         const fields = { scene: result.scene.trim() };
+        const characterLock = readCharacterLock(result);
+        if (characterLock) fields.characterLock = characterLock;
         if (tagged) {
             if (typeof result.scene_tags !== 'string' || !result.scene_tags.trim()) throw new Error('AI не вернул теги сцены. Черновик сохранён без изменений.');
             if (draft.scene?.trim() && !draft.instruction?.trim()) fields.scene = draft.scene;
@@ -165,13 +166,14 @@ export function createAiDraftController(dependencies) {
         const characterContext = buildCharacterMacroContext() || 'No character card context is available.';
         const draft = autoDefaults ?? readDraftFromModal(root);
         const prompt = String(settings.draftPrompt || DEFAULT_DRAFT_PROMPT)
+            .replace('- Visual descriptions may be in English for better image generation.', '- Write scene, character_lock, panel_notes and visual descriptions in English.')
             .replaceAll('{{recent_chat}}', recentChat || 'No recent chat context is available.')
             .replaceAll('{{character_lock}}', characterLock || 'No character lock was provided.')
             .replaceAll('{{user_persona}}', userPersona)
             .replaceAll('{{character_context}}', characterContext)
             .replaceAll('{{panel_count}}', String(panelCount));
         if (draft.promptFormat !== 'danbooru') return prompt;
-        return prompt + `\n\nExtend the JSON with "panel_tags": an array of exactly ${panelCount} strings, one per panel in reading order. Keep scene and panel_notes readable in Russian. For panel_tags: ${TAG_INSTRUCTION} Layout: ${draft.layout}. Style: ${draft.styleTags || ''}.`;
+        return prompt + `\n\nExtend the JSON with "panel_tags": an array of exactly ${panelCount} strings, one per panel in reading order. Write scene, character_lock and panel_notes in English. Write dialogue in Russian. For panel_tags: ${TAG_INSTRUCTION} Layout: ${draft.layout}. Style: ${draft.styleTags || ''}.`;
     }
 
     function buildCharacterMacroContext() {
@@ -323,9 +325,8 @@ export function createAiDraftController(dependencies) {
         throw new Error('generateQuietPrompt не найден в SillyTavern.');
     }
 
-    function getAiDraftFields(draft) {
-        const fields = { title: draft.title || 'Comic page', scene: draft.scene || '' };
-        const characterLock = getDraftTextField(draft, [
+    function readCharacterLock(draft) {
+        return getDraftTextField(draft, [
             'character_lock',
             'characterLock',
             'character_description',
@@ -334,6 +335,11 @@ export function createAiDraftController(dependencies) {
             'character_notes',
             'characterNotes',
         ]);
+    }
+
+    function getAiDraftFields(draft) {
+        const fields = { title: draft.title || 'Comic page', scene: draft.scene || '' };
+        const characterLock = readCharacterLock(draft);
         if (characterLock) fields.characterLock = characterLock;
         if (Array.isArray(draft.panel_notes)) {
             fields.panelNotes = draft.panel_notes.map((note, index) => `${index + 1}. ${note}`).join('\n');

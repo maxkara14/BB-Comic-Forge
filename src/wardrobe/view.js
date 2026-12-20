@@ -15,8 +15,7 @@ export function renderWardrobeShellHtml() {
         <div class="bbcf-wardrobe-modal" role="dialog" aria-modal="true" aria-labelledby="bbcf-wardrobe-title" tabindex="-1">
             <header class="bbcf-wardrobe-modal-header">
                 <div>
-                    <h3 id="bbcf-wardrobe-title"><i class="fa-solid fa-shirt"></i> Гардероб Comic Forge</h3>
-                    <p>Сохраняй сеты, детали одежды и аксессуары. Потом надевай их на нужного героя.</p>
+                    <h3 id="bbcf-wardrobe-title"><i class="fa-solid fa-shirt"></i> Гардероб</h3>
                 </div>
                 <button type="button" class="bbcf-modal-close" title="Закрыть" aria-label="Закрыть гардероб" data-bbcf-wardrobe-close><i class="fa-solid fa-xmark"></i></button>
             </header>
@@ -34,35 +33,46 @@ export function renderWardrobeModalHtml({
     tags,
     editingId,
     visibleItems,
+    showSlots = true,
 }) {
+    const ownerLabel = slot => settings.references?.find(ref => ref.id === slot.id)?.name?.trim()
+        || ({ char: 'Персонаж', user: 'Пользователь' })[slot.id] || slot.label;
     return `
-        <aside class="bbcf-wardrobe-closet">
-            <div class="bbcf-wardrobe-tabs">
-                ${REFERENCE_SLOTS.map(slot => `<button type="button" class="${slot.id === owner.id ? 'active' : ''}" data-bbcf-wardrobe-owner="${escapeHtml(slot.id)}">${escapeHtml(slot.label)}</button>`).join('')}
+        <aside class="bbcf-wardrobe-closet" ${editingId ? 'inert' : ''}>
+            <h4>Кого одеваем</h4>
+            <select class="text_pole bbcf-wardrobe-owner-select" aria-label="Персонаж">
+                ${REFERENCE_SLOTS.map(slot => option(slot.id, owner.id, ownerLabel(slot))).join('')}
+            </select>
+            <div class="bbcf-wardrobe-tabs" role="group" aria-label="Персонаж">
+                ${REFERENCE_SLOTS.map(slot => `<button type="button" class="${slot.id === owner.id ? 'active' : ''}" aria-pressed="${slot.id === owner.id}" data-bbcf-wardrobe-owner="${escapeHtml(slot.id)}">${escapeHtml(ownerLabel(slot))}</button>`).join('')}
             </div>
+            <h4>Образ</h4>
             <div class="bbcf-wardrobe-mode">
-                <button type="button" class="${assignment.mode === 'full' ? 'active' : ''}" data-bbcf-wardrobe-mode="full"><i class="fa-solid fa-user"></i><span>Сет</span></button>
+                <button type="button" class="${assignment.mode === 'full' ? 'active' : ''}" data-bbcf-wardrobe-mode="full"><i class="fa-solid fa-user"></i><span>Комплект</span></button>
                 <button type="button" class="${assignment.mode === 'parts' ? 'active' : ''}" data-bbcf-wardrobe-mode="parts"><i class="fa-solid fa-layer-group"></i><span>По частям</span></button>
             </div>
-            <div class="bbcf-wardrobe-slots">
-                ${buildWardrobeSlotsHtml(settings, owner.id)}
-            </div>
+            <details class="bbcf-equipped" ${showSlots ? 'open' : ''}>
+                <summary>На персонаже · ${getWardrobeActiveItems(settings, owner.id).length}</summary>
+                <div class="bbcf-wardrobe-slots">${buildWardrobeSlotsHtml(settings, owner.id)}</div>
+            </details>
         </aside>
         <main class="bbcf-wardrobe-library">
+            ${editingId ? `<h4>${editingId === 'new' ? 'Новая вещь' : 'Изменить вещь'} · ${escapeHtml(ownerLabel(owner))}</h4>
+                ${buildWardrobeEditorHtml(settings, owner.id, category, editingId)}` : `
             <div class="bbcf-wardrobe-library-top">
-                <div class="bbcf-wardrobe-filter">
-                    ${buildWardrobeCategoryFiltersHtml(assignment, category)}
-                </div>
+                <h4>Вещи · ${visibleItems.length}</h4>
                 <div class="bbcf-wardrobe-library-actions">
                     <button type="button" class="menu_button" data-bbcf-wardrobe-recover title="Найти гардеробные картинки без записи в библиотеке"><i class="fa-solid fa-rotate-left"></i><span>Восстановить</span></button>
                     <button type="button" class="menu_button bbcf-primary" id="bbcf-wardrobe-new"><i class="fa-solid fa-plus"></i><span>Новая вещь</span></button>
                 </div>
             </div>
-            ${buildWardrobeTagFiltersHtml(tags, tag)}
-            ${editingId ? buildWardrobeEditorHtml(settings, owner.id, category, editingId) : ''}
-            <div class="bbcf-wardrobe-items">
-                ${visibleItems.length ? visibleItems.map(item => buildWardrobeItemCardHtml(settings, owner.id, item)).join('') : '<div class="bbcf-wardrobe-empty-large"><i class="fa-solid fa-shirt"></i><span>Здесь пока пусто</span></div>'}
+            <div class="bbcf-wardrobe-filter">
+                ${buildWardrobeCategoryFiltersHtml(assignment, category)}
             </div>
+            ${buildWardrobeTagFiltersHtml(tags, tag)}
+            <div class="bbcf-wardrobe-items">
+                ${visibleItems.length ? visibleItems.map(item => buildWardrobeItemCardHtml(settings, owner.id, item)).join('') : '<div class="bbcf-wardrobe-empty-large"><i class="fa-solid fa-shirt"></i><span>Для этого образа пока нет вещей</span></div>'}
+            </div>`}
         </main>
     `;
 }
@@ -148,17 +158,22 @@ function buildWardrobeEditorHtml(settings, ownerId, selectedCategory, editingId)
                 <input type="hidden" id="bbcf-wardrobe-editor-path" value="${escapeHtml(path)}">
             </div>
             <div class="bbcf-wardrobe-editor-fields">
+                <label for="bbcf-wardrobe-editor-name">Название</label>
                 <input class="text_pole" id="bbcf-wardrobe-editor-name" type="text" value="${escapeHtml(item?.name || '')}" placeholder="Название: летний сет, школьная форма, ленты">
                 <div class="bbcf-grid-2">
+                    <div class="bbcf-field"><label for="bbcf-wardrobe-editor-category">Категория</label>
                     <select class="text_pole" id="bbcf-wardrobe-editor-category">
                         ${allowedCategories.map(key => option(key, category, WARDROBE_CATEGORIES[key])).join('')}
-                    </select>
+                    </select></div>
+                    <div class="bbcf-field"><label for="bbcf-wardrobe-editor-target">Для кого</label>
                     <select class="text_pole" id="bbcf-wardrobe-editor-target">
-                        ${Object.entries(WARDROBE_TARGETS).map(([key, label]) => option(key, target, label)).join('')}
-                    </select>
+                        ${Object.entries(WARDROBE_TARGETS).map(([key, label]) => option(key, target, ({ char: 'Персонаж', user: 'Пользователь' })[key] || label)).join('')}
+                    </select></div>
                 </div>
+                <label for="bbcf-wardrobe-editor-description">Описание для изображения</label>
                 <textarea class="text_pole" id="bbcf-wardrobe-editor-description" rows="3" placeholder="Коротко опиши одежду, ткань, цвет, аксессуары и состояние образа.">${escapeHtml(item?.description || '')}</textarea>
-                <input class="text_pole" id="bbcf-wardrobe-editor-tags" type="text" value="${escapeHtml((item?.tags || []).join(', '))}" placeholder="Теги для поиска: вечер, дом, бой">
+                <label for="bbcf-wardrobe-editor-tags">Теги для поиска</label>
+                <input class="text_pole" id="bbcf-wardrobe-editor-tags" type="text" value="${escapeHtml((item?.tags || []).join(', '))}" placeholder="вечер, дом, бой">
                 <div class="bbcf-wardrobe-editor-actions">
                     <button class="menu_button" type="button" id="bbcf-wardrobe-editor-describe" ${path ? '' : 'disabled'}><i class="fa-solid fa-pen-nib"></i><span>Описать</span></button>
                     <button class="menu_button bbcf-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i><span>Сохранить</span></button>

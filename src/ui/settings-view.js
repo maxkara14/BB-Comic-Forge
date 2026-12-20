@@ -13,6 +13,8 @@ import {
 import { buildReferenceSettingsHtml, buildStyleReferenceSettingsHtml, buildWardrobeSummaryHtml } from '../wardrobe/view.js';
 import { escapeHtml, option } from './html.js';
 import { getImageQualityOptions } from '../providers/image-options.js';
+import { illustrationInstruction } from '../draft/illustration.js';
+import { illustrationPromptHint } from './illustration.js';
 
 export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '' } = {}) {
     const activeImageConnectionProfile = getActiveImageConnectionProfile(settings);
@@ -27,37 +29,15 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                 <section class="bbcf-section bbcf-dashboard">
                     <div class="bbcf-dashboard-heading">
                         <div>
-                            <span class="bbcf-eyebrow">Быстрый запуск</span>
                             <h4 class="bbcf-section-title"><i class="fa-solid fa-wand-magic-sparkles"></i><span data-bbcf-dashboard-heading>Готово к работе</span></h4>
                         </div>
                         <div class="bbcf-dashboard-heading-actions">
-                            <button class="menu_button bbcf-dashboard-presets" type="button" data-bbcf-open-preset-library><i class="fa-solid fa-palette"></i><span>Пресеты</span></button>
                             <label class="bbcf-toggle-pill"><input type="checkbox" id="bbcf-enabled" ${settings.enabled ? 'checked' : ''}><span data-bbcf-enabled-label>${settings.enabled ? 'Включено' : 'Выключено'}</span></label>
                         </div>
                     </div>
-                    <div class="bbcf-dashboard-grid">
-                        <button class="bbcf-dashboard-card" type="button" data-bbcf-dashboard-card="images" data-bbcf-open-settings="bbcf-image-settings">
-                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-image"></i></span>
-                            <span class="bbcf-dashboard-copy"><strong data-bbcf-dashboard-title>Генерация изображений</strong><small data-bbcf-dashboard-meta></small></span>
-                            <span data-bbcf-dashboard-status></span>
-                            <i class="fa-solid fa-chevron-right bbcf-dashboard-arrow"></i>
-                        </button>
-                        <button class="bbcf-dashboard-card" type="button" data-bbcf-dashboard-card="draft" data-bbcf-open-settings="bbcf-draft-settings">
-                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-scroll"></i></span>
-                            <span class="bbcf-dashboard-copy"><strong data-bbcf-dashboard-title>AI-черновик</strong><small data-bbcf-dashboard-meta></small></span>
-                            <span data-bbcf-dashboard-status></span>
-                            <i class="fa-solid fa-chevron-right bbcf-dashboard-arrow"></i>
-                        </button>
-                        <button class="bbcf-dashboard-card" type="button" data-bbcf-dashboard-card="recipe" data-bbcf-open-settings="bbcf-page-settings">
-                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-palette"></i></span>
-                            <span class="bbcf-dashboard-copy"><strong data-bbcf-dashboard-title>Настройки страницы</strong><small data-bbcf-dashboard-meta></small></span>
-                            <i class="fa-solid fa-chevron-right bbcf-dashboard-arrow"></i>
-                        </button>
-                        <button class="bbcf-dashboard-card" type="button" data-bbcf-dashboard-card="references" data-bbcf-open-settings="bbcf-reference-settings">
-                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-user-group"></i></span>
-                            <span class="bbcf-dashboard-copy"><strong data-bbcf-dashboard-title>Референсы</strong><small data-bbcf-dashboard-meta></small></span>
-                            <i class="fa-solid fa-chevron-right bbcf-dashboard-arrow"></i>
-                        </button>
+                    <div class="bbcf-quick-links">
+                        <button class="menu_button" type="button" id="bbcf-quick-wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб</button>
+                        <button class="menu_button" type="button" data-bbcf-open-preset-library><i class="fa-solid fa-palette"></i>Библиотека</button>
                     </div>
                     <button class="menu_button bbcf-primary bbcf-dashboard-open" type="button" id="bbcf-open-modal"><i class="fa-solid fa-book-open"></i><span>Открыть кузницу</span></button>
                     <details class="bbcf-dashboard-preferences">
@@ -75,7 +55,15 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                 </section>
 
                 <details class="bbcf-section bbcf-settings-details" id="bbcf-image-settings">
-                    <summary class="bbcf-section-title"><i class="fa-solid fa-plug"></i><span>Генерация изображений</span><small id="bbcf-image-settings-meta"></small></summary>
+                    <summary class="bbcf-section-title">
+                        <span class="bbcf-settings-line" data-bbcf-dashboard-card="images">
+                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-image"></i></span>
+                            <span class="bbcf-dashboard-copy"><strong>Генерация изображений</strong>
+                                <small id="bbcf-image-settings-meta"></small>
+                            </span>
+                            <span data-bbcf-dashboard-status></span>
+                        </span>
+                    </summary>
                     <p class="bbcf-hint bbcf-provider-note" id="bbcf-provider-note"></p>
                     <div class="bbcf-compact-tools">
                         <div class="bbcf-row">
@@ -200,7 +188,15 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                 </details>
 
                 <details class="bbcf-section bbcf-settings-details" id="bbcf-draft-settings">
-                    <summary class="bbcf-section-title"><i class="fa-solid fa-scroll"></i><span>AI-черновик</span><small id="bbcf-draft-settings-meta"></small></summary>
+                    <summary class="bbcf-section-title">
+                        <span class="bbcf-settings-line" data-bbcf-dashboard-card="draft">
+                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-scroll"></i></span>
+                            <span class="bbcf-dashboard-copy"><strong>AI-черновик</strong>
+                                <small id="bbcf-draft-settings-meta"></small>
+                            </span>
+                            <span data-bbcf-dashboard-status></span>
+                        </span>
+                    </summary>
                     <div class="bbcf-row">
                         <label for="bbcf-context-messages">Контекст сообщений из чата</label>
                         <input id="bbcf-context-messages" class="text_pole" type="number" min="0" max="20" value="${settings.contextMessages}">
@@ -208,9 +204,9 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                     <details class="bbcf-advanced">
                         <summary><i class="fa-solid fa-image"></i> Иллюстрация · инструкция</summary>
                         <div class="bbcf-advanced-body bbcf-field">
-                            <label for="bbcf-illustration-prompt">Базовый пресет иллюстрации</label>
-                            <textarea id="bbcf-illustration-prompt" class="text_pole" rows="4">${escapeHtml(settings.illustrationPrompt)}</textarea>
-                            <small class="bbcf-hint">Свои варианты можно сохранить в редакторе иллюстрации.</small>
+                            <label for="bbcf-illustration-prompt">Промпт AI-черновика иллюстрации</label>
+                            <textarea id="bbcf-illustration-prompt" class="text_pole" rows="10">${escapeHtml(illustrationInstruction(settings.illustrationPrompt))}</textarea>
+                            ${illustrationPromptHint}
                         </div>
                     </details>
                     <details class="bbcf-advanced">
@@ -280,7 +276,14 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                 </details>
 
                 <details class="bbcf-section bbcf-settings-details" id="bbcf-reference-settings">
-                    <summary class="bbcf-section-title"><i class="fa-solid fa-images"></i><span>Референсы</span><small id="bbcf-reference-settings-meta"></small></summary>
+                    <summary class="bbcf-section-title">
+                        <span class="bbcf-settings-line" data-bbcf-dashboard-card="references">
+                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-users"></i></span>
+                            <span class="bbcf-dashboard-copy"><strong>Персонажи и референсы</strong>
+                                <small id="bbcf-reference-settings-meta"></small>
+                            </span>
+                        </span>
+                    </summary>
                     <details class="bbcf-reference-group">
                         <summary><i class="fa-solid fa-user-group"></i><span>Персонажи</span></summary>
                         <div class="bbcf-ref-grid">
@@ -310,7 +313,14 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                 </details>
 
                 <details class="bbcf-section bbcf-settings-details" id="bbcf-page-settings">
-                    <summary class="bbcf-section-title"><i class="fa-solid fa-table-cells-large"></i><span>Страница и тонкая настройка</span><small id="bbcf-page-settings-meta"></small></summary>
+                    <summary class="bbcf-section-title">
+                        <span class="bbcf-settings-line" data-bbcf-dashboard-card="recipe">
+                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-table-cells-large"></i></span>
+                            <span class="bbcf-dashboard-copy"><strong>Параметры комикса</strong>
+                                <small id="bbcf-page-settings-meta"></small>
+                            </span>
+                        </span>
+                    </summary>
                     <div class="bbcf-grid-2">
                         <div class="bbcf-row">
                             <label for="bbcf-generation-mode">Режим</label>

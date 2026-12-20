@@ -1,4 +1,4 @@
-#bbcf-settings, .bbcf-modal-root {
+#bbcf-settings, .bbcf-modal-root, .bbcf-wardrobe-modal-root, .bbcf-preset-library {
     --bbcf-bg: #101217;
     --bbcf-panel: #171a21;
     --bbcf-panel-2: #20242d;
@@ -467,7 +467,8 @@
     grid-template-rows: auto minmax(0, 1fr);
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 8px;
+    border-radius: 14px;
+    font: 14px/1.45 "Segoe UI", "Noto Sans", sans-serif;
     background: #101217;
     color: #eef2f7;
     box-shadow: 0 26px 80px rgba(0, 0, 0, 0.64);
@@ -480,7 +481,7 @@
     gap: 12px;
     padding: 14px 16px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    background: linear-gradient(135deg, rgba(98, 214, 210, 0.1), rgba(255, 122, 182, 0.08));
+    background: var(--bbcf-panel);
 }
 
 .bbcf-wardrobe-modal-header h3,
@@ -507,6 +508,25 @@
     grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
     overflow: hidden;
 }
+
+.bbcf-wardrobe-modal h4 { margin: 0 0 10px; font-size: .94rem; font-weight: 600; }
+.bbcf-wardrobe-modal .bbcf-wardrobe-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 18px; }
+.bbcf-wardrobe-owner-select { display: none; }
+.bbcf-equipped summary { color: var(--bbcf-muted); cursor: pointer; padding: 6px 0 10px; }
+.bbcf-wardrobe-item-image:not(:has(img)) { aspect-ratio: auto; height: 100px; }
+.bbcf-wardrobe-item-image > i { font-size: 1.6rem; }
+.bbcf-wardrobe-item .bbcf-wardrobe-card-actions { align-self: end; }
+.bbcf-wardrobe-modal .bbcf-wardrobe-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bbcf-wardrobe-modal .bbcf-wardrobe-filter { margin-bottom: 12px; }
+.bbcf-wardrobe-library-top h4 { margin: 0; }
+.bbcf-wardrobe-closet[inert] { opacity: .65; }
+.bbcf-wardrobe-modal .bbcf-wardrobe-editor { padding: 14px; gap: 16px; border-radius: 10px; background: var(--bbcf-panel); }
+.bbcf-wardrobe-editor .bbcf-field { margin: 0; min-width: 0; }
+.bbcf-wardrobe-editor label { font-size: .83rem; color: var(--bbcf-muted); }
+.bbcf-wardrobe-modal .menu_button { border-radius: 8px; min-height: 34px; margin: 0; }
+.bbcf-wardrobe-modal .bbcf-wardrobe-item { display: flex; flex-direction: column; border-radius: 10px; background: var(--bbcf-panel); }
+.bbcf-wardrobe-modal .bbcf-wardrobe-item-body { flex: 1; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 10px; }
+.bbcf-wardrobe-item-body p { color: var(--bbcf-muted); font-size: .83rem; overflow-wrap: anywhere; }
 
 .bbcf-wardrobe-closet,
 .bbcf-wardrobe-library {
@@ -538,10 +558,13 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 30px;
+    min-height: 34px;
     padding: 4px 10px;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 999px;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    font: inherit;
     background: rgba(255, 255, 255, 0.05);
     color: #d8dee8;
     cursor: pointer;
@@ -896,22 +919,22 @@
     color: inherit;
 }
 
-#bbcf-illustration-form .bbcf-form-content {
+.bbcf-modal .bbcf-form .bbcf-form-content {
     display: flex;
     flex-direction: column;
     gap: 13px;
     container-type: inline-size;
 }
 
-#bbcf-illustration-form .bbcf-form-content > * { flex: none; }
-#bbcf-illustration-form .bbcf-field { min-width: 0; margin: 0; }
-#bbcf-illustration-form .text_pole { width: 100%; box-sizing: border-box; }
+.bbcf-modal .bbcf-form .bbcf-form-content > * { flex: none; }
+.bbcf-modal .bbcf-form .bbcf-field { min-width: 0; margin: 0; }
+.bbcf-modal .bbcf-form .text_pole { width: 100%; box-sizing: border-box; }
 .bbcf-moment {
     margin-top: -7px;
     overflow-wrap: anywhere;
 }
 
-#bbcf-moment-name { color: var(--bbcf-muted); font-weight: 400; font-size: .78rem; }
+.bbcf-moment strong { color: var(--bbcf-muted); font-weight: 400; font-size: .78rem; }
 #bbcf-moment-text { width: 100%; max-height: 6em; overflow: auto; line-height: 1.5; border-left: 2px solid var(--bbcf-cyan); padding-left: 10px; }
 #bbcf-moment-text:empty, #bbcf-art-feedback:empty, #bbcf-art-size:empty { display: none; }
 #bbcf-art-size { margin: -7px 0 0; }
@@ -927,11 +950,11 @@
 .bbcf-art-sections .bbcf-disclosure-toggle { padding: 13px 2px; font-size: .88rem; font-weight: 600; }
 .bbcf-art-sections .bbcf-disclosure-toggle small { margin-left: auto; color: var(--bbcf-muted); font-weight: 400; }
 .bbcf-art-sections .bbcf-advanced-body { display: grid; gap: 12px; padding: 3px 1px 14px; }
-#bbcf-illustration-form #bbcf-art-name { flex: 1 1 144px; }
+.bbcf-modal .bbcf-form #bbcf-art-name { flex: 1 1 144px; }
 #bbcf-art-ai, .bbcf-modal .bbcf-ai-draft-action { background: #193438; color: var(--bbcf-cyan); border: 1px solid #335c5d; }
 #bbcf-art-tags, #bbcf-draft-panel-tags { font: .86rem/1.5 Consolas, monospace; }
 @container (min-width: 364px) {
-    #bbcf-illustration-form .bbcf-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bbcf-modal .bbcf-form .bbcf-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 315px) {
     .bbcf-art-options { grid-template-columns: minmax(0, 1fr) 64px; }
@@ -939,8 +962,27 @@
 }
 .bbcf-art-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .bbcf-art-row .menu_button { margin: 0; width: auto; min-height: 34px; padding: 5px 10px; }
-#bbcf-illustration-form textarea { font: inherit; line-height: 1.45; }
-#bbcf-illustration-form .bbcf-primary { min-height: 40px; padding: 8px 12px; }
+
+.bbcf-modal .bbcf-form .bbcf-primary { min-height: 40px; padding: 8px 12px; }
+.bbcf-context-label {
+    color: var(--bbcf-text);
+    background-color: var(--bbcf-panel);
+    border: 1px solid #363c48;
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+.bbcf-layout-mini { width: 40px; height: 50px; display: grid; gap: 3px; grid-template-columns: repeat(2, 1fr); }
+.bbcf-layout-mini[data-layout="webtoon"] { grid-template-columns: 1fr; }
+.bbcf-layout-mini i { border: 1px solid var(--bbcf-cyan); border-radius: 2px; background: #163335; }
+.bbcf-layout-mini i:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.bbcf-modal [hidden], .bbcf-preset-library [hidden] { display: none !important; }
+.bbcf-tag-editor { display: grid; gap: 10px; min-width: 0; }
+.bbcf-tag-editor .bbcf-field { min-width: 0; margin: 0; }
+.bbcf-tag-editor .text_pole[data-tag-name] { flex: 1 1 140px; min-width: 0; }
+.bbcf-tag-editor small:empty { display: none; }
+.bbcf-tag-editor small { color: var(--bbcf-cyan); }
+.bbcf-tag-editor textarea { width: 100%; }
+.bbcf-tag-editor .menu_button { white-space: normal; }
 .bbcf-art-placeholder {
     display: grid;
     place-content: center;
@@ -966,7 +1008,7 @@
 
 @media (max-width: 780px) {
     .bbcf-modal-header { flex-wrap: wrap; }
-    .bbcf-kind { order: 3; flex: 1 0 95%; }
+    .bbcf-modal .bbcf-kind { order: 3; flex: 1 0 95%; }
     .bbcf-kind button { min-height: 34px; }
 }
 
@@ -1456,7 +1498,7 @@
     gap: 6px;
     justify-content: stretch;
     min-width: 0;
-    order: -1;
+    order: 0;
 }
 
 .bbcf-compact-actions .menu_button {
@@ -1568,15 +1610,28 @@
 
 .bbcf-preset-library {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
     width: 100%;
     min-width: 0;
-    color: var(--SmartThemeBodyColor);
+    color: var(--bbcf-text);
+    font: 14px/1.45 "Segoe UI", "Noto Sans", sans-serif;
 }
 
 .popup.bbcf-preset-library-popup {
     width: min(var(--bbcf-preset-library-width, 660px), calc(100dvw - 2em));
+    background: #101217;
+    border-radius: 14px;
+    border: 1px solid #363c48;
 }
+.bbcf-library-switch { width: min(100%, 340px); }
+.bbcf-preset-library .bbcf-tag-editor { max-width: 640px; margin: auto; text-align: left; }
+.bbcf-preset-library .bbcf-tag-editor [data-tag-apply] { width: 100%; min-height: 38px; margin: 0; }
+.bbcf-tag-editor [data-tag-save] { gap: 6px; }
+.bbcf-preset-library .menu_button { border-radius: 8px; min-height: 34px; margin: 0; }
+.bbcf-preset-library .bbcf-preset-library-toolbar { margin-bottom: 12px; }
+.bbcf-preset-library details:not(.bbcf-preset-action-menu) { color: var(--bbcf-muted); }
+.bbcf-preset-library pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .bbcf-preset-library-header,
 .bbcf-preset-library-toolbar {
@@ -1686,17 +1741,15 @@
 
 .bbcf-preset-library-card {
     position: relative;
-    display: grid;
-    grid-template-rows: auto minmax(2.7em, 1fr) auto auto auto;
+    display: flex;
+    flex-direction: column;
     gap: 10px;
     min-width: 0;
-    min-height: 218px;
-    aspect-ratio: 1;
+    min-height: 172px;
     padding: 13px;
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 12px;
-    background: rgba(20, 25, 34, 0.86);
-    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.16);
+    background: var(--bbcf-panel);
 }
 
 .bbcf-preset-library-card.is-active {
@@ -1788,7 +1841,7 @@
     margin-top: auto;
 }
 
-.bbcf-preset-library-card footer > .menu_button {
+.bbcf-preset-library-card footer > .bbcf-primary {
     flex: 1;
     justify-content: center;
 }
@@ -2776,9 +2829,16 @@ body.bbcf-lightbox-open {
     }
 
     .bbcf-wardrobe-modal-body {
+        display: block;
         overflow: auto;
         -webkit-overflow-scrolling: touch;
     }
+    .bbcf-wardrobe-closet[inert] { display: none; }
+    .bbcf-wardrobe-modal .bbcf-wardrobe-tabs { display: none; }
+    .bbcf-wardrobe-owner-select { display: block; width: 100%; }
+    .bbcf-wardrobe-modal .bbcf-wardrobe-owner-select { margin-bottom: 12px; }
+    .bbcf-wardrobe-editor-image-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bbcf-wardrobe-editor-image-actions .menu_button { width: 100%; }
 
     .bbcf-wardrobe-library {
         overflow: visible;
@@ -2904,14 +2964,17 @@ body.bbcf-lightbox-open {
     .bbcf-wardrobe-items {
         grid-template-columns: 1fr;
     }
+    .bbcf-wardrobe-modal .bbcf-wardrobe-item { flex-direction: row; }
+    .bbcf-wardrobe-item-image { flex: 0 0 30%; aspect-ratio: auto; }
+    .bbcf-wardrobe-item-image:not(:has(img)) { height: auto; }
+    .bbcf-wardrobe-item-image span { left: 3px; right: 3px; padding: 3px; text-align: center; overflow-wrap: anywhere; }
+    .bbcf-wardrobe-item-body { min-width: 0; }
 
     .bbcf-wardrobe-editor-preview {
         grid-template-rows: 150px auto;
     }
 
-    .bbcf-wardrobe-editor-actions .menu_button {
-        flex: 1 1 100%;
-    }
+    .bbcf-wardrobe-editor-actions .menu_button { flex: 1 1 auto; }
 }
 
 /* Progressive settings dashboard */
@@ -2997,72 +3060,44 @@ body.bbcf-lightbox-open {
     }
 }
 
-#bbcf-settings .bbcf-dashboard-grid {
+#bbcf-settings .bbcf-quick-links {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
 }
-
-#bbcf-settings .bbcf-dashboard-card {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) auto 14px;
-    align-items: center;
-    gap: 9px;
-    padding: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 9px;
-    background: rgba(255, 255, 255, 0.035);
-    color: var(--bbcf-text);
-    text-align: left;
-    cursor: pointer;
-    transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
-}
-
-#bbcf-settings .bbcf-dashboard-card:hover {
-    border-color: rgba(98, 214, 210, 0.35);
-    background: rgba(98, 214, 210, 0.07);
-    transform: translateY(-1px);
-}
-
-#bbcf-settings .bbcf-dashboard-icon,
-.bbcf-recipe-icon {
-    width: 36px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-    border-radius: 9px;
-    background: linear-gradient(135deg, rgba(98, 214, 210, 0.18), rgba(255, 122, 182, 0.14));
-    color: #bdf7f2;
-}
-
-#bbcf-settings .bbcf-dashboard-copy,
-.bbcf-recipe-copy,
-.bbcf-workflow-heading {
+#bbcf-settings .bbcf-quick-links .menu_button { width: 100%; margin: 0; min-height: 36px; }
+#bbcf-settings .bbcf-settings-line {
     min-width: 0;
     display: grid;
-    gap: 2px;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
 }
-
-#bbcf-settings .bbcf-dashboard-copy strong,
-#bbcf-settings .bbcf-dashboard-copy small,
-.bbcf-recipe-copy strong,
-.bbcf-recipe-copy small,
-.bbcf-workflow-heading strong,
-.bbcf-workflow-heading small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+#bbcf-settings .bbcf-dashboard-icon {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: #193438;
+    color: var(--bbcf-cyan);
 }
-
-#bbcf-settings .bbcf-dashboard-copy strong {
-    font-size: 0.84rem;
-}
-
-#bbcf-settings .bbcf-dashboard-copy small,
-.bbcf-recipe-copy small,
-.bbcf-workflow-heading small {
-    color: #9eabbc;
-    font-size: 0.72rem;
+#bbcf-settings .bbcf-dashboard-copy { min-width: 0; display: grid; gap: 3px; text-align: left; }
+#bbcf-settings .bbcf-dashboard-copy strong { font-size: .86rem; overflow-wrap: anywhere; }
+#bbcf-settings .bbcf-settings-body { container-type: inline-size; gap: 7px; color: var(--bbcf-text); }
+#bbcf-settings .bbcf-section { background: var(--bbcf-bg); border: 1px solid var(--bbcf-border); border-radius: 10px; }
+#bbcf-settings .bbcf-section[data-bbcf-expanded="true"] { border-color: #376262; }
+#bbcf-settings .bbcf-settings-details .bbcf-advanced { background: transparent; margin: 0; }
+@container (max-width: 380px) {
+    #bbcf-settings .bbcf-ref-card .bbcf-ref-actions .menu_button {
+        min-width: 0;
+        margin: 0;
+        padding: 4px;
+        font-size: .76rem;
+        flex-direction: column;
+    }
+    #bbcf-settings .bbcf-status-chip > span { display: none; }
+    #bbcf-settings .bbcf-quick-links .menu_button { font-size: .82rem; padding: 6px; white-space: normal; }
 }
 
 .bbcf-status-chip {
@@ -3086,16 +3121,6 @@ body.bbcf-lightbox-open {
     color: #f4d681;
 }
 
-#bbcf-settings .bbcf-dashboard-arrow {
-    color: #758195;
-    font-size: 0.72rem;
-    transition: color 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-#bbcf-settings .bbcf-dashboard-card[aria-expanded="true"] .bbcf-dashboard-arrow {
-    color: #9ee7e1;
-    transform: rotate(90deg);
-}
 
 #bbcf-settings .bbcf-dashboard-open {
     width: 100%;
@@ -3120,7 +3145,7 @@ body.bbcf-lightbox-open {
     font: 14px/1.45 "Segoe UI", "Noto Sans", sans-serif;
 }
 
-.bbcf-modal .text_pole, #bbcf-settings .text_pole {
+.bbcf-modal .text_pole, #bbcf-settings .text_pole, .bbcf-wardrobe-modal .text_pole, .bbcf-preset-library .text_pole {
     box-sizing: border-box;
     margin: 0;
     padding: 8px 10px;
@@ -3130,7 +3155,8 @@ body.bbcf-lightbox-open {
     color: var(--bbcf-text);
     font: inherit;
 }
-.bbcf-modal select.text_pole, #bbcf-settings select.text_pole { padding-right: 22px; }
+.bbcf-modal select.text_pole, #bbcf-settings select.text_pole, .bbcf-wardrobe-modal select.text_pole, .bbcf-preset-library select.text_pole { padding-right: 22px; }
+.bbcf-preset-library .bbcf-preset-library-search input.text_pole { padding-left: 32px; }
 .bbcf-modal .menu_button { border-radius: 8px; font-size: .85rem; }
 .bbcf-generate-toolbar .bbcf-primary { min-height: 40px; padding: 8px 12px; }
 .bbcf-art-sections .bbcf-disclosure-toggle:after { margin-left: 5px; }
@@ -3138,42 +3164,7 @@ body.bbcf-lightbox-open {
 .bbcf-modal .text_pole::placeholder { color: #97a2b3; opacity: 1; }
 .bbcf-modal .bbcf-form-content { background: var(--bbcf-bg); }
 .bbcf-modal .bbcf-field label { color: #b7c3d3; font-weight: 500; }
-.bbcf-recipe-bar .bbcf-field { margin: 0; min-width: 0; }
-.bbcf-recipe-bar .bbcf-field label { font-size: .76rem; }
-
-.bbcf-mobile-view-tabs {
-    display: none;
-}
-
-.bbcf-recipe-bar {
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-    padding: 11px;
-    border: 1px solid var(--bbcf-border);
-    border-radius: 10px;
-    background: var(--bbcf-panel);
-}
-
-.bbcf-recipe-copy strong {
-    color: #eef2f7;
-    font-size: 0.88rem;
-}
-
-.bbcf-workflow-stack {
-    display: grid;
-    gap: 10px;
-}
-
-.bbcf-workflow-card {
-    margin: 0 0 10px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.035);
-    overflow: hidden;
-}
+.bbcf-mobile-view-tabs { display: none; }
 
 /* Shared disclosure component */
 .bbcf-disclosure {
@@ -3250,14 +3241,14 @@ body.bbcf-lightbox-open {
 
 #bbcf-settings .bbcf-disclosure.bbcf-section > .bbcf-disclosure-toggle {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px;
     padding: 4px;
 }
 
 #bbcf-settings .bbcf-disclosure.bbcf-section > .bbcf-disclosure-toggle small {
-    max-width: 150px;
+    max-width: 100%;
     color: var(--bbcf-muted);
     font-size: 0.7rem;
     font-weight: 500;
@@ -3298,14 +3289,6 @@ body.bbcf-lightbox-open {
     font-weight: 700;
 }
 
-.bbcf-workflow-card > .bbcf-disclosure-toggle {
-    min-height: 54px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    color: #e6edf7;
-}
 
 @media (prefers-reduced-motion: reduce) {
     .bbcf-disclosure-panel,
@@ -3316,43 +3299,6 @@ body.bbcf-lightbox-open {
     }
 }
 
-.bbcf-workflow-number {
-    flex: 0 0 30px;
-    width: 30px;
-    height: 30px;
-    display: grid;
-    place-items: center;
-    border-radius: 9px;
-    background: rgba(98, 214, 210, 0.11);
-    color: #9ee7e1;
-    font-size: 0.78rem;
-    font-weight: 900;
-}
-
-.bbcf-workflow-heading {
-    flex: 1 1 auto;
-}
-
-.bbcf-workflow-heading strong {
-    font-size: 0.86rem;
-}
-
-.bbcf-workflow-body {
-    padding: 0 12px 12px;
-}
-
-.bbcf-workflow-scene {
-    background: linear-gradient(145deg, rgba(98, 214, 210, 0.065), rgba(255, 255, 255, 0.025));
-}
-
-.bbcf-scene-field {
-    margin-bottom: 8px;
-}
-
-.bbcf-ai-draft-action {
-    width: 100%;
-    min-height: 38px;
-}
 
 .bbcf-draft-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .bbcf-draft-actions .menu_button { flex: 1 1 150px; min-width: 0; margin: 0; padding: 8px 10px; white-space: normal; line-height: 1.35; }
@@ -3428,9 +3374,6 @@ body.bbcf-lightbox-open {
         min-height: 0;
     }
 
-    .bbcf-workflow-body > .bbcf-grid-2 {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
 }
 
 @media (max-width: 860px) {
@@ -3521,27 +3464,6 @@ body.bbcf-lightbox-open {
         display: none;
     }
 
-    #bbcf-settings .bbcf-dashboard-card {
-        grid-template-columns: 34px minmax(0, 1fr) 12px;
-    }
-
-    #bbcf-settings .bbcf-dashboard-card .bbcf-status-chip {
-        display: none;
-    }
-
-    #bbcf-settings .bbcf-disclosure.bbcf-section > .bbcf-disclosure-toggle small {
-        display: none;
-    }
-
-    .bbcf-recipe-bar {
-        grid-template-columns: 36px minmax(0, 1fr);
-    }
-
-    .bbcf-recipe-bar > .bbcf-field {
-        grid-column: 1 / -1;
-        grid-template-columns: auto minmax(0, 1fr);
-        align-items: center;
-    }
 
     .bbcf-generate-toolbar {
         align-items: stretch;
@@ -3561,5 +3483,18 @@ body.bbcf-lightbox-open {
 }
 
 .bbcf-compact-actions.bbcf-image-profile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.bbcf-image-profile-actions .menu_button { width: 100%; white-space: normal; overflow-wrap: break-word; }
+#bbcf-settings .bbcf-image-profile-actions .menu_button { width: 100%; margin: 0; min-height: 36px; white-space: normal; overflow-wrap: anywhere; font-size: .82rem; }
 .bbcf-image-profile-actions .menu_button:last-child { grid-column: 1 / -1; }
+#bbcf-settings .bbcf-settings-details > .bbcf-disclosure-panel > .bbcf-disclosure-panel-inner {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+}
+#bbcf-settings .bbcf-compact-tools { margin: 0; }
+#bbcf-settings .bbcf-settings-details .bbcf-field { margin-bottom: 0; }
+#bbcf-settings .bbcf-dashboard-heading-actions { display: flex; width: auto; }
+#bbcf-settings .bbcf-dashboard-heading { flex-direction: row; align-items: center; flex-wrap: wrap; }
+#bbcf-settings .bbcf-dashboard-heading-actions > * { width: auto; flex: none; }
+@container (max-width: 340px) {
+    #bbcf-settings .bbcf-image-profile-actions { grid-template-columns: minmax(0, 1fr); }
+}

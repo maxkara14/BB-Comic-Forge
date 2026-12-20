@@ -6,6 +6,10 @@ import { makeId } from '../core/id.js';
 import { artPresets, artRecipe } from '../presets/illustration.js';
 import { CLASSIC_SIZES, COMPATIBLE_SIZES, getImageParameterMode } from '../providers/image-options.js';
 import { setDisclosureExpanded } from './disclosure.js';
+import { renderTagEditor } from '../presets/tag-styles.js';
+
+export const illustrationPromptHint = `<small class="bbcf-hint">Контекст задают {{recent_chat}}, {{selected_message}}, {{character_lock}}, {{user_persona}} и {{character_context}}. Без макросов используется прежний полный контекст. В ручном режиме текст чата исключён.</small>
+    <small class="bbcf-hint">{{format_rules}} добавляет правила Danbooru, {{dialogue_rules}} учитывает режим реплик. Оставь их для переключения формата и текста.</small>`;
 
 export function renderIllustrationForm() {
     return `
@@ -26,8 +30,20 @@ export function renderIllustrationForm() {
                     <button class="menu_button" type="button" id="bbcf-art-ai"></button>
                 </div>
                 <textarea class="text_pole" id="bbcf-art-scene" name="scene" rows="4" placeholder="Опиши кадр или оставь выбор момента AI."></textarea>
-                <label for="bbcf-art-instruction">Что подчеркнуть или изменить?</label>
-                <input class="text_pole" id="bbcf-art-instruction" name="instruction" placeholder="Например, момент у двери, свет из дома">
+                <div class="bbcf-draft-actions">
+                    <button class="menu_button" type="button" id="bbcf-art-revise" aria-expanded="false" aria-controls="bbcf-art-revision"><i class="fa-solid fa-pen-to-square"></i>Скорректировать черновик</button>
+                    <button class="menu_button bbcf-draft-clear" type="button" id="bbcf-art-clear"><i class="fa-solid fa-eraser"></i>Очистить</button>
+                </div>
+                <div id="bbcf-art-revision" class="bbcf-draft-revision" hidden>
+                    <label for="bbcf-art-instruction">Что изменить в черновике</label>
+                    <textarea class="text_pole" id="bbcf-art-instruction" name="instruction" rows="3" maxlength="4000" placeholder="Например, покажи момент у двери крупным планом."></textarea>
+                    <div class="bbcf-draft-actions">
+                        <button class="menu_button" type="button" id="bbcf-art-apply"><i class="fa-solid fa-wand-magic-sparkles"></i>Применить правки</button>
+                        <button class="menu_button" type="button" id="bbcf-art-close">Закрыть</button>
+                        <button class="menu_button" type="button" id="bbcf-art-cancel" hidden>Отменить запрос</button>
+                    </div>
+                </div>
+                <button class="menu_button bbcf-draft-clear-undo" type="button" id="bbcf-art-undo" hidden><i class="fa-solid fa-rotate-left"></i>Вернуть черновик</button>
             </div>
             <div class="bbcf-art-options">
                 <div class="bbcf-field"><label for="bbcf-art-framing">Композиция</label><select class="text_pole" id="bbcf-art-framing" name="framing">
@@ -41,6 +57,7 @@ export function renderIllustrationForm() {
                 <label for="bbcf-art-tags">Теги сцены · Danbooru</label>
                 <textarea class="text_pole" id="bbcf-art-tags" name="sceneTags" rows="2" placeholder="solo, looking back, train station, rain"></textarea>
                 <small class="bbcf-hint" id="bbcf-art-tags-note">При генерации используются эти теги. После правок сцены обнови их через AI или вручную.</small>
+                ${renderTagEditor('art')}
             </div>
             <div class="bbcf-art-sections">
             <details class="bbcf-advanced" id="bbcf-art-dialogue">
@@ -58,13 +75,15 @@ export function renderIllustrationForm() {
             <details class="bbcf-advanced" id="bbcf-art-recipe">
                 <summary><i class="fa-solid fa-sliders"></i> Настройки пресета <small id="bbcf-art-format-label"></small></summary>
                 <div class="bbcf-advanced-body">
-                    <div class="bbcf-field"><label for="bbcf-art-prompt">Инструкция для AI-черновика</label><textarea class="text_pole" id="bbcf-art-prompt" name="draftPrompt" rows="3"></textarea></div>
+                    <div class="bbcf-field">
+                        <label for="bbcf-art-prompt">Промпт AI-черновика иллюстрации</label>
+                        <textarea class="text_pole" id="bbcf-art-prompt" name="draftPrompt" rows="10"></textarea>
+                        ${illustrationPromptHint}
+                    </div>
                     <div class="bbcf-grid-2">
                         <div class="bbcf-field"><label for="bbcf-art-format">Формат промпта</label><select id="bbcf-art-format" class="text_pole" name="promptFormat"><option value="text">Обычный текст</option><option value="danbooru">Danbooru · NAI</option></select></div>
                         <div class="bbcf-field" data-art-text><label for="bbcf-art-style">Стиль</label><select class="text_pole" id="bbcf-art-style" name="stylePreset"></select></div>
-                        <div class="bbcf-field" data-art-tags><label for="bbcf-art-style-tags">Теги стиля</label><input id="bbcf-art-style-tags" class="text_pole" name="styleTags" list="bbcf-tag-styles" placeholder="monochrome, manga"></div>
                     </div>
-                    <datalist id="bbcf-tag-styles"></datalist>
                     <div class="bbcf-field"><label for="bbcf-art-negative">Негативный промпт</label><textarea class="text_pole" rows="2" name="negativePrompt" id="bbcf-art-negative"></textarea></div>
                     <div class="bbcf-art-row">
                         <input class="text_pole" id="bbcf-art-name" maxlength="80" aria-label="Название пресета" placeholder="Название нового пресета">
@@ -75,7 +94,7 @@ export function renderIllustrationForm() {
                 </div>
             </details>
             <details class="bbcf-advanced">
-                <summary><i class="fa-solid fa-user"></i> Персонажи и отправка</summary>
+                <summary><i class="fa-solid fa-user"></i> Персонажи и отправка <small id="bbcf-art-cast"></small></summary>
                 <div class="bbcf-advanced-body">
                     <div class="bbcf-art-row">
                         <span class="bbcf-hint" id="bbcf-art-refs"></span>
@@ -104,18 +123,50 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     const origin = find('source');
     const resumeButton = find('resume');
     let scope, base, source, selectedId, busy = false;
+    let revising = false;
+    let undo = null;
+    const contentFields = ['scene', 'instruction', 'characterLock', 'sceneTags', 'bubbles'];
+
+    function showRevision(open) {
+        find('revision').hidden = !open;
+        find('revise').setAttribute('aria-expanded', String(open));
+        if (open) fields.instruction.focus();
+    }
+
+    function discardUndo() {
+        undo = null;
+        find('undo').hidden = true;
+    }
+
+    find('revise').addEventListener('click', () => showRevision(find('revision').hidden));
+    find('close').addEventListener('click', () => showRevision(false));
+    find('cancel').addEventListener('click', cancel);
+    find('apply').addEventListener('click', async () => {
+        if (busy) return;
+        if (!fields.instruction.value.trim()) return fields.instruction.focus();
+        revising = true;
+        try { await onDraft(); }
+        finally { revising = false; updateBusy(false); }
+    });
+    find('clear').addEventListener('click', () => {
+        if (busy || scope !== getScope() || !contentFields.some(key => fields[key].value.trim())) return;
+        undo = Object.fromEntries(contentFields.map(key => [key, fields[key].value]));
+        for (const key of contentFields) fields[key].value = '';
+        find('undo').hidden = false;
+        showRevision(false);
+        changed();
+    });
+    find('undo').addEventListener('click', () => {
+        if (!undo || busy || scope !== getScope()) return;
+        for (const [key, value] of Object.entries(undo)) fields[key].value = value;
+        discardUndo();
+        changed();
+    });
 
     function populatePresets(settings, id) {
         const presets = artPresets(settings);
         fields.presetId.innerHTML = presets.map(p => option(p.id, id, p.label)).join('');
-        findStyles(presets);
     }
-
-    function findStyles(presets) {
-        form.querySelector('#bbcf-tag-styles').innerHTML = presets.filter(p => p.promptFormat === 'danbooru' && p.styleTags)
-            .map(p => option(p.styleTags, '', p.label)).join('');
-    }
-    findStyles(artPresets(getSettings()));
 
     // Opening the forge starts with context. Only an explicit chat shortcut pins a message.
     function load(messageId, resume = false, mode, restore = false) {
@@ -125,6 +176,8 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         }
         const settings = getSettings();
         if (scope !== getScope()) selectedId = null;
+        discardUndo();
+        showRevision(false);
         scope = getScope();
         const saved = settings.illustrationDrafts?.[scope];
         const chat = getChat();
@@ -167,6 +220,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
             }
         }
         find('name').value = '';
+        root.tagEditors?.art.refresh();
         find('feedback').textContent = '';
         if (base.bubbles) setDisclosureExpanded(find('dialogue'), true);
         form.querySelector('.bbcf-form-content').scrollTop = 0;
@@ -202,6 +256,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
             }
             field.value = value ?? '';
         }
+        root.tagEditors?.art.refresh();
     }
 
     function savePreset(update) {
@@ -223,6 +278,8 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         if (update) Object.assign(existing, recipe);
         else settings.illustrationPresets.push(recipe);
         populatePresets(settings, recipe.id);
+        root.tagEditors?.art.refresh();
+        root.tagEditors?.draft.refresh();
         find('name').value = '';
         feedback.textContent = 'Пресет сохранён.';
         save();
@@ -243,6 +300,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         form.querySelectorAll('[data-art-tags]').forEach(node => node.classList.toggle('bbcf-hidden', !tags));
         form.querySelector('[data-art-text]').classList.toggle('bbcf-hidden', tags);
         find('format-label').textContent = tags ? 'Danbooru · NAI' : 'Текст';
+        find('cast').textContent = fields.characterLock.value?.trim() ? 'Есть описание' : '';
         find('update').classList.toggle('bbcf-hidden', !settings.illustrationPresets.some(p => p.id === fields.presetId.value));
         const lines = fields.bubbles.value.split('\n').filter(line => line.trim()).length;
         find('lines').textContent = lines ? 'Строк · ' + lines : fields.dialogue.value === 'ai' ? 'Подберёт AI' : 'Без текста';
@@ -267,14 +325,16 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         form.querySelector('#bbcf-art-refs').textContent = `Референсов — ${refs.length}, вещей — ${outfits}`;
     }
 
-    function read() {
-        return { ...base, ...Object.fromEntries(new FormData(form)) };
+    function read(includeRevision = revising) {
+        const draft = { ...base, ...Object.fromEntries(new FormData(form)) };
+        if (!includeRevision) draft.instruction = '';
+        return draft;
     }
 
     function save() {
         if (!base || scope !== getScope()) return;
         const settings = getSettings();
-        settings.illustrationDrafts[scope] = read();
+        settings.illustrationDrafts[scope] = read(true);
         resumeButton.classList.add('bbcf-hidden');
         saveSettings();
     }
@@ -285,9 +345,12 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         const tagged = fields.promptFormat.value === 'danbooru';
         const ready = Boolean(tagged ? fields.sceneTags.value.trim() : fields.scene.value.trim());
         const manual = origin.value === 'manual';
-        ai.textContent = busy ? 'Отменить' : tagged && !ready && fields.scene.value.trim() ? 'Собрать теги'
-            : fields.scene.value.trim() ? 'Уточнить с AI' : manual ? 'Собрать с AI' : 'Черновик из чата';
-        ai.disabled = !busy && manual && !fields.scene.value.trim() && !fields.instruction.value.trim();
+        ai.textContent = busy && !revising ? 'Отменить' : tagged && !ready && fields.scene.value.trim() ? 'Собрать теги'
+            : manual ? 'Собрать с AI' : 'Черновик из чата';
+        ai.disabled = busy ? revising : manual && !fields.scene.value.trim();
+        for (const key of ['revise', 'apply', 'clear', 'undo', 'close']) find(key).disabled = busy;
+        find('cancel').hidden = !(busy && revising);
+        fields.instruction.readOnly = busy;
         submit.disabled = busy;
         status.textContent = busy ? 'Идёт генерация…' : ready ? tagged ? 'По тегам сцены' : 'По описанию кадра' : 'AI-черновик → картинка';
     }
@@ -300,25 +363,31 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     }
 
     function applyScene(result) {
-        fields.scene.value = typeof result === 'string' ? result : result.scene;
+        discardUndo();
+        fields.scene.value = result.scene;
+        if (result.characterLock) fields.characterLock.value = result.characterLock;
         fields.sceneTags.value = result.sceneTags || '';
         if (typeof result.bubbles === 'string') {
             fields.bubbles.value = result.bubbles;
             if (result.bubbles) setDisclosureExpanded(find('dialogue'), true);
         }
-        form.elements.instruction.value = '';
+        if (revising) fields.instruction.value = '';
+        showRevision(false);
+        changed();
+    }
+
+    function changed() {
         refreshFormat();
         save();
+        updateBusy(busy);
         onChange();
     }
 
     form.addEventListener('input', event => {
         if (!event.target.name) return;
         if (event.target === fields.presetId) applyPreset();
-        save();
-        refreshFormat();
-        updateBusy(submit.disabled);
-        onChange();
+        if (contentFields.includes(event.target.name)) discardUndo();
+        changed();
     });
     form.querySelector('#bbcf-art-wardrobe').addEventListener('click', openWardrobeModal);
     ai.addEventListener('click', () => submit.disabled ? cancel() : onDraft());
@@ -326,5 +395,11 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         event.preventDefault();
         onGenerate();
     });
-    return { load, read, validateSource, applyScene, updateBusy, refreshReferences, refreshFormat };
+    function choosePreset(id) {
+        if (busy || scope !== getScope()) return;
+        populatePresets(getSettings(), id);
+        applyPreset();
+        changed();
+    }
+    return { load, read, validateSource, applyScene, updateBusy, refreshReferences, refreshFormat, choosePreset };
 }

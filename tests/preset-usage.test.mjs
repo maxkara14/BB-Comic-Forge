@@ -97,7 +97,7 @@ async function deletionHarness(answer, { builtin = false } = {}) {
     const popups = [], warnings = [], saved = [];
     const element = () => ({ dataset: {}, handlers: {}, style: { setProperty() {} },
         set textContent(text) { this.innerHTML = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); },
-        querySelector: () => null, querySelectorAll: () => [],
+        querySelector: selector => selector.startsWith('[data-tag-') ? element() : null, querySelectorAll: () => [],
         addEventListener(type, handler) { this.handlers[type] = handler; } });
     const results = { AFFIRMATIVE: 1, NEGATIVE: 0, CANCELLED: null, CUSTOM1: 1001 };
     const types = { DISPLAY: 4, CONFIRM: 2 };
@@ -116,6 +116,7 @@ async function deletionHarness(answer, { builtin = false } = {}) {
         return settings;
     };
     const controller = api.createPresetSettingsController({ getSettings, Popup, POPUP_RESULT: results, POPUP_TYPE: types,
+        getSavedDraftProfileKey: () => 'active',
         state: { modal: null }, saveSettings: () => saved.push(true), saveDraftFromModal: noop,
         refreshSettingsDashboard: noop, refreshForgeWorkflowSummary: noop, updateSelectOptions: noop,
         valueOf: () => '', notifySuccess: noop, notifyWarning: text => warnings.push(text),
