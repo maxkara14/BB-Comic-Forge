@@ -89,6 +89,7 @@ import { usesTags, formatLabel } from './src/draft/formats.js';
 import { validateComicTags } from './src/draft/tags.js';
 import { bindCatalog } from './src/presets/view.js';
 import { bindConnections, bindPresetCreators, bindSettingsNavigation, updateSettingsDashboard } from './src/ui/settings-dashboard.js';
+import { bindRecipes } from './src/ui/recipe.js';
 import { renderSettingsHtml } from './src/ui/settings-view.js';
 import { getWardrobeActiveEntries } from './src/wardrobe/selectors.js';
 import { createWardrobeController } from './src/wardrobe/controller.js';
@@ -371,8 +372,14 @@ function captureOwner() {
     return captureChat(getScopedProfileKey, state.chatController.signal);
 }
 
-function startImageJob() {
-    return createImageJob(getSettings(), captureOwner());
+function forgeImageSettings(root) {
+    const settings = getSettings();
+    const form = root?.querySelector(root.dataset.kind === 'illustration' ? '#bbcf-illustration-form' : '#bbcf-draft-form');
+    return form?.imageSettings?.(settings) ?? settings;
+}
+
+function startImageJob(root) {
+    return createImageJob(forgeImageSettings(root), captureOwner());
 }
 
 initialize();
@@ -437,6 +444,7 @@ function handleContextChanged() {
 
 function refreshModalForCurrentContext() {
     if (!state.modal?.isConnected) return;
+    for (const form of state.modal.querySelectorAll('.bbcf-form')) form.syncRecipe?.(getSettings(), true);
     applySavedDraftToModal(state.modal, getSavedDraft());
     draftActions.reset(state.modal);
     state.pendingComic = null;
@@ -721,7 +729,16 @@ function bindSettingsUi(root) {
     } });
     bindLegacyProfile(root);
     bindImageModelPicker(root);
-    root.querySelector('#bbcf-open-modal')?.addEventListener('click', openForgeModal);
+    root.querySelector('[data-setup-action]').addEventListener('click', () => {
+        const tab = getSettingsDashboardState().imageReady ? 'draft' : 'image';
+        setDisclosureExpanded(root.querySelector('#bbcf-image-settings'), true);
+        root.querySelector('[data-connection="' + tab + '"]').click();
+    });
+    root.querySelector('#bbcf-open-modal').addEventListener('click', () => {
+        if (root.dataset.firstArt && !state.modal) state.editorKind = 'illustration';
+        delete root.dataset.firstArt;
+        openForgeModal();
+    });
     root.querySelector('#bbcf-quick-wardrobe').addEventListener('click', openWardrobeModal);
     root.addEventListener('change', () => setTimeout(() => refreshSettingsDashboard(root), 0));
     root.querySelector('#bbcf-test-api')?.addEventListener('click', testApiSettings);
@@ -782,6 +799,7 @@ function bindSettingsUi(root) {
     bindSettingInput(root, '#bbcf-draft-tavern-profile', 'draftTavernProfileId', 'value', () => syncDraftConnectionRows());
     bindSettingInput(root, '#bbcf-endpoint', 'endpoint');
     bindSettingInput(root, '#bbcf-api-key', 'apiKey');
+    bindSettingInput(root, '#bbcf-size-policy', 'sizePolicy', 'value', () => refreshSettingsDashboard(root));
     bindSettingInput(root, '#bbcf-openai-size', 'openaiSize');
     bindSettingInput(root, '#bbcf-openai-quality', 'openaiQuality');
     bindSettingInput(root, '#bbcf-image-parameter-mode', 'openaiImageMode', 'value', () => {
@@ -958,7 +976,8 @@ function updateFloatingButton() {
         state.modal.querySelectorAll('[data-convert="convert"], [data-convert="keep"]').forEach(button => {
             button.disabled = state.generating && !button.dataset.pending;
         });
-        state.modal.querySelectorAll('[data-bbcf-kind]').forEach(button => { button.disabled = state.generating; });
+        state.modal.querySelectorAll('[data-bbcf-kind], [data-binding], [data-destination], #bbcf-draft-preset').forEach(button => { button.disabled = state.generating; });
+        state.modal.querySelector('#bbcf-art-preset').inert = state.generating;
         state.modal.querySelectorAll('[data-bbcf-history-preview]').forEach(button => { button.disabled = state.generating; });
         if (state.editorKind === 'illustration') state.modal.artEditor.updateBusy(state.generating);
     }
@@ -1039,6 +1058,7 @@ function getSelectedControlLabel(root, selector, fallback = '') {
 
 function refreshForgeWorkflowSummary(root = state.modal) {
     if (!root?.isConnected) return;
+    root.refreshRecipe?.();
     updateRetryButton(root);
     const settings = getSettings();
     const panelCount = clampInt(valueOf(root, '#bbcf-draft-count'), 1, MAX_PANELS, settings.panelCount);
@@ -1113,6 +1133,7 @@ function readActiveDraft(root) {
 }
 
 function refreshActivePrompt(root) {
+    root.refreshRecipe?.();
     updateFinalPromptCopyAllVisibility(root);
     const disclosure = root.querySelector('#bbcf-final-prompt-details');
     if (isDisclosureExpanded(disclosure)) renderFinalPromptPreview(root);
@@ -1143,7 +1164,7 @@ function selectEditor(root, kind, messageId) {
     root.querySelector('#bbcf-illustration-form').classList.toggle('bbcf-hidden', !art);
     root.querySelector('[data-bbcf-mobile-view="editor"]').setAttribute('aria-controls', art ? 'bbcf-illustration-form' : 'bbcf-draft-form');
     root.querySelector('#bbcf-progress').replaceChildren();
-    root.querySelector('#bbcf-history-panel').classList.add('bbcf-hidden');
+    root.showResult('preview');
     restoreCurrentPreview(root);
     refreshActivePrompt(root);
     setForgeMobileView(root, 'editor');
@@ -1201,6 +1222,18 @@ function openForgeModal(options = {}) {
         });
     }
     root.querySelector('#bbcf-comic-wardrobe').addEventListener('click', openWardrobeModal);
+    bindRecipes(root, {
+        getSettings, readDraft: readActiveDraft,
+        refresh: () => { refreshActivePrompt(root); updateRetryButton(root); },
+    });
+    root.querySelector('#bbcf-forge-settings').onclick = () => {
+        const panel = document.getElementById(SETTINGS_ID);
+        if (!panel) return;
+        minimizeForgeModal();
+        document.querySelector('#extensions-settings-button .closedIcon')?.click();
+        if (getComputedStyle(panel.querySelector('.inline-drawer-content')).display === 'none') panel.querySelector('.inline-drawer-toggle').click();
+        requestAnimationFrame(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    };
     root.artEditor = createIllustrationEditor(root, {
         getSettings, getScope: getScopedProfileKey, getChat: () => SillyTavern.getContext().chat || [],
         hashText, saveSettings, openWardrobeModal, cancel: cancelActiveGeneration,
@@ -1366,7 +1399,7 @@ async function convertDraft(draft, settings, signal) {
     return groupFields({ source, frames }, draft.generationMode === 'illustration');
 }
 
-async function handleGenerateFromModal(root, action = 'image', job = startImageJob(), automatic = null) {
+async function handleGenerateFromModal(root, action = 'image', job = startImageJob(root), automatic = null) {
     if (state.generating || state.sending) return;
     let draft = automatic?.draft ?? readActiveDraft(root);
     const art = draft.generationMode === 'illustration';
@@ -1456,6 +1489,7 @@ async function handleGenerateFromModal(root, action = 'image', job = startImageJ
         } else {
             toastr.success(art ? 'Иллюстрация готова.' : 'Комикс готов. Проверь превью и отправь его в чат.', 'Comic Forge');
         }
+        root.showResult('preview');
         setForgeMobileView(root, 'preview');
         return state.pendingComic;
     } catch (error) {
@@ -1637,7 +1671,7 @@ function buildSinglePagePanel(draft, plans, job) {
 }
 
 function getComicPlanningContext(job, sourceId, illustration = false) {
-    const settings = job?.settings ?? getSettings();
+    const settings = job?.settings ?? forgeImageSettings(state.modal);
     const refs = job?.refs ?? previewReferences;
     return {
         settings,
@@ -1657,6 +1691,7 @@ function describeLayoutIntent(layout, number, total) {
 }
 
 function validateGenerationSettings(settings = getSettings()) {
+    if (settings.missingImageProfile) throw new Error('Профиль пресета недоступен. Выбери подключение в Кузнице.');
     if (!settings.endpoint && settings.apiType !== 'naistera') throw new Error('Endpoint не настроен.');
     if (!settings.apiKey) throw new Error('API key не настроен.');
     if (settings.apiType !== 'naistera' && !settings.model) throw new Error('Модель не настроена.');
@@ -1734,12 +1769,18 @@ function bindComicUtilityActions(root) {
     root.querySelector('#bbcf-save-page-image')?.addEventListener('click', async () => {
         await savePreviewPageImage(root);
     });
-    root.querySelector('#bbcf-show-history')?.addEventListener('click', () => {
-        const panel = root.querySelector('#bbcf-history-panel');
-        if (!panel) return;
-        panel.classList.toggle('bbcf-hidden');
-        renderComicHistory(root);
-    });
+    root.showResult = tab => {
+        root.querySelector('#bbcf-preview-panel').dataset.resultTab = tab;
+        for (const button of root.querySelectorAll('[data-result]')) {
+            button.setAttribute('aria-pressed', String(tab === button.dataset.result));
+        }
+        root.querySelector('#bbcf-history-panel').classList.toggle('bbcf-hidden', tab !== 'history');
+        setDisclosureExpanded(root.querySelector('#bbcf-final-prompt-details'), tab === 'prompt');
+        if (tab === 'history') renderComicHistory(root);
+    };
+    for (const button of root.querySelectorAll('[data-result]')) {
+        button.onclick = () => root.showResult(button.dataset.result);
+    }
     root.querySelector('#bbcf-close-history-preview')?.addEventListener('click', () => {
         restoreCurrentPreview(root);
     });
@@ -1796,12 +1837,12 @@ function renderFinalPromptPreview(root) {
         const draft = readActiveDraft(root);
         updateFinalPromptCopyAllVisibility(root, draft);
         const chat = SillyTavern.getContext().chat || [];
-        const settings = getSettings();
+        const settings = forgeImageSettings(root);
         const end = Number.isInteger(draft.sourceId) ? draft.sourceId + 1 : chat.length;
         const count = draft.sourceMode === 'manual' ? 0 : draft.generationMode === 'illustration'
             ? illustrationMessages(chat, settings.contextMessages, end).length : chat.length;
         root.querySelector('#bbcf-image-destination').textContent = describeImageRequest(settings, draft.promptFormat === 'tags' ? 0 : count);
-        const items = buildFinalPromptPreviewItems(draft);
+        const items = buildFinalPromptPreviewItems(draft, settings);
         root.bbcfFinalPromptItems = items;
         if (!items.length) {
             list.innerHTML = root.dataset.kind === 'illustration'
@@ -1826,8 +1867,7 @@ function renderFinalPromptPreview(root) {
     }
 }
 
-function buildFinalPromptPreviewItems(draft) {
-    const settings = getSettings();
+function buildFinalPromptPreviewItems(draft, settings = forgeImageSettings(state.modal)) {
     if (draft.generationMode === 'illustration') {
         if (usesTags(draft.promptFormat) ? !draft.sceneTags.trim() : !draft.scene.trim()) return [];
         return [{ label: 'Иллюстрация', text: buildProviderPromptPreview(buildSinglePagePanel(draft), settings) }];
@@ -1891,7 +1931,7 @@ function getPanelRetry(root) {
     if (!pending?.retry || pending.insertion || root.dataset.kind !== 'comic') return null;
     const failed = root.querySelectorAll('#bbcf-preview-content .bbcf-panel-error');
     const numbers = new Set(Array.from(failed, panel => Number(panel.dataset.bbcfPanel)));
-    return pending.retry(getSettings(), readPanelDraft(root), numbers);
+    return pending.retry(forgeImageSettings(root), readPanelDraft(root), numbers);
 }
 
 function updateRetryButton(root) {
@@ -1919,7 +1959,7 @@ async function retryFailedPanels(root) {
         state.generating = true;
         updateSendToChatButton(root);
         updateFloatingButton();
-        const job = startImageJob();
+        const job = startImageJob(root);
         validateGenerationSettings(job.settings);
         renderProgress(progressRoot, retry.plans);
         const panels = await generatePanels(retry.plans, { job, progressRoot, signal: controller.signal }, retry.previousImagePaths);
@@ -1969,7 +2009,8 @@ async function regeneratePreviewPanel(root, panelNumber, button) {
         updateFloatingButton();
         button?.classList.add('is-busy');
         if (draft !== state.pendingComic?.draft) saveDraftToSettings(draft);
-        const job = startImageJob();
+        const job = startImageJob(root);
+        validateGenerationSettings(job.settings);
         if (usesTags(draft.promptFormat) && tagState(draft, job.settings) === 'stale') throw new Error('Сначала обнови теги или выбери «Оставить мои».');
         const plans = buildPanelPlans(draft, job);
         const plan = plans.find(panel => panel.number === panelNumber);
@@ -2066,6 +2107,7 @@ function renderComicHistory(root) {
                 bindComicActions(preview);
                 if (record.savedPngPath) showSavedPageImageNotice(root, record.savedPngPath);
             }
+            root.showResult?.('preview');
             setHistoryPreviewMode(root, true);
             updateSendToChatButton(root);
             updateFloatingButton();

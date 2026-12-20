@@ -163,7 +163,13 @@ export function updateSettingsDashboard(root, settings, dashboard) {
     profiles.hidden = settings.draftConnectionMode !== 'sillytavern';
     root.querySelector('#bbcf-forge-profiles').hidden = !profiles.hidden && profiles.getAttribute('aria-expanded') !== 'true';
     setDashboardCardState(root, 'images', ready);
-    root.querySelector('[data-size-label]').textContent = comicSizeLabel(settings);
+    const compatible = settings.apiType === 'openai-images' && settings.openaiImageMode === 'compatible';
+    root.querySelector('[data-size-policy]').hidden = !compatible;
+    const external = compatible && ['auto', 'omit'].includes(settings.sizePolicy);
+    root.querySelector('.bbcf-openai-size-row').hidden = external;
+    root.querySelector('[data-size-label]').textContent = external
+        ? settings.sizePolicy === 'omit' ? 'Без size' : 'size = auto'
+        : comicSizeLabel(settings);
     for (const key of ['image', 'draft']) {
         root.querySelector('[data-dirty="' + key + '"]').hidden = !dashboard[key + 'Dirty'];
     }
@@ -181,13 +187,17 @@ export function updateSettingsDashboard(root, settings, dashboard) {
     const enabledLabel = root.querySelector('[data-bbcf-enabled-label]');
     if (enabledLabel) enabledLabel.textContent = settings.enabled ? 'Включено' : 'Выключено';
     const dashboardTitle = root.querySelector('[data-bbcf-dashboard-heading]');
-    const step = root.querySelector('[data-first-step]');
-    if (dashboardTitle) dashboardTitle.textContent = ready ? 'Подключения настроены' : 'Начало работы';
-    if (step) {
-        step.hidden = ready;
-        step.textContent = !dashboard.imageReady
-            ? 'Открой «Подключения → Изображения» и выбери модель для генерации.'
-            : 'Открой «Подключения → Черновик» и выбери текстовую модель.';
+    dashboardTitle.textContent = ready ? 'BB Comic Forge' : 'Первая иллюстрация';
+    root.querySelector('[data-setup]').hidden = ready;
+    const launch = root.querySelector('#bbcf-open-modal');
+    launch.classList.toggle('bbcf-primary', ready);
+    if (!ready) {
+        root.dataset.firstArt = '1';
+        root.querySelector('[data-setup-text]').textContent = dashboard.draftReady
+            ? '✓ Текстовая модель · ' + dashboard.draftTitle
+            : dashboard.imageReady ? '✓ Изображения · ' + dashboard.imageTitle : 'Подключи модели для изображений и черновика.';
+        root.querySelector('[data-setup-action]').textContent = dashboard.imageReady
+            ? 'Подключить текстовую модель' : 'Подключить модель изображений';
     }
 }
 

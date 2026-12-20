@@ -176,6 +176,7 @@ export function createProviderSettingsController(dependencies) {
             apiKey: settings.apiKey,
             model: settings.model,
             availableModels: filterModelNamesForProvider(settings.availableModels, settings.apiType),
+            sizePolicy: settings.sizePolicy,
             openaiSize: settings.openaiSize,
             openaiQuality: settings.openaiQuality,
             openaiImageMode: settings.openaiImageMode,
@@ -197,6 +198,7 @@ export function createProviderSettingsController(dependencies) {
         settings.apiKey = profile.apiKey;
         settings.model = profile.model;
         settings.availableModels = filterModelNamesForProvider(profile.availableModels, profile.apiType);
+        settings.sizePolicy = profile.sizePolicy || 'forge';
         settings.openaiSize = profile.openaiSize;
         settings.openaiQuality = profile.openaiQuality;
         settings.openaiImageMode = profile.openaiImageMode;
@@ -218,6 +220,7 @@ export function createProviderSettingsController(dependencies) {
         setSettingsControlValue(root, '#bbcf-endpoint', settings.endpoint);
         setSettingsControlValue(root, '#bbcf-api-key', settings.apiKey);
         setSettingsControlValue(root, '#bbcf-model', settings.model);
+        setSettingsControlValue(root, '#bbcf-size-policy', settings.sizePolicy);
         setSettingsControlValue(root, '#bbcf-openai-size', settings.openaiSize);
         setSettingsControlValue(root, '#bbcf-openai-quality', settings.openaiQuality);
         setSettingsControlValue(root, '#bbcf-image-parameter-mode', settings.openaiImageMode);

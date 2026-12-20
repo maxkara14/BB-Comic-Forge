@@ -119,7 +119,7 @@ test('illustration presets exclude scene and chat fields, portable comics keep t
     const recipe = artRecipe({ ...ink, scene: 'PRIVATE', sceneTags: 'PRIVATE', bubbles: 'PRIVATE', characterLock: 'PRIVATE', sourceId: 99 });
     assert.doesNotMatch(JSON.stringify(recipe), /PRIVATE|sourceId/);
     assert.equal(recipe.promptFormat, 'danbooru');
-    const portable = createPortablePreset({ recipe: { ...recipe, panelTags: 'PRIVATE' }, style: { prompt: 'ink' }, layout: { pattern: ['3:4'] } });
+    const portable = createPortablePreset({ recipe: { ...recipe, panelTags: 'PRIVATE', imageProfileId: 'PRIVATE' }, style: { prompt: 'ink' }, layout: { pattern: ['3:4'] } });
     assert.equal(normalizePortablePreset(portable).recipe.styleTags, ink.styleTags);
     assert.equal(portable.recipe.promptFormat, 'danbooru');
     assert.doesNotMatch(JSON.stringify(portable), /PRIVATE/);

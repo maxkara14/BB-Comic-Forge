@@ -56,6 +56,7 @@ export function normalizeImageConnectionProfiles(rawProfiles) {
                 apiKey: String(profile.apiKey || ''),
                 model: String(profile.model || ''),
                 availableModels,
+                sizePolicy: profile.sizePolicy,
                 openaiSize: OPENAI_IMAGE_SIZES.includes(profile.openaiSize) ? profile.openaiSize : DEFAULT_SETTINGS.openaiSize,
                 openaiQuality: OPENAI_IMAGE_QUALITIES.includes(profile.openaiQuality) ? profile.openaiQuality : DEFAULT_SETTINGS.openaiQuality,
                 openaiImageMode: profile.openaiImageMode,

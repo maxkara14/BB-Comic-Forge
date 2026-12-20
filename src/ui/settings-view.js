@@ -45,20 +45,30 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                             <label class="bbcf-toggle-pill"><input type="checkbox" id="bbcf-enabled" ${settings.enabled ? 'checked' : ''}><span data-bbcf-enabled-label>${settings.enabled ? 'Включено' : 'Выключено'}</span></label>
                         </div>
                     </div>
-                    <button class="menu_button bbcf-primary bbcf-dashboard-open" type="button" id="bbcf-open-modal"><i class="fa-solid fa-book-open"></i><span>Открыть Кузницу</span></button>
-                    <div class="bbcf-quick-links">
-                        <button class="menu_button" type="button" id="bbcf-quick-wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб</button>
-                        <button class="menu_button" type="button" data-bbcf-open-preset-library><i class="fa-solid fa-palette"></i>Библиотека</button>
+                    <div data-setup hidden>
+                        <div data-setup-text></div>
+                        <div><i class="fa-solid fa-check"></i> Готовые пресеты</div>
+                        <button class="menu_button bbcf-primary" type="button" data-setup-action></button>
                     </div>
-                    <p class="bbcf-first-step" data-first-step hidden></p>
+                    <button class="menu_button bbcf-primary bbcf-dashboard-open" type="button" id="bbcf-open-modal"><i class="fa-solid fa-book-open"></i><span>Открыть Кузницу</span></button>
                     <nav class="bbcf-dashboard-grid" aria-label="Разделы настроек Comic Forge">
                         ${settingsCard('bbcf-image-settings', 'images', 'fa-plug', 'Подключения')}
-                        ${settingsCard('bbcf-draft-settings', 'draft', 'fa-scroll', 'Настройки черновика')}
+                        <button class="bbcf-dashboard-card" type="button" data-bbcf-open-preset-library>
+                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-palette"></i></span>
+                            <span class="bbcf-dashboard-copy"><strong>Библиотека</strong><small>Пресеты, стили и макеты</small></span>
+                            <i class="fa-solid fa-chevron-right bbcf-dashboard-arrow"></i>
+                        </button>
+                        <button class="bbcf-dashboard-card" type="button" id="bbcf-quick-wardrobe">
+                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-shirt"></i></span>
+                            <span class="bbcf-dashboard-copy"><strong>Гардероб</strong><small>Одежда и образы</small></span>
+                            <i class="fa-solid fa-chevron-right bbcf-dashboard-arrow"></i>
+                        </button>
+                        ${settingsCard('bbcf-draft-settings', 'draft', 'fa-scroll', 'Инструкции AI')}
                         ${settingsCard('bbcf-page-settings', 'recipe', 'fa-table-cells-large', 'Параметры комикса')}
                         ${settingsCard('bbcf-reference-settings', 'references', 'fa-users', 'Персонажи и референсы')}
                     </nav>
                     <details class="bbcf-dashboard-preferences">
-                        <summary><i class="fa-solid fa-sliders"></i><span>Поведение расширения</span></summary>
+                        <summary><i class="fa-solid fa-sliders"></i><span>Общие настройки</span></summary>
                         <div class="bbcf-dashboard-preferences-body">
                             <label class="checkbox_label"><input type="checkbox" id="bbcf-show-fab" ${settings.showFab ? 'checked' : ''}> <span>Показывать плавающую кнопку</span></label>
                             <label class="checkbox_label"><input type="checkbox" id="bbcf-auto-mode" ${settings.autoMode ? 'checked' : ''}> <span>Автоматически после ответа бота</span></label>
@@ -163,6 +173,15 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                                     <small>Выберите формат API модели. Для прокси режим задаётся вручную и сохраняется в профиле.</small>
                                 </div>
                                 <div class="bbcf-grid-2">
+                                    <div class="bbcf-row" data-size-policy>
+                                        <label for="bbcf-size-policy">Передача размера</label>
+                                        <select id="bbcf-size-policy" class="text_pole">
+                                            ${option('forge', settings.sizePolicy, 'Из Кузницы')}
+                                            ${option('auto', settings.sizePolicy, 'Авто · size = auto')}
+                                            ${option('omit', settings.sizePolicy, 'Не передавать size')}
+                                        </select>
+                                        <small>Для обоих режимов. Без точного размера разрешение выбирает сервер.</small>
+                                    </div>
                                     <div class="bbcf-row bbcf-openai-row bbcf-openai-size-row">
                                         <label for="bbcf-openai-size">Размер комикса, пикс.</label>
                                         <select id="bbcf-openai-size" class="text_pole"></select>

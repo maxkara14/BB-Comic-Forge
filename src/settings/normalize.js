@@ -1,3 +1,4 @@
+import { comicExamples } from '../draft/view.js';
 import {
     DRAFT_CONNECTION_MODES,
     IMAGE_API_TYPES,
@@ -94,7 +95,7 @@ export function normalizeBaseSettings(settings, getTavernProfileLabel = () => ''
     if (!Array.isArray(settings.illustrationPresets)) settings.illustrationPresets = [];
     if (!Array.isArray(settings.converters)) settings.converters = [];
     if (!Array.isArray(settings.tagStyles)) settings.tagStyles = [];
-    if (!settings.draftPromptPresets.some(preset => preset.id === settings.activeDraftPromptPresetId)) {
+    if (![...comicExamples(settings), ...settings.draftPromptPresets].some(preset => preset.id === settings.activeDraftPromptPresetId)) {
         settings.activeDraftPromptPresetId = '';
     }
     if (![2, 4, 6].includes(Number(settings.presetLibraryColumns))) {

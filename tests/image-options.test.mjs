@@ -268,3 +268,42 @@ test('profiles normalize legacy data and retain new image parameters', async () 
     assert.equal(grok.openaiQuality, 'auto');
     assert.equal(grok.imageSize, '2K');
 });
+
+test('compatible size policy works for both transport paths without changing other modes', async () => {
+    const api = await load('../src/providers/image-options.js');
+    for (const [sizePolicy, expected] of [['forge', '832x1216'], ['omit', undefined], ['auto', 'auto']]) {
+        const settings = { ...base, openaiImageMode: 'compatible', openaiSize: '832x1216', sizePolicy };
+        for (const refs of [[], [reference]]) {
+            for (const plan of [panel, { ...panel, illustration: true, aspectRatio: '13:19' }]) {
+                const { calls, generate } = await generator(settings);
+                await generate(refs, undefined, plan);
+                assert.equal(calls.length, 1);
+                const body = refs.length ? Object.fromEntries(calls[0].body) : JSON.parse(calls[0].body);
+                assert.equal(Object.hasOwn(body, 'size'), expected !== undefined);
+                assert.equal(body.size, expected);
+                assert.equal(body.quality, base.openaiQuality);
+            }
+        }
+        assert.equal(api.illustrationPixels(settings, '13:19'), sizePolicy === 'forge' ? '832×1216' : '');
+        assert.equal(api.fixedComicRatio(settings), sizePolicy === 'forge' ? '13:19' : undefined);
+        assert.equal(api.buildImageRequestOptions({ ...base, openaiImageMode: 'gpt-image', sizePolicy }).size, base.openaiSize);
+    }
+});
+
+test('local image profile is scoped to the job and never overrides draft settings', async () => {
+    const { imageSettings } = await load('../src/ui/recipe.js');
+    const { normalizeImageConnectionProfiles } = await load('../src/providers/profiles.js');
+    const profiles = normalizeImageConnectionProfiles([{ ...base, id: 'nai', label: 'NAI', sizePolicy: 'omit',
+        converterId: 'braces', promptFormat: 'danbooru', apiKey: 'example' }]);
+    const settings = { imageConnectionProfiles: profiles, apiKey: 'main', model: 'main', converterId: 'plain', promptFormat: 'text' };
+    const job = imageSettings(settings, 'nai');
+    assert.equal(job.sizePolicy, 'omit');
+    assert.equal(job.apiKey, 'example');
+    assert.equal(job.activeImageConnectionProfileId, 'nai');
+    assert.equal(job.converterId, 'plain');
+    assert.equal(job.promptFormat, 'text');
+    assert.equal(settings.apiKey, 'main');
+    assert.equal(imageSettings(settings, ''), settings);
+    assert.equal(imageSettings(settings, 'missing').apiKey, '');
+    assert.equal(imageSettings(settings, 'missing').missingImageProfile, true);
+});

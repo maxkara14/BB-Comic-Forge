@@ -1,7 +1,7 @@
 // Centralizes current preset editing so import/export can build on one UI controller later.
 import { DRAFT_SYNC_FIELDS, MAX_PANELS, SETTINGS_ID } from '../core/constants.js';
 import { makeId } from '../core/id.js';
-import { buildDraftPromptPresetOptionsHtml } from '../draft/view.js';
+import { buildDraftPromptPresetOptionsHtml, comicExamples } from '../draft/view.js';
 import { bindTagEditor } from './tag-styles.js';
 import { clampInt } from '../core/numbers.js';
 import { getLayoutPresetById as resolveLayoutPresetById, getStylePresetById as resolveStylePresetById } from './resolvers.js';
@@ -85,7 +85,8 @@ export function createPresetSettingsController(dependencies) {
     function applyDraftPromptPreset(root, { source = 'settings', notify = true, presetId = '' } = {}) {
         const settings = getSettings();
         const selectedId = String(presetId || '');
-        const preset = settings.draftPromptPresets.find(item => item.id === selectedId);
+        const preset = settings.draftPromptPresets.find(item => item.id === selectedId)
+            || comicExamples(settings).find(item => item.id === selectedId);
         if (!preset) {
             settings.activeDraftPromptPresetId = '';
             saveSettings();
@@ -105,6 +106,8 @@ export function createPresetSettingsController(dependencies) {
             setValueSilent(root, '#bbcf-draft-style', preset.stylePreset);
             setValueSilent(root, '#bbcf-draft-format', preset.promptFormat || 'text');
             setValueSilent(root, '#bbcf-draft-style-tags', preset.styleTags || '');
+            setValueSilent(root, '#bbcf-draft-converter', preset.converterId || settings.converterId);
+            root.querySelector('#bbcf-draft-form')?.syncRecipe?.(settings, true);
             root.tagEditors?.draft.refresh();
             syncPresetUi({ styleValue: preset.stylePreset, layoutValue: preset.layout });
             if (!portableOnly) {
@@ -161,10 +164,10 @@ export function createPresetSettingsController(dependencies) {
         if (notify) notifySuccess('Набор черновика применён.');
     }
 
-    async function createDraftPromptPresetFromCurrent(root, { source = 'settings' } = {}) {
+    async function createDraftPromptPresetFromCurrent(root, { source = 'settings', name } = {}) {
         const settings = getSettings();
         const suggestedName = `Мой пресет ${settings.draftPromptPresets.length + 1}`;
-        const value = await Popup.show.input('Новый пресет', 'Сохраним текущий стиль, макет и правила генерации. Сцена и персонажи в набор не войдут.', suggestedName, {
+        const value = name ?? await Popup.show.input('Новый пресет', 'Сохраним текущий стиль, макет и правила генерации. Сцена и персонажи в набор не войдут.', suggestedName, {
             okButton: 'Сохранить',
             cancelButton: 'Отмена',
         });
@@ -189,6 +192,8 @@ export function createPresetSettingsController(dependencies) {
             layout: read(forge ? '#bbcf-draft-layout' : '#bbcf-layout', settings.layout),
             stylePreset: read(forge ? '#bbcf-draft-style' : '#bbcf-style-preset', settings.stylePreset),
             promptFormat: read(forge ? '#bbcf-draft-format' : '#bbcf-format', settings.promptFormat),
+            imageProfileId: forge ? read('#bbcf-draft-form [data-binding]') : '',
+            converterId: read(forge ? '#bbcf-draft-converter' : '#bbcf-converter', settings.converterId),
             styleTags: read(forge ? '#bbcf-draft-style-tags' : '#bbcf-style-tags', settings.styleTags),
             characterLock: '',
             panelNotes: '',
@@ -255,6 +260,8 @@ export function createPresetSettingsController(dependencies) {
         preset.layout = read(forge ? '#bbcf-draft-layout' : '#bbcf-layout', settings.layout);
         preset.stylePreset = read(forge ? '#bbcf-draft-style' : '#bbcf-style-preset', settings.stylePreset);
         preset.promptFormat = read(forge ? '#bbcf-draft-format' : '#bbcf-format', settings.promptFormat);
+        if (forge) preset.imageProfileId = read('#bbcf-draft-form [data-binding]');
+        preset.converterId = read(forge ? '#bbcf-draft-converter' : '#bbcf-converter', settings.converterId);
         preset.styleTags = read(forge ? '#bbcf-draft-style-tags' : '#bbcf-style-tags', settings.styleTags);
         preset.customPrompt = read(forge ? '#bbcf-draft-custom-style' : '#bbcf-custom-style', settings.customPrompt);
         preset.negativePrompt = read(forge ? '#bbcf-draft-negative' : '#bbcf-negative', settings.negativePrompt);
@@ -561,6 +568,33 @@ export function createPresetSettingsController(dependencies) {
     function bindPresetLibraryActions(root, { source = 'settings' } = {}) {
         if (!root || root.dataset.bbcfPresetLibraryBound === '1') return;
         root.dataset.bbcfPresetLibraryBound = '1';
+        const name = root.querySelector('#bbcf-draft-name');
+        const save = root.querySelector('#bbcf-draft-save');
+        name?.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && !event.isComposing) {
+                event.preventDefault();
+                save.click();
+            }
+        });
+        save?.addEventListener('click', async () => {
+            const label = name.value.trim();
+            const feedback = root.querySelector('#bbcf-draft-feedback');
+            if (!label || getSettings().draftPromptPresets.some(p => p.label === label)) {
+                feedback.textContent = 'Укажи уникальное название пресета.';
+                return;
+            }
+            try {
+                await createDraftPromptPresetFromCurrent(root, { source, name: label });
+                name.value = '';
+                name.closest('[data-naming]').hidden = true;
+                feedback.textContent = '';
+            } catch (error) {
+                reportPresetError('preset create failed', error);
+            }
+        });
+        root.querySelector('#bbcf-draft-update')?.addEventListener('click', () => {
+            updateDraftPromptPresetFromCurrent(valueOf(root, '#bbcf-draft-preset'), root, source);
+        });
         root.querySelector('#bbcf-draft-preset')?.addEventListener('change', event => {
             applyDraftPromptPreset(root, { source, presetId: event.target.value });
         });

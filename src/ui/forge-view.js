@@ -1,3 +1,4 @@
+import { recipeCard } from './recipe.js';
 import { formatPicker, groupEditor } from './converter.js';
 import { MAX_PANELS } from '../core/constants.js';
 import { buildDraftPromptPresetOptionsHtml } from '../draft/view.js';
@@ -17,6 +18,7 @@ export function renderForgeHtml(settings, savedDraft) {
                     <button type="button" data-bbcf-kind="illustration" aria-pressed="false"><i class="fa-solid fa-image" aria-hidden="true"></i> Иллюстрация</button>
                 </div>
                 <div class="bbcf-modal-header-actions">
+                    <button class="bbcf-modal-action" type="button" aria-label="Настройки расширения" id="bbcf-forge-settings"><i class="fa-solid fa-gear"></i><span>Настройки</span></button>
                     <button class="bbcf-modal-action bbcf-modal-presets" type="button" title="Открыть библиотеку пресетов" aria-label="Открыть библиотеку пресетов" data-bbcf-open-preset-library><i class="fa-solid fa-palette"></i><span>Пресеты</span></button>
                     <button class="bbcf-modal-action bbcf-modal-minimize" type="button" title="Свернуть кузницу, генерация продолжится" aria-label="Свернуть кузницу" id="bbcf-modal-minimize"><i class="fa-solid fa-window-minimize"></i><span>Свернуть</span></button>
                     <button class="bbcf-modal-action bbcf-modal-dismiss" type="button" title="Закрыть окно кузницы" aria-label="Закрыть кузницу" data-bbcf-close><i class="fa-solid fa-xmark"></i><span>Закрыть</span></button>
@@ -29,18 +31,61 @@ export function renderForgeHtml(settings, savedDraft) {
             <div class="bbcf-modal-body">
                 <form class="bbcf-form" id="bbcf-draft-form">
                     <div class="bbcf-form-content">
-                    <div class="bbcf-grid-2">
-                        <div class="bbcf-field">
-                            <label for="bbcf-draft-context">Источник</label>
-                            <output class="bbcf-context-label" id="bbcf-draft-context"></output>
+                    ${recipeCard('draft', buildDraftPromptPresetOptionsHtml(settings), `
+                        ${formatPicker('draft', settings, savedDraft)}
+                        <details class="bbcf-advanced" data-bbcf-tags><summary><i class="fa-solid fa-palette"></i><span>Стиль в тегах</span></summary>${renderTagEditor('draft')}</details>
+                        <div class="bbcf-grid-2">
+                            <div class="bbcf-field" data-bbcf-prose>
+                                <label for="bbcf-draft-style">Стиль</label>
+                                <select id="bbcf-draft-style" class="text_pole">
+                                    ${buildStyleOptionsHtml(settings, savedDraft.stylePreset)}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="bbcf-grid-2">
+                            <div class="bbcf-field">
+                                <label for="bbcf-draft-mode">Режим генерации</label>
+                                <select id="bbcf-draft-mode" class="text_pole">
+                                    ${option('panels', savedDraft.generationMode, 'По одной панели')}
+                                    ${option('single', savedDraft.generationMode, 'Вся страница сразу')}
+                                </select>
+                            </div>
+                            <div class="bbcf-field">
+                                <label for="bbcf-draft-title">Название страницы</label>
+                                <input id="bbcf-draft-title" class="text_pole" type="text" value="${escapeHtml(savedDraft.title)}">
+                            </div>
                         </div>
                         <div class="bbcf-field">
-                            <label for="bbcf-draft-preset">Пресет комикса</label>
-                            <select class="text_pole" id="bbcf-draft-preset">${buildDraftPromptPresetOptionsHtml(settings)}</select>
+                            <label for="bbcf-draft-custom-style">Дополнительные инструкции к генерации</label>
+                            <textarea id="bbcf-draft-custom-style" class="text_pole" rows="3" placeholder="Разовые правки поверх выбранного стиля: свет, ракурс, темп, материалы.">${escapeHtml(savedDraft.customPrompt)}</textarea>
                         </div>
-                    </div>
-                    <div class="bbcf-moment"><strong id="bbcf-forge-page-summary"></strong></div>
-                    ${formatPicker('draft', settings, savedDraft)}
+                        <div class="bbcf-field">
+                            <label for="bbcf-draft-negative">Негативный промпт</label>
+                            <textarea id="bbcf-draft-negative" class="text_pole" rows="3">${escapeHtml(savedDraft.negativePrompt)}</textarea>
+                        </div>
+                        <details class="bbcf-advanced">
+                            <summary><i class="fa-solid fa-palette"></i><span>Каталог стилей и макетов</span></summary>
+                            <div class="bbcf-advanced-body bbcf-preset-examples">
+                                ${buildCatalogHtml()}
+                                <div class="bbcf-preset-save-grid">
+                                    <details class="bbcf-preset-save-card">
+                                        <summary><i class="fa-solid fa-plus"></i> Сохранить стиль</summary>
+                                        <input id="bbcf-draft-save-style-name" class="text_pole" type="text" placeholder="Название стиля">
+                                        <textarea id="bbcf-draft-save-style-prompt" class="text_pole" rows="4" placeholder="Линия, цвет, свет, детализация, настроение."></textarea>
+                                        <button class="menu_button" type="button" id="bbcf-draft-save-style"><i class="fa-solid fa-floppy-disk"></i><span>Сохранить стиль</span></button>
+                                    </details>
+                                    <details class="bbcf-preset-save-card">
+                                        <summary><i class="fa-solid fa-plus"></i> Сохранить макет</summary>
+                                        <input id="bbcf-draft-save-layout-name" class="text_pole" type="text" placeholder="Название макета">
+                                        <input id="bbcf-draft-save-layout-pattern" class="text_pole" type="text" placeholder="9:16, 1:1, 16:9, 3:4">
+                                        <input id="bbcf-draft-save-layout-intent" class="text_pole" type="text" placeholder="Коротко: какой ритм у страницы">
+                                        <button class="menu_button" type="button" id="bbcf-draft-save-layout"><i class="fa-solid fa-table-cells-large"></i><span>Сохранить макет</span></button>
+                                    </details>
+                                </div>
+                            </div>
+                        </details>
+                    `)}
+                    <output class="bbcf-context-label" id="bbcf-draft-context"></output>
                     <div class="bbcf-field bbcf-scene-field">
                         <div class="bbcf-art-row">
                             <label for="bbcf-draft-scene">Черновик сцены</label>
@@ -63,20 +108,22 @@ export function renderForgeHtml(settings, savedDraft) {
                         <p id="bbcf-draft-action-status" class="bbcf-hint bbcf-draft-action-status" role="status"></p>
                         <button class="menu_button bbcf-draft-clear-undo" type="button" id="bbcf-draft-clear-undo" hidden><i class="fa-solid fa-rotate-left"></i><span>Вернуть черновик</span></button>
                     </div>
-                    <div class="bbcf-art-options">
-                        <div class="bbcf-field">
-                            <label for="bbcf-draft-layout">Макет</label>
-                            <select id="bbcf-draft-layout" class="text_pole">
-                                ${buildLayoutOptionsHtml(settings, savedDraft.layout)}
-                            </select>
+                    <details class="bbcf-advanced bbcf-framing">
+                        <summary><i class="fa-solid fa-crop-simple"></i> Макет и панели <small id="bbcf-forge-page-summary"></small></summary>
+                        <div class="bbcf-art-options">
+                            <div class="bbcf-field">
+                                <label for="bbcf-draft-layout">Макет</label>
+                                <select id="bbcf-draft-layout" class="text_pole">
+                                    ${buildLayoutOptionsHtml(settings, savedDraft.layout)}
+                                </select>
+                            </div>
+                            <div class="bbcf-field">
+                                <label for="bbcf-draft-count">Панелей</label>
+                                <input id="bbcf-draft-count" class="text_pole" type="number" min="1" max="${MAX_PANELS}" value="${savedDraft.panelCount}">
+                            </div>
+                            <div class="bbcf-art-mini"><div class="bbcf-layout-mini" aria-hidden="true"></div></div>
                         </div>
-                        <div class="bbcf-field">
-                            <label for="bbcf-draft-count">Панелей</label>
-                            <input id="bbcf-draft-count" class="text_pole" type="number" min="1" max="${MAX_PANELS}" value="${savedDraft.panelCount}">
-                        </div>
-                        <div class="bbcf-art-mini"><div class="bbcf-layout-mini" aria-hidden="true"></div></div>
-                    </div>
-                    <details class="bbcf-advanced" data-bbcf-tags><summary><i class="fa-solid fa-palette"></i><span>Стиль в тегах</span></summary>${renderTagEditor('draft')}</details>
+                    </details>
                     ${groupEditor(false)}
                     <div class="bbcf-art-sections">
                         <details class="bbcf-advanced" id="bbcf-comic-panels">
@@ -103,61 +150,6 @@ export function renderForgeHtml(settings, savedDraft) {
                                     <label for="bbcf-draft-sfx">Звуки · панель | текст</label>
                                     <textarea id="bbcf-draft-sfx" class="text_pole" rows="2" placeholder="3|БАХ">${escapeHtml(savedDraft.sfx)}</textarea>
                                 </div>
-                            </div>
-                        </details>
-                        <details class="bbcf-advanced" id="bbcf-comic-recipe">
-                            <summary><i class="fa-solid fa-sliders"></i> Настройки пресета <small id="bbcf-forge-tuning-summary"></small></summary>
-                            <div class="bbcf-advanced-body">
-                                <div class="bbcf-grid-2">
-                                    <div class="bbcf-field" data-bbcf-prose>
-                                        <label for="bbcf-draft-style">Стиль</label>
-                                        <select id="bbcf-draft-style" class="text_pole">
-                                            ${buildStyleOptionsHtml(settings, savedDraft.stylePreset)}
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="bbcf-grid-2">
-                                    <div class="bbcf-field">
-                                        <label for="bbcf-draft-mode">Режим генерации</label>
-                                        <select id="bbcf-draft-mode" class="text_pole">
-                                            ${option('panels', savedDraft.generationMode, 'По одной панели')}
-                                            ${option('single', savedDraft.generationMode, 'Вся страница сразу')}
-                                        </select>
-                                    </div>
-                                    <div class="bbcf-field">
-                                        <label for="bbcf-draft-title">Название страницы</label>
-                                        <input id="bbcf-draft-title" class="text_pole" type="text" value="${escapeHtml(savedDraft.title)}">
-                                    </div>
-                                </div>
-                                <div class="bbcf-field">
-                                    <label for="bbcf-draft-custom-style">Дополнительные инструкции к генерации</label>
-                                    <textarea id="bbcf-draft-custom-style" class="text_pole" rows="3" placeholder="Разовые правки поверх выбранного стиля: свет, ракурс, темп, материалы.">${escapeHtml(savedDraft.customPrompt)}</textarea>
-                                </div>
-                                <div class="bbcf-field">
-                                    <label for="bbcf-draft-negative">Негативный промпт</label>
-                                    <textarea id="bbcf-draft-negative" class="text_pole" rows="3">${escapeHtml(savedDraft.negativePrompt)}</textarea>
-                                </div>
-                                <details class="bbcf-advanced">
-                                    <summary><i class="fa-solid fa-palette"></i><span>Каталог стилей и макетов</span></summary>
-                                    <div class="bbcf-advanced-body bbcf-preset-examples">
-                                        ${buildCatalogHtml()}
-                                        <div class="bbcf-preset-save-grid">
-                                            <details class="bbcf-preset-save-card">
-                                                <summary><i class="fa-solid fa-plus"></i> Сохранить стиль</summary>
-                                                <input id="bbcf-draft-save-style-name" class="text_pole" type="text" placeholder="Название стиля">
-                                                <textarea id="bbcf-draft-save-style-prompt" class="text_pole" rows="4" placeholder="Линия, цвет, свет, детализация, настроение."></textarea>
-                                                <button class="menu_button" type="button" id="bbcf-draft-save-style"><i class="fa-solid fa-floppy-disk"></i><span>Сохранить стиль</span></button>
-                                            </details>
-                                            <details class="bbcf-preset-save-card">
-                                                <summary><i class="fa-solid fa-plus"></i> Сохранить макет</summary>
-                                                <input id="bbcf-draft-save-layout-name" class="text_pole" type="text" placeholder="Название макета">
-                                                <input id="bbcf-draft-save-layout-pattern" class="text_pole" type="text" placeholder="9:16, 1:1, 16:9, 3:4">
-                                                <input id="bbcf-draft-save-layout-intent" class="text_pole" type="text" placeholder="Коротко: какой ритм у страницы">
-                                                <button class="menu_button" type="button" id="bbcf-draft-save-layout"><i class="fa-solid fa-table-cells-large"></i><span>Сохранить макет</span></button>
-                                            </details>
-                                        </div>
-                                    </div>
-                                </details>
                             </div>
                         </details>
                         <details class="bbcf-advanced">
@@ -189,11 +181,15 @@ export function renderForgeHtml(settings, savedDraft) {
                 </form>
                 ${renderIllustrationForm(settings)}
                 <div class="bbcf-preview" id="bbcf-preview-panel">
+                    <nav class="bbcf-result-tabs" aria-label="Результат">
+                        <button type="button" data-result="preview" aria-pressed="true"><i class="fa-solid fa-image"></i>Превью</button>
+                        <button type="button" data-result="prompt" aria-pressed="false"><i class="fa-solid fa-terminal"></i>Промпт</button>
+                        <button type="button" data-result="history" aria-pressed="false" id="bbcf-show-history"><i class="fa-solid fa-images"></i>История</button>
+                    </nav>
                     <div class="bbcf-preview-actions">
                         <button class="menu_button bbcf-hidden" type="button" id="bbcf-retry-failed"><i class="fa-solid fa-rotate"></i><span>Повторить неудачные</span></button>
                         <button class="menu_button bbcf-primary bbcf-hidden" type="button" id="bbcf-send-to-chat" title="Отправить текущий комикс в чат"><i class="fa-solid fa-paper-plane"></i><span>Отправить в чат</span></button>
                         <button class="menu_button" type="button" id="bbcf-save-page-image" title="Сохранить изображение в PNG"><i class="fa-solid fa-file-image"></i><span>Сохранить PNG</span></button>
-                        <button class="menu_button" type="button" id="bbcf-show-history" title="Показать сохранённые работы"><i class="fa-solid fa-images"></i><span>История</span></button>
                         <button class="menu_button bbcf-hidden" type="button" id="bbcf-close-history-preview"><i class="fa-solid fa-arrow-left"></i><span>К текущему превью</span></button>
                         <button class="menu_button" type="button" id="bbcf-clear-preview" title="Очистить текущее превью"><i class="fa-solid fa-eraser"></i><span>Очистить превью</span></button>
                     </div>
@@ -215,6 +211,7 @@ export function renderForgeHtml(settings, savedDraft) {
                     <div id="bbcf-preview-content">
                         <p class="bbcf-hint">Готовая страница появится здесь.</p>
                     </div>
+                    <dl data-request-info></dl>
                 </div>
             </div>
         </div>

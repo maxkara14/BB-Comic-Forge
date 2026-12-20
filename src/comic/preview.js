@@ -50,7 +50,7 @@ export function createComicPreviewController(dependencies) {
             preview.innerHTML = '<div class="bbcf-art-placeholder"><i class="fa-regular fa-image"></i><span></span></div>';
             root.artEditor.refreshFormat();
         } else {
-            preview.innerHTML = '<p class="bbcf-hint">Готовая страница появится здесь.</p>';
+            preview.innerHTML = '<div class="bbcf-layout-mini" data-page-plan aria-label="Схема страницы"></div>';
         }
         setHistoryPreviewMode(root, false);
         updateSendToChatButton(root);

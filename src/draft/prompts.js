@@ -65,6 +65,8 @@ export function normalizeDraftPromptPresets(rawPresets) {
             layout: String(preset.layout || DEFAULT_SETTINGS.layout),
             stylePreset: String(preset.stylePreset || DEFAULT_SETTINGS.stylePreset),
             promptFormat: normalizeFormat(preset.promptFormat),
+            ...(typeof preset.imageProfileId === 'string' ? { imageProfileId: preset.imageProfileId } : {}),
+            ...(typeof preset.converterId === 'string' ? { converterId: preset.converterId } : {}),
             styleTags: String(preset.styleTags || ''),
             characterLock: String(preset.characterLock || ''),
             panelNotes: String(preset.panelNotes || ''),

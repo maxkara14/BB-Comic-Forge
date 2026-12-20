@@ -47,7 +47,7 @@ export function converterEditor(settings) {
             </details>
             <small class="bbcf-hint" data-rule-context></small>
             <small class="bbcf-hint">Схема JSON добавляется автоматически. Веса и написание тегов задаёт инструкция.</small>
-            <div class="bbcf-art-row">${button('copy', 'Сохранить как…')}${button('restore', 'Восстановить инструкцию')}</div>
+            <div class="bbcf-art-row">${button('update', 'Обновить')}${button('copy', 'Сохранить как…')}${button('restore', 'Восстановить инструкцию')}</div>
             <div class="bbcf-converter-choice" data-rule-new hidden>
                 <input class="text_pole" maxlength="80" placeholder="Название пресета" aria-label="Название пресета">
                 ${button('create', 'Создать')}
@@ -113,7 +113,9 @@ export function bindFormat(root, { getSettings, saveSettings, apply }) {
         editor.querySelector('[data-rule-context]').textContent = 'Текстовой модели передаются ' + (sources.join(', ') || 'только правила') + '. Без фото и истории чата. Описания вещей зависят от настроек гардероба.';
     };
     function load(id) {
-        const preset = converterFor(getSettings(), id);
+        const settings = getSettings();
+        const preset = converterFor(settings, id);
+        editor.querySelector('[data-convert="update"]').hidden = !settings.converters.some(p => p.id === preset.id);
         select.value = preset.id;
         input.value = preset.prompt;
         status.textContent = '';
@@ -150,7 +152,29 @@ export function bindFormat(root, { getSettings, saveSettings, apply }) {
             context();
             input.focus();
         };
+        if (action === 'create') name.onkeydown = event => {
+            if (event.key === 'Enter' && !event.isComposing) {
+                event.preventDefault();
+                button.click();
+            }
+        };
         if (action === 'copy') button.onclick = () => { create.hidden = false; name.focus(); };
+        if (action === 'update') button.onclick = () => {
+            const settings = getSettings();
+            const preset = settings.converters.find(p => p.id === select.value);
+            if (!preset || converterFor(settings, select.value) !== preset) return;
+            if (!input.value.trim()) {
+                status.textContent = 'Заполни инструкцию.';
+                return;
+            }
+            preset.prompt = input.value.trim();
+            saveSettings();
+            load(preset.id);
+            status.textContent = 'Преобразователь обновлён.';
+            document.querySelectorAll('.bbcf-form .bbcf-converter-choice select').forEach(node => {
+                if (node.value === preset.id) node.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+        };
         if (action === 'create') button.onclick = () => {
             const settings = getSettings();
             const label = name.value.trim();
@@ -170,7 +194,7 @@ export function bindFormat(root, { getSettings, saveSettings, apply }) {
         };
         if (action === 'assign') button.onclick = () => {
             if (input.value !== converterFor(getSettings(), select.value).prompt) {
-                status.textContent = 'Сначала сохрани правки как новый пресет.';
+                status.textContent = 'Сначала сохрани правки.';
                 return;
             }
             choice.value = select.value;

@@ -125,6 +125,7 @@ export const DEFAULT_SETTINGS = {
     availableModels: [],
     imageConnectionProfiles: [],
     activeImageConnectionProfileId: '',
+    sizePolicy: 'forge',
     openaiSize: '1024x1024',
     openaiQuality: 'standard',
     openaiImageMode: 'compatible',

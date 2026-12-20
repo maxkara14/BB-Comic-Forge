@@ -84,7 +84,7 @@ export function createImageProviderGenerator(dependencies) {
         formData.append('model', settings.model);
         formData.append('prompt', prompt);
         const options = buildImageRequestOptions(settings, panel);
-        formData.append('size', options.size);
+        if (options.size) formData.append('size', options.size);
         formData.append('quality', options.quality);
         formData.append('n', '1');
         const imageField = references.length > 1 ? 'image[]' : 'image';

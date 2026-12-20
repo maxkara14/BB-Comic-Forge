@@ -22,13 +22,14 @@ export function getImageParameterMode(settings) {
 }
 
 export function fixedComicRatio(settings) {
-    if (settings.apiType !== 'openai-images' || getImageParameterMode(settings) !== 'compatible') return;
+    if (settings.apiType !== 'openai-images' || getImageParameterMode(settings) !== 'compatible' || ['auto', 'omit'].includes(settings.sizePolicy)) return;
     return Object.keys(NAI_SIZES).find(ratio => NAI_SIZES[ratio] === settings.openaiSize);
 }
 
 export function illustrationPixels(settings, aspectRatio) {
     if (settings.apiType !== 'openai-images' || getImageParameterMode(settings) === 'grok') return '';
-    return buildImageRequestOptions(settings, { illustration: true, aspectRatio }).size.replace('x', '×');
+    const { size } = buildImageRequestOptions(settings, { illustration: true, aspectRatio });
+    return size && size !== 'auto' ? size.replace('x', '×') : '';
 }
 
 export function getImageQualityOptions(settings) {
@@ -40,6 +41,7 @@ export function getImageQualityOptions(settings) {
 
 export function normalizeImageParameterSettings(settings) {
     settings.openaiImageMode = getImageParameterMode(settings);
+    if (!['auto', 'omit'].includes(settings.sizePolicy)) settings.sizePolicy = 'forge';
     if (!IMAGE_ASPECT_RATIOS.includes(settings.imageAspectRatio) && settings.imageAspectRatio !== 'auto') settings.imageAspectRatio = 'auto';
     if (settings.openaiImageMode === 'grok' && !GROK_ASPECT_RATIOS.includes(settings.imageAspectRatio)) settings.imageAspectRatio = 'auto';
     settings.openaiCustomSize = String(settings.openaiCustomSize || '').trim().slice(0, 32);
@@ -54,6 +56,8 @@ export function buildImageRequestOptions(settings, panel = {}) {
     const quality = settings.openaiQuality || (mode === 'compatible' ? 'standard' : 'auto');
     if (!getImageQualityOptions(settings).includes(quality)) throw new Error(`Качество ${quality} не поддерживается режимом ${mode}. Проверьте настройки подключения.`);
     if (mode === 'compatible' || mode === 'gpt-image') {
+        if (mode === 'compatible' && settings.sizePolicy === 'omit') return { quality, response_format: 'b64_json' };
+        if (mode === 'compatible' && settings.sizePolicy === 'auto') return { size: 'auto', quality, response_format: 'b64_json' };
         const sizes = mode === 'compatible' ? COMPATIBLE_SIZES : CLASSIC_SIZES;
         if (panel.illustration && !Object.hasOwn(sizes, panel.aspectRatio)) throw new Error('Профиль не поддерживает выбранные пропорции иллюстрации.');
         const size = (panel.illustration && sizes[panel.aspectRatio]) || settings.openaiSize || '1024x1024';

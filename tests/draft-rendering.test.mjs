@@ -238,3 +238,15 @@ test('prompt migration preserves user insert quotas and converts legacy fields w
     assert.ok(!migrated.includes('"fanservice_panel"'));
     assert.ok(!/Add at least 2|Include exactly 1 chibi|Include at least 1 detail/.test(migrated));
 });
+
+test('comic presets retain local routing and converter IDs without credentials', async () => {
+    const { prompts } = await harness();
+    const [bound, legacy] = prompts.normalizeDraftPromptPresets([
+        { id: 'one', label: 'Film', imageProfileId: 'local', converterId: 'braces', apiKey: 'private', endpoint: 'private' },
+        { id: 'two', label: 'Old' },
+    ]);
+    assert.equal(bound.imageProfileId, 'local');
+    assert.equal(bound.converterId, 'braces');
+    assert.doesNotMatch(JSON.stringify(bound), /private/);
+    assert.equal(legacy.imageProfileId, undefined);
+});

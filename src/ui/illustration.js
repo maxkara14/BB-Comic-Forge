@@ -1,3 +1,4 @@
+import { recipeCard } from './recipe.js';
 import { tagSource } from '../draft/converter.js';
 import { formatPicker, groupEditor } from './converter.js';
 import { usesTags, formatLabel } from '../draft/formats.js';
@@ -18,24 +19,33 @@ export function renderIllustrationForm(settings = {}) {
     return `
     <form class="bbcf-form bbcf-hidden" id="bbcf-illustration-form">
         <div class="bbcf-form-content">
-            <div class="bbcf-grid-2">
-                <div class="bbcf-field"><label for="bbcf-art-source">Источник</label><select class="text_pole" id="bbcf-art-source"></select></div>
-                <div class="bbcf-field"><label for="bbcf-art-preset">Пресет иллюстрации</label><select class="text_pole" id="bbcf-art-preset" name="presetId"></select></div>
+            ${recipeCard('art', '', `
+                ${formatPicker('art', settings)}
+                <details class="bbcf-advanced" data-art-tags><summary><i class="fa-solid fa-palette"></i><span>Стиль в тегах</span></summary>${renderTagEditor('art')}</details>
+                <details class="bbcf-advanced">
+                    <summary><i class="fa-solid fa-scroll"></i> Инструкция черновика</summary>
+                    <textarea class="text_pole" id="bbcf-art-prompt" name="draftPrompt" aria-label="Инструкция черновика" rows="8"></textarea>
+                    ${illustrationPromptHint}
+                </details>
+                <div class="bbcf-grid-2">
+                    <div class="bbcf-field" data-art-text><label for="bbcf-art-style">Стиль</label><select class="text_pole" id="bbcf-art-style" name="stylePreset"></select></div>
+                </div>
+                <div class="bbcf-field"><label for="bbcf-art-negative">Негативный промпт</label><textarea class="text_pole" rows="2" name="negativePrompt" id="bbcf-art-negative"></textarea></div>
+            `)}
+            <div class="bbcf-scene-origin">
+                <label for="bbcf-art-scene"><i class="fa-solid fa-pen-to-square"></i> Сцена</label>
+                <select class="text_pole" aria-label="Источник" id="bbcf-art-source"></select>
             </div>
-            ${formatPicker('art', settings)}
             <section class="bbcf-moment bbcf-art-row">
                 <strong id="bbcf-moment-name"></strong>
                 <button class="menu_button" type="button" id="bbcf-art-resume">Продолжить черновик</button>
                 <div id="bbcf-moment-text"></div>
             </section>
             <div class="bbcf-field">
-                <div class="bbcf-art-row">
-                    <label for="bbcf-art-scene">Черновик сцены</label>
+                <textarea class="text_pole" id="bbcf-art-scene" name="scene" rows="3" placeholder="Опиши кадр или оставь выбор момента AI."></textarea>
+                <div class="bbcf-draft-actions bbcf-scene-actions">
                     <button class="menu_button" type="button" id="bbcf-art-ai"></button>
-                </div>
-                <textarea class="text_pole" id="bbcf-art-scene" name="scene" rows="4" placeholder="Опиши кадр или оставь выбор момента AI."></textarea>
-                <div class="bbcf-draft-actions">
-                    <button class="menu_button" type="button" id="bbcf-art-revise" aria-expanded="false" aria-controls="bbcf-art-revision"><i class="fa-solid fa-pen-to-square"></i>Скорректировать черновик</button>
+                    <button class="menu_button" type="button" id="bbcf-art-revise" aria-expanded="false" aria-controls="bbcf-art-revision"><i class="fa-solid fa-pen-to-square"></i>Скорректировать</button>
                     <button class="menu_button bbcf-draft-clear" type="button" id="bbcf-art-clear"><i class="fa-solid fa-eraser"></i>Очистить</button>
                 </div>
                 <div id="bbcf-art-revision" class="bbcf-draft-revision" hidden>
@@ -49,15 +59,17 @@ export function renderIllustrationForm(settings = {}) {
                 </div>
                 <button class="menu_button bbcf-draft-clear-undo" type="button" id="bbcf-art-undo" hidden><i class="fa-solid fa-rotate-left"></i>Вернуть черновик</button>
             </div>
-            <div class="bbcf-art-options">
-                <div class="bbcf-field"><label for="bbcf-art-framing">Композиция</label><select class="text_pole" id="bbcf-art-framing" name="framing">
-                    <option value="">По сцене</option><option value="upper body">По пояс</option><option value="close-up">Крупный план</option><option value="full body">В полный рост</option><option value="wide shot">Общий план</option>
-                </select></div>
-                <div class="bbcf-field"><label for="bbcf-art-ratio">Размер и пропорции</label><select class="text_pole" id="bbcf-art-ratio" name="aspectRatio" required></select></div>
-                <div class="bbcf-art-mini" aria-hidden="true"><span></span></div>
-            </div>
-            <small class="bbcf-hint" id="bbcf-art-size"></small>
-            <details class="bbcf-advanced" data-art-tags><summary><i class="fa-solid fa-palette"></i><span>Стиль в тегах</span></summary>${renderTagEditor('art')}</details>
+            <details class="bbcf-advanced bbcf-framing">
+                <summary><i class="fa-solid fa-crop-simple"></i> Композиция <small data-composition></small></summary>
+                <div class="bbcf-art-options">
+                    <div class="bbcf-field"><label for="bbcf-art-framing">Композиция</label><select class="text_pole" id="bbcf-art-framing" name="framing">
+                        <option value="">По сцене</option><option value="upper body">По пояс</option><option value="close-up">Крупный план</option><option value="full body">В полный рост</option><option value="wide shot">Общий план</option>
+                    </select></div>
+                    <div class="bbcf-field"><label for="bbcf-art-ratio">Размер и пропорции</label><select class="text_pole" id="bbcf-art-ratio" name="aspectRatio" required></select></div>
+                    <div class="bbcf-art-mini" aria-hidden="true"><span></span></div>
+                </div>
+                <small class="bbcf-hint" id="bbcf-art-size"></small>
+            </details>
             ${groupEditor(true)}
             <div class="bbcf-art-sections">
             <details class="bbcf-advanced" id="bbcf-art-dialogue">
@@ -70,26 +82,6 @@ export function renderIllustrationForm(settings = {}) {
                         <textarea class="text_pole" id="bbcf-art-bubbles" name="bubbles" rows="3" placeholder="1|speech|top-left|Мира|Ты всё-таки пришёл…&#10;1|thought|bottom-right|Лев|Успел!"></textarea>
                         <small class="bbcf-hint">Модель нарисует реплики вместе с картинкой. Оставь пустым для кадра без текста.</small>
                     </div>
-                </div>
-            </details>
-            <details class="bbcf-advanced" id="bbcf-art-recipe">
-                <summary><i class="fa-solid fa-sliders"></i> Настройки пресета <small id="bbcf-art-format-label"></small></summary>
-                <div class="bbcf-advanced-body">
-                    <div class="bbcf-field">
-                        <label for="bbcf-art-prompt">Промпт AI-черновика иллюстрации</label>
-                        <textarea class="text_pole" id="bbcf-art-prompt" name="draftPrompt" rows="10"></textarea>
-                        ${illustrationPromptHint}
-                    </div>
-                    <div class="bbcf-grid-2">
-                        <div class="bbcf-field" data-art-text><label for="bbcf-art-style">Стиль</label><select class="text_pole" id="bbcf-art-style" name="stylePreset"></select></div>
-                    </div>
-                    <div class="bbcf-field"><label for="bbcf-art-negative">Негативный промпт</label><textarea class="text_pole" rows="2" name="negativePrompt" id="bbcf-art-negative"></textarea></div>
-                    <div class="bbcf-art-row">
-                        <input class="text_pole" id="bbcf-art-name" maxlength="80" aria-label="Название пресета" placeholder="Название нового пресета">
-                        <button class="menu_button" type="button" id="bbcf-art-save"><i class="fa-solid fa-plus"></i> Сохранить как новый</button>
-                        <button class="menu_button" type="button" id="bbcf-art-update">Обновить</button>
-                    </div>
-                    <small role="status" id="bbcf-art-feedback"></small>
                 </div>
             </details>
             <details class="bbcf-advanced">
@@ -118,6 +110,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     const status = form.querySelector('#bbcf-art-status');
     const submit = form.querySelector('[type=submit]');
     const fields = form.elements;
+    const destination = settings => form.imageSettings?.(settings) ?? settings;
     const find = id => form.querySelector('#bbcf-art-' + id);
     const origin = find('source');
     const resumeButton = find('resume');
@@ -166,17 +159,19 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     });
 
     function populatePresets(settings, id) {
-        const presets = artPresets(settings);
+        const presets = [{ id: 'current', label: 'Текущие настройки' }, ...artPresets(settings)];
         fields.presetId.innerHTML = presets.map(p => option(p.id, id, p.label)).join('');
     }
 
     function populateSizes(settings, selected) {
+        settings = destination(settings);
         const ratios = illustrationRatios(settings);
         const supported = ratios.includes(selected);
         const options = ratios.map(ratio => {
             const pixels = illustrationPixels(settings, ratio);
             return option(ratio, selected, pixels ? pixels + ' · ' + ratio : ratio);
         });
+        if (!supported) setDisclosureExpanded(fields.aspectRatio.closest?.('.bbcf-framing'), true);
         if (!supported) options.unshift('<option value="" selected disabled>Выбери размер</option>');
         fields.aspectRatio.innerHTML = options.join('');
     }
@@ -213,9 +208,17 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         ].join('');
         const match = source && saved?.sourceKey === source.key;
         const previous = restore || match ? saved : saved && { ...artRecipe(saved), presetId: saved.presetId, insertMode: saved.insertMode };
-        if (previous && !restore && !match && previous.presetId === 'base') previous.draftPrompt = settings.illustrationPrompt;
-        if (previous && !restore && !match) previous.promptFormat = settings.promptFormat;
+        if (previous && !restore && !match && ['current', 'base'].includes(previous.presetId)) previous.draftPrompt = settings.illustrationPrompt;
+        if (previous && !restore && !match) {
+            if (['current', 'base'].includes(previous.presetId)) previous.promptFormat = settings.promptFormat;
+            else previous.converterId = saved.converterId;
+        }
         base = illustrationDraft(settings, previous, source, mode);
+        if (!previous) {
+            const original = artPresets(settings)[0];
+            const matches = Object.entries(artRecipe(original)).every(([key, value]) => base[key] === value);
+            base.presetId = matches ? original.id : 'current';
+        }
         if (restore) base.tagBundle = saved.tagBundle;
         if (!source) base.sourceKey = mode;
         if (restore && !source) {
@@ -268,7 +271,9 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
 
     function applyPreset() {
         const preset = artPresets(getSettings()).find(p => p.id === fields.presetId.value);
-        if (!preset) return;
+        form.syncRecipe?.(getSettings(), true);
+        if (!preset) return refreshSizes();
+        if (fields.converterId) fields.converterId.value = preset.converterId || getSettings().converterId || 'plain';
         find('feedback').textContent = '';
         for (const [key, value] of Object.entries(artRecipe(preset))) {
             const field = fields[key];
@@ -290,7 +295,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         if (scope !== getScope()) return;
         const settings = getSettings();
         const existing = settings.illustrationPresets.find(p => p.id === fields.presetId.value);
-        const label = find('name').value.trim() || (update && existing?.label);
+        const label = update ? existing?.label : find('name').value.trim();
         const feedback = find('feedback');
         if (!label || (update && !existing)) {
             feedback.textContent = 'Укажи название нового пресета.';
@@ -301,7 +306,10 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
             feedback.textContent = 'Такое название уже есть. Выбери другое.';
             return;
         }
-        const recipe = { ...artRecipe(read()), label, id: update ? existing.id : makeId('art') };
+        const recipe = {
+            ...artRecipe(read()), label, id: update ? existing.id : makeId('art'),
+            converterId: fields.converterId.value, imageProfileId: form.querySelector('[data-binding]').value,
+        };
         if (update) Object.assign(existing, recipe);
         else settings.illustrationPresets.push(recipe);
         populatePresets(settings, recipe.id);
@@ -309,8 +317,10 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         root.tagEditors?.draft.refresh();
         find('name').value = '';
         feedback.textContent = 'Пресет сохранён.';
+        form.querySelector('[data-naming]').hidden = true;
         save();
         refreshFormat();
+        onChange();
     }
     find('save').addEventListener('click', () => savePreset(false));
     find('update').addEventListener('click', () => savePreset(true));
@@ -333,7 +343,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         const lines = fields.bubbles.value.split('\n').filter(line => line.trim()).length;
         find('lines').textContent = fields.promptFormat.value === 'tags' ? 'Не отправляются' : lines ? 'Строк · ' + lines : fields.dialogue.value === 'ai' ? 'Подберёт AI' : 'Без текста';
         const ratio = form.elements.aspectRatio.value;
-        const pixels = ratio && illustrationPixels(settings, ratio);
+        const pixels = ratio && illustrationPixels(destination(settings), ratio);
         find('size').textContent = !ratio ? 'Этот размер недоступен для подключения. Выбери другой размер.'
             : !pixels ? 'Точный размер в пикселях определяет сервер.' : '';
         const [width, height] = (ratio || '1:1').split(':').map(Number);
