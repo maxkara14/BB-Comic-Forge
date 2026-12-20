@@ -32,8 +32,37 @@ async function generator(settings, response = { data: [{ b64_json: 'aGVsbG8=' }]
             return response;
         },
     });
-    return { calls, generate: (refs = [], signal) => generate('openai-images', panel, refs, signal) };
+    return { calls, generate: (refs = [], signal, plan = panel) => generate('openai-images', plan, refs, signal) };
 }
+
+test('compatible NAI sizes are exact for comic pages, individual panels and illustration requests with or without files', async () => {
+    const { createPanelPlans, createSinglePagePanel } = await load('../src/comic/planner.js');
+    const { normalizeImageConnectionProfiles } = await load('../src/providers/profiles.js');
+    const { illustrationPixels } = await load('../src/providers/image-options.js');
+    for (const [ratio, size] of [['13:19', '832x1216'], ['19:13', '1216x832']]) {
+        const [settings] = normalizeImageConnectionProfiles([{ ...base, id: 'nai', label: 'NAI', openaiSize: size }]);
+        assert.equal(settings.openaiSize, size);
+        assert.equal(illustrationPixels(settings, ratio), size.replace('x', '×'));
+        const draft = { scene: 'Rain', layout: 'custom', panelCount: 1, promptFormat: 'danbooru', panelTags: 'rain' };
+        const context = { settings, resolveLayoutPreset: () => ({ pattern: ['1:1'], singleAspect: '3:4' }), resolveLayoutIntent: () => 'central panel' };
+        const plans = createPanelPlans(draft, context);
+        const page = createSinglePagePanel(draft, plans, context);
+        const art = { ...panel, illustration: true, aspectRatio: ratio };
+        for (const plan of [plans[0], page, art]) {
+            assert.equal(plan.aspectRatio, ratio);
+            const { calls, generate } = await generator(plan.illustration ? base : settings);
+            await generate([], undefined, plan);
+            await generate([reference], undefined, plan);
+            assert.equal(JSON.parse(calls[0].body).size, size);
+            assert.equal(calls[1].body.get('size'), size);
+            assert.ok(calls[1].body.get('prompt').includes('Aspect ratio target: ' + ratio));
+        }
+        assert.equal(createPanelPlans(draft, { ...context, settings: { ...settings, apiType: 'gemini' } })[0].aspectRatio, '1:1');
+    }
+    assert.equal(illustrationPixels({ ...base, apiType: 'naistera' }, '2:3'), '');
+    assert.equal(illustrationPixels({ ...base, openaiImageMode: 'grok' }, '2:3'), '');
+    assert.equal(illustrationPixels({ ...base, openaiImageMode: 'gpt-image-2' }, '16:9'), '2048×1152');
+});
 
 test('compatible generation preserves existing fields and does not leak Grok options', async () => {
     const { calls, generate } = await generator({ ...base, openaiQuality: 'standard' });

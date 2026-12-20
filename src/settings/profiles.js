@@ -10,11 +10,11 @@ import { buildLegacyProfileKey, buildScopedProfileFallbackKeys, buildScopedProfi
 const LEGACY_UNSCOPED_PROFILE_KEY = 'legacy:unscoped';
 
 const PROFILE_FIELDS = {
-    savedDraftProfiles: 'комикс',
-    illustrationDrafts: 'иллюстрация',
+    savedDraftProfiles: 'черновик комикса',
+    illustrationDrafts: 'черновик иллюстрации',
     referenceProfiles: 'референсы',
     wardrobeProfiles: 'гардероб',
-    characterLockProfiles: 'персонажи',
+    characterLockProfiles: 'описания персонажей',
 };
 
 export function legacyProfileChoices(settings, context) {
@@ -32,7 +32,8 @@ export function legacyProfileChoices(settings, context) {
         if (!labels.length) continue;
         const owner = key === chatKey ? 'Чат'
             : key === LEGACY_UNSCOPED_PROFILE_KEY ? 'Без привязки' : 'Общий профиль';
-        choices.push({ key, fields, label: `${owner} · ${labels.join(', ')}` });
+        const title = settings.savedDraftProfiles?.[key]?.title || settings.comicHistory?.find(record => record?.profileKey === key)?.title;
+        choices.push({ key, fields, label: `${owner} · ${labels.join(', ')}`, title: String(title || '').slice(0, 80) });
     }
     return choices;
 }

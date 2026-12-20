@@ -1,5 +1,5 @@
 // Explicit profile modes keep vendor-specific parameters away from compatible proxies.
-import { OPENAI_IMAGE_QUALITIES, VALID_ASPECT_RATIOS } from '../core/constants.js';
+import { NAI_SIZES, OPENAI_IMAGE_QUALITIES, VALID_ASPECT_RATIOS } from '../core/constants.js';
 
 export const IMAGE_PARAMETER_MODES = ['compatible', 'gpt-image', 'gpt-image-2', 'gpt-image-2.5', 'grok'];
 export const GROK_ASPECT_RATIOS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '2:1', '1:2', '19.5:9', '9:19.5', '20:9', '9:20', '21:9', '5:2'];
@@ -8,12 +8,22 @@ export const IMAGE_ASPECT_RATIOS = [...new Set([...VALID_ASPECT_RATIOS, ...GROK_
 // Compatible endpoints can accept explicit dimensions. Keep the original three sizes unchanged.
 export const CLASSIC_SIZES = { '1:1': '1024x1024', '2:3': '1024x1536', '3:2': '1536x1024' };
 export const COMPATIBLE_SIZES = {
-    ...CLASSIC_SIZES, '3:4': '768x1024', '4:3': '1024x768', '4:5': '832x1040',
+    ...CLASSIC_SIZES, ...NAI_SIZES, '3:4': '768x1024', '4:3': '1024x768', '4:5': '832x1040',
     '5:4': '1040x832', '9:16': '720x1280', '16:9': '1280x720', '21:9': '1568x672',
 };
 
 export function getImageParameterMode(settings) {
     return IMAGE_PARAMETER_MODES.includes(settings.openaiImageMode) ? settings.openaiImageMode : 'compatible';
+}
+
+export function fixedComicRatio(settings) {
+    if (settings.apiType !== 'openai-images' || getImageParameterMode(settings) !== 'compatible') return;
+    return Object.keys(NAI_SIZES).find(ratio => NAI_SIZES[ratio] === settings.openaiSize);
+}
+
+export function illustrationPixels(settings, aspectRatio) {
+    if (settings.apiType !== 'openai-images' || getImageParameterMode(settings) === 'grok') return '';
+    return buildImageRequestOptions(settings, { illustration: true, aspectRatio }).size.replace('x', '×');
 }
 
 export function getImageQualityOptions(settings) {

@@ -84,7 +84,7 @@ import { bindTagEditor } from './src/presets/tag-styles.js';
 import { createIllustrationEditor } from './src/ui/illustration.js';
 import { canIllustrate, createIllustrationPlan, illustrationMessages } from './src/draft/illustration.js';
 import { validateComicTags } from './src/draft/tags.js';
-import { updateSettingsDashboard } from './src/ui/settings-dashboard.js';
+import { bindSettingsNavigation, updateSettingsDashboard } from './src/ui/settings-dashboard.js';
 import { renderSettingsHtml } from './src/ui/settings-view.js';
 import { getWardrobeActiveEntries } from './src/wardrobe/selectors.js';
 import { createWardrobeController } from './src/wardrobe/controller.js';
@@ -654,6 +654,17 @@ function bindLegacyProfile(root) {
     if (!choices.length) return;
     const select = root.querySelector('#bbcf-legacy-choice');
     for (const choice of choices) select.add(new Option(choice.label, choice.key));
+    const showSelection = () => {
+        const title = choices.find(item => item.key === select.value)?.title;
+        const context = SillyTavern.getContext();
+        const chat = context.chatId || context.name2 || 'текущий чат';
+        root.querySelector('#bbcf-legacy-summary').textContent = [
+            title && `Найдено «${String(title).slice(0, 80)}».`,
+            `Восстановление в чате «${chat}».`,
+        ].filter(Boolean).join(' ');
+    };
+    select.addEventListener('change', showSelection);
+    showSelection();
     root.querySelector('#bbcf-legacy-profile').classList.remove('bbcf-hidden');
     root.querySelector('#bbcf-link-legacy').addEventListener('click', () => {
         if (scope !== getScopedProfileKey() || state.generating || state.sending) {
@@ -668,11 +679,10 @@ function bindLegacyProfile(root) {
             return;
         }
         const chat = context.chatId || context.name2 || 'текущий чат';
-        const title = settings.savedDraftProfiles[choice.key]?.title || settings.comicHistory.find(record => record?.profileKey === choice.key)?.title;
         const prompt = [
-            `Подключить прежние данные к чату «${chat}»?`,
-            title ? `${choice.label} · «${String(title).slice(0, 80)}»` : choice.label,
-            'Старые ключи могли совпадать у разных чатов. Продолжай, только если уверен в принадлежности данных.',
+            `Восстановить данные в чате «${chat}»?`,
+            choice.title ? `${choice.label} · «${choice.title}»` : choice.label,
+            'В старой версии названия чатов сокращались и могли совпадать. Продолжай, только если узнаёшь запись.',
             'Будут скопированы только отсутствующие разделы. Старая история останется доступна для просмотра. Исходные записи сохранятся.',
         ].join('\n\n');
         if (!window.confirm(prompt) || scope !== getScopedProfileKey()) return;
@@ -680,11 +690,12 @@ function bindLegacyProfile(root) {
         saveSettings();
         refreshSettingsUi();
         refreshModalForCurrentContext();
-        toastr.success('Старый профиль подключён к текущему чату.', 'Comic Forge');
+        toastr.success('Данные восстановлены в текущем чате.', 'Comic Forge');
     });
 }
 
 function bindSettingsUi(root) {
+    bindSettingsNavigation(root);
     bindLegacyProfile(root);
     bindImageModelPicker(root);
     root.querySelector('#bbcf-open-modal')?.addEventListener('click', openForgeModal);
@@ -1132,6 +1143,7 @@ function openForgeModal(options = {}) {
         state.modal.classList.remove('bbcf-minimized');
         state.modalMinimized = false;
         if (Number.isInteger(messageId) && !state.generating) selectEditor(state.modal, 'illustration', messageId);
+        else if (state.editorKind === 'illustration') state.modal.artEditor.refreshSizes();
         updateRetryButton(state.modal);
         refreshActivePrompt(state.modal);
         updateFloatingButton();

@@ -90,6 +90,8 @@ test('legacy drafts, references, wardrobe and history require an explicit link f
     assert.equal(settings.wardrobeProfiles[key], undefined);
     assert.equal(history.getScopedComicHistory().length, 0);
     assert.equal(legacyProfileChoices(settings, a)[0].key, old);
+    assert.match(legacyProfileChoices(settings, a)[0].label, /черновик комикса, черновик иллюстрации/);
+    assert.doesNotMatch(legacyProfileChoices(settings, a)[0].label, /описания персонажей/);
     assert.equal(linkLegacyProfile(settings, a, 'unrelated'), false);
     assert.equal(linkLegacyProfile(settings, a, old), true);
     hydrateScopedSettings(settings, key);

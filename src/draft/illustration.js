@@ -1,6 +1,6 @@
 import { MODULE_NAME, VALID_ASPECT_RATIOS } from '../core/constants.js';
 import { getStylePresetById } from '../presets/resolvers.js';
-import { CLASSIC_SIZES, getImageParameterMode, GROK_ASPECT_RATIOS } from '../providers/image-options.js';
+import { CLASSIC_SIZES, COMPATIBLE_SIZES, getImageParameterMode, GROK_ASPECT_RATIOS } from '../providers/image-options.js';
 import { DEFAULT_ART_INSTRUCTION, DEFAULT_NEGATIVE_PROMPT } from '../settings/defaults.js';
 import { buildModelDialogue } from '../comic/planner.js';
 import { parseBubbles } from '../comic/syntax.js';
@@ -34,6 +34,7 @@ export function illustrationRatios(settings) {
     const mode = getImageParameterMode(settings);
     if (mode === 'grok') return GROK_ASPECT_RATIOS;
     if (mode === 'gpt-image') return Object.keys(CLASSIC_SIZES);
+    if (mode === 'compatible') return Object.keys(COMPATIBLE_SIZES);
     return VALID_ASPECT_RATIOS;
 }
 

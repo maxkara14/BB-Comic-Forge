@@ -3,6 +3,7 @@ import { clampInt } from '../core/numbers.js';
 import { comicTags, framingTags, joinTags } from '../draft/tags.js';
 import { ASPECT_PATTERNS, DEFAULT_PANEL_BEATS, STYLE_PRESETS } from '../presets/builtins.js';
 import { getBuiltinSinglePageAspectRatio } from '../presets/resolvers.js';
+import { fixedComicRatio } from '../providers/image-options.js';
 import {
     buildPanelInsertPrompt,
     normalizePanelNote,
@@ -42,9 +43,10 @@ export function createPanelPlans(draft, context) {
     const layout = draft.layout || settings.layout;
     const panelCount = clampInt(draft.panelCount, 1, MAX_PANELS, settings.panelCount);
     const plans = [];
+    const fixedRatio = draft.generationMode === 'single' ? undefined : fixedComicRatio(settings);
     for (let index = 0; index < panelCount; index++) {
         const number = index + 1;
-        const aspectRatio = getAspectForPanel(layout, index, context.resolveLayoutPreset);
+        const aspectRatio = fixedRatio || getAspectForPanel(layout, index, context.resolveLayoutPreset);
         const beat = normalizePanelNote(notes[index]) || DEFAULT_PANEL_BEATS[index % DEFAULT_PANEL_BEATS.length];
         const panelInserts = insertMap.get(number) || [];
         const insertPrompt = buildPanelInsertPrompt(panelInserts);
@@ -102,7 +104,7 @@ export function createSinglePagePanel(draft, plans, context) {
     const inserts = parseInserts(draft.inserts);
     const panelDescriptions = buildSinglePagePanelPlan(draft, plans, context, bubbles, sfx, inserts);
     const tagged = draft.promptFormat === 'danbooru';
-    const aspectRatio = getSinglePageAspectRatio(draft.layout || settings.layout, context.resolveLayoutPreset);
+    const aspectRatio = fixedComicRatio(settings) || getSinglePageAspectRatio(draft.layout || settings.layout, context.resolveLayoutPreset);
     const prompt = tagged ? [
         joinTags(draft.styleTags, 'comic', 'multiple panels', framingTags(aspectRatio), bubbles.size && 'speech bubble'),
         `Layout: ${draft.layout || settings.layout}, ${plans.length} panels.`,

@@ -939,6 +939,11 @@
 #bbcf-moment-text:empty, #bbcf-art-feedback:empty, #bbcf-art-size:empty { display: none; }
 #bbcf-art-size { margin: -7px 0 0; }
 .bbcf-art-options { display: grid; grid-template-columns: minmax(0, 1fr) 100px 64px; gap: 10px; align-items: end; }
+#bbcf-illustration-form .bbcf-art-options { grid-template-columns: minmax(0, 1fr) minmax(184px, 1fr) 64px; }
+@container (max-width: 425px) {
+    #bbcf-illustration-form .bbcf-art-options { grid-template-columns: minmax(0, 1fr) 64px; }
+    #bbcf-illustration-form .bbcf-art-options .bbcf-field:first-child { grid-column: 1 / -1; }
+}
 .bbcf-art-mini { display: grid; place-items: center; height: 62px; background: var(--bbcf-panel); border: 1px solid var(--bbcf-border); border-radius: 8px; }
 .bbcf-art-mini span, .bbcf-art-placeholder {
     --line: rgba(98,214,210,.16);
@@ -3066,21 +3071,41 @@ body.bbcf-lightbox-open {
     gap: 8px;
 }
 #bbcf-settings .bbcf-quick-links .menu_button { width: 100%; margin: 0; min-height: 36px; }
-#bbcf-settings .bbcf-settings-line {
+#bbcf-settings .bbcf-dashboard-grid { display: grid; gap: 8px; min-width: 0; }
+#bbcf-settings .bbcf-dashboard-card {
+    width: 100%;
     min-width: 0;
     display: grid;
-    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-columns: 36px minmax(0, 1fr) auto 12px;
     align-items: center;
-    gap: 10px;
+    gap: 9px;
+    padding: 10px;
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 9px;
+    background: rgba(255,255,255,.035);
+    color: var(--bbcf-text);
+    cursor: pointer;
+    transition: background .16s ease, border-color .16s ease;
 }
+#bbcf-settings .bbcf-dashboard-card:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    border-color: rgba(98,214,210,.4);
+    background: rgba(98,214,210,.07);
+}
+#bbcf-settings .bbcf-dashboard-arrow { color: var(--bbcf-muted); font-size: .75rem; transition: transform .16s ease; }
+#bbcf-settings .bbcf-dashboard-card[aria-expanded="true"] .bbcf-dashboard-arrow { color: var(--bbcf-cyan); transform: rotate(90deg); }
+#bbcf-settings .bbcf-dashboard-copy small { color: #9eabbc; font-size: .73rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bbcf-settings .bbcf-settings-details[data-bbcf-expanded="false"] { display: none; }
+#bbcf-settings .bbcf-settings-details { scroll-margin-top: 8px; }
+#bbcf-settings #bbcf-legacy-profile .bbcf-dashboard-preferences-body { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+#bbcf-settings #bbcf-link-legacy { width: 100%; margin: 0; white-space: normal; }
 #bbcf-settings .bbcf-dashboard-icon {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     display: grid;
     place-items: center;
     border-radius: 8px;
-    background: #193438;
-    color: var(--bbcf-cyan);
+    background: linear-gradient(135deg, rgba(98,214,210,.18), rgba(255,122,182,.14));
+    color: #bdf7f2;
 }
 #bbcf-settings .bbcf-dashboard-copy { min-width: 0; display: grid; gap: 3px; text-align: left; }
 #bbcf-settings .bbcf-dashboard-copy strong { font-size: .86rem; overflow-wrap: anywhere; }

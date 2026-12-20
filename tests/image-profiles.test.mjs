@@ -150,6 +150,21 @@ test('late model discovery cannot overwrite another connection or manual model i
     assert.equal(settings.availableModels[0], 'image-new');
 });
 
+test('NAI comic size survives a profile switch and is hidden for classic GPT Image', async () => {
+    const { settings, root, api } = await harness();
+    Object.assign(settings, { openaiImageMode: 'compatible', openaiSize: '832x1216' });
+    api.saveImageConnectionProfile(root, { asNew: true });
+    const id = settings.activeImageConnectionProfileId;
+    settings.openaiImageMode = 'gpt-image';
+    api.syncProviderRows();
+    const size = root.querySelector('#bbcf-openai-size');
+    assert.doesNotMatch(size.innerHTML, /832x1216/);
+    root.querySelector('#bbcf-image-connection-profile').value = id;
+    api.applyImageConnectionProfile(root);
+    assert.equal(size.value, '832x1216');
+    assert.match(size.innerHTML, /832×1216 · NAI/);
+});
+
 test('profile save and apply retain parameters and update model-specific controls', async () => {
     const { settings, dialogs, root, rows, api } = await harness();
     Object.assign(settings, { openaiImageMode: 'gpt-image-2.5', openaiQuality: 'max', imageSize: '4K', imageAspectRatio: '16:9', openaiCustomSize: '2560x1440', openaiSize: '1024x1024' });

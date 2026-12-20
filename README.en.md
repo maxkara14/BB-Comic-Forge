@@ -143,7 +143,7 @@ OpenAI Images uses `images/generations` without references and `images/edits` wh
 
 Under **OpenAI Images → Model parameters** (labelled “Параметры модели”), select the API format and save it in the connection profile:
 
-- **OpenAI-compatible** preserves the existing `size`, `quality`, and `response_format` fields.
+- **OpenAI-compatible** uses `size`, `quality`, and `response_format`. For an NAI proxy, select **832×1216 · 13:19** under **Размер и пропорции** in the illustration editor. For comics, choose **832×1216 · NAI** under **Размер комикса, пикс.** in connection settings. This applies to each separately generated panel or the whole page for a single request. A landscape option of 1216×832 is also available. The proxy must support the requested size.
 - **GPT Image 1 / 1.5 / Mini** offers standard sizes and `auto`, `low`, `medium`, `high` quality.
 - **GPT Image 2 / 2.5** maps resolution and aspect ratio to `size`. The 2.5 mode also offers `xhigh` and `max`. An optional exact size such as `2560x1440` overrides the resolution and ratio presets.
 - **Grok Imagine Image 2.0** sends `resolution: 1k/2k`, `aspect_ratio`, and `auto`, `low`, `medium` quality. References go to `/images/edits` as JSON: `image` for one source, `images` for multiple sources. Up to five images total, including wardrobe and previous panels; errors never trigger a reference-free retry in Grok mode.
@@ -267,7 +267,7 @@ You can also send the finished panels without retrying. Automatic posting and PN
 
 ### Connecting an older profile
 
-Open the intended chat and expand **Поведение расширения** in Comic Forge settings. If older data is available, choose a profile, click **Подключить старый профиль** and confirm. Older versions could shorten different chat names to the same identifier, so profiles are never connected automatically.
+Open the intended chat and expand **Восстановить данные из старой версии** in Comic Forge settings. This section appears only when older records are available. Choose an entry and click **Проверить перед восстановлением**. Older versions could shorten different chat names to the same identifier, so confirm only if you recognize the entry.
 
 Linking copies only missing sections and leaves the originals intact. Link before creating a new draft if possible. Older history entries can be viewed or sent again. Clearing the current chat's history leaves them intact. The shared 24-entry limit still applies.
 

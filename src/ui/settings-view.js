@@ -16,6 +16,15 @@ import { getImageQualityOptions } from '../providers/image-options.js';
 import { illustrationInstruction } from '../draft/illustration.js';
 import { illustrationPromptHint } from './illustration.js';
 
+function settingsCard(section, key, icon, title) {
+    return `<button type="button" class="bbcf-dashboard-card" data-bbcf-dashboard-card="${key}" data-bbcf-open-settings="${section}" aria-controls="${section}" aria-expanded="false">
+        <span class="bbcf-dashboard-icon"><i class="fa-solid ${icon}"></i></span>
+        <span class="bbcf-dashboard-copy"><strong>${title}</strong><small id="${section}-meta"></small></span>
+        <span data-bbcf-dashboard-status></span>
+        <i class="fa-solid fa-chevron-right bbcf-dashboard-arrow"></i>
+    </button>`;
+}
+
 export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '' } = {}) {
     const activeImageConnectionProfile = getActiveImageConnectionProfile(settings);
     const activeDraftConnectionProfile = getActiveDraftConnectionProfile(settings);
@@ -35,6 +44,12 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                             <label class="bbcf-toggle-pill"><input type="checkbox" id="bbcf-enabled" ${settings.enabled ? 'checked' : ''}><span data-bbcf-enabled-label>${settings.enabled ? 'Включено' : 'Выключено'}</span></label>
                         </div>
                     </div>
+                    <nav class="bbcf-dashboard-grid" aria-label="Разделы настроек Comic Forge">
+                        ${settingsCard('bbcf-image-settings', 'images', 'fa-image', 'Генерация изображений')}
+                        ${settingsCard('bbcf-draft-settings', 'draft', 'fa-scroll', 'AI-черновик')}
+                        ${settingsCard('bbcf-page-settings', 'recipe', 'fa-table-cells-large', 'Параметры комикса')}
+                        ${settingsCard('bbcf-reference-settings', 'references', 'fa-users', 'Персонажи и референсы')}
+                    </nav>
                     <div class="bbcf-quick-links">
                         <button class="menu_button" type="button" id="bbcf-quick-wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб</button>
                         <button class="menu_button" type="button" data-bbcf-open-preset-library><i class="fa-solid fa-palette"></i>Библиотека</button>
@@ -45,25 +60,23 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                         <div class="bbcf-dashboard-preferences-body">
                             <label class="checkbox_label"><input type="checkbox" id="bbcf-show-fab" ${settings.showFab ? 'checked' : ''}> <span>Показывать плавающую кнопку</span></label>
                             <label class="checkbox_label"><input type="checkbox" id="bbcf-auto-mode" ${settings.autoMode ? 'checked' : ''}> <span>Автоматически после ответа бота</span></label>
-                            <div id="bbcf-legacy-profile" class="bbcf-field bbcf-hidden">
-                                <label for="bbcf-legacy-choice">Прежние данные чата</label>
-                                <select id="bbcf-legacy-choice" class="text_pole"></select>
-                                <button type="button" class="menu_button" id="bbcf-link-legacy">Подключить старый профиль</button>
-                            </div>
+                        </div>
+                    </details>
+                    <details id="bbcf-legacy-profile" class="bbcf-dashboard-preferences bbcf-hidden">
+                        <summary><i class="fa-solid fa-clock-rotate-left"></i><span>Восстановить данные из старой версии</span></summary>
+                        <div class="bbcf-dashboard-preferences-body">
+                            <p class="bbcf-hint">Если после обновления в этом чате что-то пропало, проверь найденные записи. Они могут относиться к другому чату.</p>
+                            <label for="bbcf-legacy-choice">Что найдено</label>
+                            <select id="bbcf-legacy-choice" class="text_pole" aria-describedby="bbcf-legacy-summary"></select>
+                            <small id="bbcf-legacy-summary" class="bbcf-hint" aria-live="polite"></small>
+                            <p class="bbcf-hint">Добавятся только недостающие данные. Если найдена история, она станет доступна для просмотра. Текущие записи и оригиналы сохранятся.</p>
+                            <button type="button" class="menu_button" id="bbcf-link-legacy">Проверить перед восстановлением</button>
                         </div>
                     </details>
                 </section>
 
                 <details class="bbcf-section bbcf-settings-details" id="bbcf-image-settings">
-                    <summary class="bbcf-section-title">
-                        <span class="bbcf-settings-line" data-bbcf-dashboard-card="images">
-                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-image"></i></span>
-                            <span class="bbcf-dashboard-copy"><strong>Генерация изображений</strong>
-                                <small id="bbcf-image-settings-meta"></small>
-                            </span>
-                            <span data-bbcf-dashboard-status></span>
-                        </span>
-                    </summary>
+                    <summary class="bbcf-section-title"><span><i class="fa-solid fa-image"></i> Генерация изображений</span></summary>
                     <p class="bbcf-hint bbcf-provider-note" id="bbcf-provider-note"></p>
                     <div class="bbcf-compact-tools">
                         <div class="bbcf-row">
@@ -121,14 +134,9 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                     </div>
                     <div class="bbcf-grid-2">
                         <div class="bbcf-row bbcf-openai-row bbcf-openai-size-row">
-                            <label for="bbcf-openai-size">OpenAI size</label>
-                            <select id="bbcf-openai-size" class="text_pole">
-                                ${option('1024x1024', settings.openaiSize)}
-                                ${option('1536x1024', settings.openaiSize)}
-                                ${option('1024x1536', settings.openaiSize)}
-                                ${option('1792x1024', settings.openaiSize)}
-                                ${option('1024x1792', settings.openaiSize)}
-                            </select>
+                            <label for="bbcf-openai-size">Размер комикса, пикс.</label>
+                            <select id="bbcf-openai-size" class="text_pole"></select>
+                            <small>Для каждой панели или страницы целиком. В иллюстрации размер выбирается отдельно.</small>
                         </div>
                         <div class="bbcf-row bbcf-openai-row">
                             <label for="bbcf-openai-quality">Quality</label>
@@ -188,15 +196,7 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                 </details>
 
                 <details class="bbcf-section bbcf-settings-details" id="bbcf-draft-settings">
-                    <summary class="bbcf-section-title">
-                        <span class="bbcf-settings-line" data-bbcf-dashboard-card="draft">
-                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-scroll"></i></span>
-                            <span class="bbcf-dashboard-copy"><strong>AI-черновик</strong>
-                                <small id="bbcf-draft-settings-meta"></small>
-                            </span>
-                            <span data-bbcf-dashboard-status></span>
-                        </span>
-                    </summary>
+                    <summary class="bbcf-section-title"><span><i class="fa-solid fa-scroll"></i> AI-черновик</span></summary>
                     <div class="bbcf-row">
                         <label for="bbcf-context-messages">Контекст сообщений из чата</label>
                         <input id="bbcf-context-messages" class="text_pole" type="number" min="0" max="20" value="${settings.contextMessages}">
@@ -276,14 +276,7 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                 </details>
 
                 <details class="bbcf-section bbcf-settings-details" id="bbcf-reference-settings">
-                    <summary class="bbcf-section-title">
-                        <span class="bbcf-settings-line" data-bbcf-dashboard-card="references">
-                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-users"></i></span>
-                            <span class="bbcf-dashboard-copy"><strong>Персонажи и референсы</strong>
-                                <small id="bbcf-reference-settings-meta"></small>
-                            </span>
-                        </span>
-                    </summary>
+                    <summary class="bbcf-section-title"><span><i class="fa-solid fa-users"></i> Персонажи и референсы</span></summary>
                     <details class="bbcf-reference-group">
                         <summary><i class="fa-solid fa-user-group"></i><span>Персонажи</span></summary>
                         <div class="bbcf-ref-grid">
@@ -313,14 +306,7 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                 </details>
 
                 <details class="bbcf-section bbcf-settings-details" id="bbcf-page-settings">
-                    <summary class="bbcf-section-title">
-                        <span class="bbcf-settings-line" data-bbcf-dashboard-card="recipe">
-                            <span class="bbcf-dashboard-icon"><i class="fa-solid fa-table-cells-large"></i></span>
-                            <span class="bbcf-dashboard-copy"><strong>Параметры комикса</strong>
-                                <small id="bbcf-page-settings-meta"></small>
-                            </span>
-                        </span>
-                    </summary>
+                    <summary class="bbcf-section-title"><span><i class="fa-solid fa-table-cells-large"></i> Параметры комикса</span></summary>
                     <div class="bbcf-grid-2">
                         <div class="bbcf-row">
                             <label for="bbcf-generation-mode">Режим</label>

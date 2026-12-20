@@ -149,6 +149,8 @@ test('compatible illustrations send explicit dimensions for all ratios, classic 
     const { illustrationRatios } = await load('draft/illustration.js');
     const { buildImageRequestOptions } = await load('providers/image-options.js');
     assert.ok(illustrationRatios(settings).includes('3:4'));
+    assert.ok(illustrationRatios(settings).includes('13:19'));
+    assert.ok(!illustrationRatios({ ...settings, apiType: 'naistera' }).includes('13:19'));
     for (const aspectRatio of illustrationRatios(settings)) {
         const [w, h] = buildImageRequestOptions(settings, { illustration: true, aspectRatio }).size.split('x').map(Number);
         const [a, b] = aspectRatio.split(':').map(Number);

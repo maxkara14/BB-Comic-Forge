@@ -1,5 +1,5 @@
 // Keeps connection profiles and model discovery together while presets remain independent.
-import { SETTINGS_ID } from '../core/constants.js';
+import { NAI_SIZES, OPENAI_IMAGE_SIZES, SETTINGS_ID } from '../core/constants.js';
 import { makeId } from '../core/id.js';
 import {
     extractModelNames,
@@ -69,7 +69,11 @@ export function createProviderSettingsController(dependencies) {
         normalizeImageParameterSettings(settings);
         const imageMode = getImageParameterMode(settings);
         const modern = ['gpt-image-2', 'gpt-image-2.5', 'grok'].includes(imageMode);
-        updateSelectOptions(root.querySelector('#bbcf-openai-size'), (imageMode === 'gpt-image' ? ['1024x1024', '1536x1024', '1024x1536', 'auto'] : ['1024x1024', '1536x1024', '1024x1536', '1792x1024', '1024x1792', 'auto']).map(value => option(value, settings.openaiSize)).join(''), settings.openaiSize);
+        const sizes = imageMode === 'compatible' ? OPENAI_IMAGE_SIZES : ['1024x1024', '1536x1024', '1024x1536', 'auto'];
+        updateSelectOptions(root.querySelector('#bbcf-openai-size'), sizes.map(value => {
+            const label = value === 'auto' ? 'Авто' : value.replace('x', '×');
+            return option(value, settings.openaiSize, Object.values(NAI_SIZES).includes(value) ? label + ' · NAI' : label);
+        }).join(''), settings.openaiSize);
         root.querySelectorAll('.bbcf-openai-row').forEach(node => node.classList.toggle('bbcf-hidden', settings.apiType !== 'openai-images'));
         root.querySelectorAll('.bbcf-naistera-row').forEach(node => node.classList.toggle('bbcf-hidden', settings.apiType !== 'naistera'));
         root.querySelectorAll('.bbcf-image-size-row').forEach(node => node.classList.toggle('bbcf-hidden', ['openai-images', 'naistera'].includes(settings.apiType)));

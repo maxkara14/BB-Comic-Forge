@@ -4,7 +4,7 @@ import { getWardrobeActiveEntries } from '../wardrobe/selectors.js';
 import { option } from './html.js';
 import { makeId } from '../core/id.js';
 import { artPresets, artRecipe } from '../presets/illustration.js';
-import { CLASSIC_SIZES, COMPATIBLE_SIZES, getImageParameterMode } from '../providers/image-options.js';
+import { illustrationPixels } from '../providers/image-options.js';
 import { setDisclosureExpanded } from './disclosure.js';
 import { renderTagEditor } from '../presets/tag-styles.js';
 
@@ -49,7 +49,7 @@ export function renderIllustrationForm() {
                 <div class="bbcf-field"><label for="bbcf-art-framing">Композиция</label><select class="text_pole" id="bbcf-art-framing" name="framing">
                     <option value="">По сцене</option><option value="upper body">По пояс</option><option value="close-up">Крупный план</option><option value="full body">В полный рост</option><option value="wide shot">Общий план</option>
                 </select></div>
-                <div class="bbcf-field"><label for="bbcf-art-ratio">Пропорции</label><select class="text_pole" id="bbcf-art-ratio" name="aspectRatio"></select></div>
+                <div class="bbcf-field"><label for="bbcf-art-ratio">Размер и пропорции</label><select class="text_pole" id="bbcf-art-ratio" name="aspectRatio" required></select></div>
                 <div class="bbcf-art-mini" aria-hidden="true"><span></span></div>
             </div>
             <small class="bbcf-hint" id="bbcf-art-size"></small>
@@ -168,9 +168,27 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         fields.presetId.innerHTML = presets.map(p => option(p.id, id, p.label)).join('');
     }
 
+    function populateSizes(settings, selected) {
+        const ratios = illustrationRatios(settings);
+        const supported = ratios.includes(selected);
+        const options = ratios.map(ratio => {
+            const pixels = illustrationPixels(settings, ratio);
+            return option(ratio, selected, pixels ? pixels + ' · ' + ratio : ratio);
+        });
+        if (!supported) options.unshift('<option value="" selected disabled>Выбери размер</option>');
+        fields.aspectRatio.innerHTML = options.join('');
+    }
+
+    function refreshSizes() {
+        if (!base || busy) return;
+        populateSizes(getSettings(), fields.aspectRatio.value);
+        refreshFormat();
+    }
+
     // Opening the forge starts with context. Only an explicit chat shortcut pins a message.
     function load(messageId, resume = false, mode, restore = false) {
         if (resume && scope === getScope() && base && messageId == null) {
+            refreshSizes();
             refreshReferences();
             return;
         }
@@ -211,8 +229,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         excerpt.textContent = source?.text || '';
         excerpt.scrollTop = 0;
         fields.stylePreset.innerHTML = buildStyleOptionsHtml(settings, base.stylePreset);
-        const ratios = illustrationRatios(settings);
-        fields.aspectRatio.innerHTML = ratios.map(ratio => option(ratio, base.aspectRatio)).join('');
+        populateSizes(settings, base.aspectRatio);
         populatePresets(settings, base.presetId);
         for (const field of fields) {
             if (field.name && (field.tagName !== 'SELECT' || Array.from(field.options).some(o => o.value === base[field.name]))) {
@@ -305,17 +322,17 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         const lines = fields.bubbles.value.split('\n').filter(line => line.trim()).length;
         find('lines').textContent = lines ? 'Строк · ' + lines : fields.dialogue.value === 'ai' ? 'Подберёт AI' : 'Без текста';
         const ratio = form.elements.aspectRatio.value;
-        const [width, height] = ratio.split(':').map(Number);
+        const pixels = ratio && illustrationPixels(settings, ratio);
+        find('size').textContent = !ratio ? 'Подключение изменилось. Выбери доступный размер.'
+            : !pixels ? 'Точный размер в пикселях определяет сервер.' : '';
+        const [width, height] = (ratio || '1:1').split(':').map(Number);
         const mini = form.querySelector('.bbcf-art-mini span');
         mini.style.width = 52 * width / Math.max(width, height) + 'px';
         mini.style.height = 52 * height / Math.max(width, height) + 'px';
-        const mode = settings.apiType === 'openai-images' && getImageParameterMode(settings);
-        find('size').textContent = mode === 'gpt-image' ? 'GPT Image · только 1:1, 2:3 и 3:2'
-            : mode === 'compatible' && !CLASSIC_SIZES[ratio] ? COMPATIBLE_SIZES[ratio] + ' · сервер должен принимать этот размер' : '';
         root.style.setProperty('--bbcf-art-width', Math.min(290, 300 * width / height) + 'px');
         root.style.setProperty('--bbcf-art-ratio', width + ' / ' + height);
         const label = root.querySelector('.bbcf-art-placeholder span');
-        if (label) label.textContent = ratio;
+        if (label) label.textContent = pixels || ratio;
     }
 
     function refreshReferences() {
@@ -356,6 +373,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     }
 
     function validateSource() {
+        if (!fields.aspectRatio.value) throw new Error('Выбери размер иллюстрации для текущего подключения.');
         if (scope !== getScope() || (source && getIllustrationSource(getChat(), source.id, hashText)?.key !== source.key)) {
             throw new Error('Сообщение изменилось. Открой его заново из чата.');
         }
@@ -401,5 +419,5 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         applyPreset();
         changed();
     }
-    return { load, read, validateSource, applyScene, updateBusy, refreshReferences, refreshFormat, choosePreset };
+    return { load, read, validateSource, applyScene, updateBusy, refreshReferences, refreshFormat, refreshSizes, choosePreset };
 }

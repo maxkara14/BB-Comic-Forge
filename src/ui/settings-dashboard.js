@@ -1,3 +1,21 @@
+import { isDisclosureExpanded, setDisclosureExpanded } from './disclosure.js';
+
+export function bindSettingsNavigation(root) {
+    for (const card of root.querySelectorAll('[data-bbcf-open-settings]')) {
+        const section = root.querySelector('#' + card.dataset.bbcfOpenSettings);
+        const toggle = section.querySelector(':scope > .bbcf-disclosure-toggle');
+        section.addEventListener('bbcf:toggle', event => {
+            if (event.target !== section) return;
+            const expanded = isDisclosureExpanded(section);
+            card.setAttribute('aria-expanded', String(expanded));
+            const target = expanded ? toggle : card;
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: expanded ? 'start' : 'nearest' });
+        });
+        card.addEventListener('click', () => setDisclosureExpanded(section, !isDisclosureExpanded(section)));
+    }
+}
+
 export function updateSettingsDashboard(root, settings, dashboard) {
     setDashboardCardState(root, 'images', dashboard.imageReady);
     setDashboardCardState(root, 'draft', dashboard.draftReady);
@@ -24,6 +42,7 @@ function setDashboardCardState(root, key, ready) {
     card.classList.toggle('needs-attention', !ready);
     const statusNode = card.querySelector('[data-bbcf-dashboard-status]');
     if (statusNode) {
+        statusNode.setAttribute('aria-label', ready ? 'Готово' : 'Настроить');
         statusNode.className = `bbcf-status-chip ${ready ? 'is-ready' : 'needs-attention'}`;
         statusNode.innerHTML = ready
             ? '<i class="fa-solid fa-check"></i><span>Готово</span>'
