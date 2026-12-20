@@ -4,6 +4,24 @@
 
 ## Русский
 
+### 2.1.0 — 2026-12-20
+
+#### Иллюстрации, пресеты и точные размеры
+
+- В Кузнице появились два режима с отдельными черновиками для каждого чата. Кнопка у сообщения сразу открывает иллюстрацию выбранного момента. При обычном открытии AI выбирает сцену из недавнего диалога.
+- Для иллюстраций добавлены отдельный шаблон с макросами, пресеты, композиция, редактируемые реплики и корректировка черновика. В обоих редакторах доступны формат Danbooru и общая библиотека стилей тегов для любого подключения.
+- Вернулись карточки навигации со статусами. Для совместимого прокси OpenAI Images можно выбрать 832×1216 или 1216×832 в редакторе иллюстраций и отдельно в настройках подключения для комиксов. Если размер пресета недоступен, Кузница ждёт явного выбора.
+- Черновик комикса принимается только при точном числе описаний панелей. Очистка персонажей больше не возвращает описание из профиля в промпт. При переполнении контекста сохраняются самые свежие сообщения.
+- После смены чата устаревшее окно библиотеки не может применить пресет. Поштучный повтор в OpenAI Images больше не добавляет картинки из истории чата.
+- Авторежим сохраняет ручной ввод при ошибке, отмене или частичном результате. Фото вещи и правки полей гардероба применяются вместе по кнопке «Сохранить».
+
+#### Восстановление данных и повтор генерации
+
+- Усилена изоляция черновиков и настроек чатов. Старые профили и резервные копии без привязки можно подключить вручную с подтверждением. Запоздалые ответы отбрасываются при смене чата.
+- Для незавершённых страниц добавлен повтор только неудачных панелей по исходному плану. Повтор сохранения в чат не дублирует вставленное изображение.
+- В просмотре промпта видны подключение, референсы и использование контекста. При ошибке можно скопировать диагностику без ключей, адресов и текста чата.
+- Успешно прочитанные референсы используются повторно в пределах одной генерации. Улучшены навигация с клавиатуры и обновление кнопок в длинных чатах.
+
 ### Автоматические размеры GPT Image — 2026-10-23 (без изменения версии)
 
 - Автоматический размер GPT Image 2/2.5 теперь учитывает верхний лимит площади: выбор 4K для 3:4, 4:3 и квадратных страниц больше не приводит к локальной ошибке размера. Стороны округляются до кратности 16.
@@ -90,6 +108,24 @@
 История начата с этого файла. Ранние изменения не реконструируются полностью; даты и ссылки на коммиты выше взяты из Git.
 
 ## English
+
+### 2.1.0 — 2026-12-20
+
+#### Illustrations, presets and exact sizes
+
+- Comic and Illustration modes keep separate drafts for each chat. The message shortcut opens the selected moment in the illustration editor. Opening the editor normally lets AI pick a scene from recent messages.
+- Illustrations have their own prompt template with macros, presets, framing, editable dialogue and draft revision. Both editors support Danbooru prompts and a shared tag style library with any connection.
+- Settings navigation cards and status indicators are back. Compatible OpenAI Images proxies can request 832×1216 or 1216×832 directly in the illustration editor and separately in comic connection settings. Unsupported preset sizes require an explicit choice.
+- Comic drafts must contain exactly one description per panel. Clearing the cast no longer brings the profile description back into the prompt. Long context now prioritizes recent messages.
+- A stale library window cannot apply a preset after a chat switch. Individual OpenAI Images retries no longer attach previous chat images automatically.
+- Automatic generation preserves manual edits on failure, cancellation or partial completion. Wardrobe photos and field edits now take effect together on save.
+
+#### Data recovery and generation retries
+
+- Chat drafts and settings have stronger isolation. Older profiles and unassigned backups can be linked manually with confirmation. Late responses are discarded after a chat switch.
+- Incomplete pages can retry only failed panels using the original plan. Retrying a chat save avoids inserting the same image twice.
+- Prompt details show the connection, references and context use. After a failure, you can copy diagnostics without credentials, addresses or chat text.
+- Panels reuse successfully loaded references within one generation. Keyboard navigation and message button updates in long chats have been improved.
 
 ### Automatic GPT Image dimensions — 2026-10-23 (no version change)
 

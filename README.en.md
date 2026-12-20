@@ -2,9 +2,9 @@
 
 [Русский](README.md) · **English** · [Changelog](CHANGELOG.md#english)
 
-A standalone comic workshop for **SillyTavern**. Turn a scene you have already played into an editable comic-page draft, generate individual panels or an entire page, and send the finished comic back to the chat.
+**BB Comic Forge** turns a **SillyTavern** chat scene into a comic or a standalone illustration. Open the workshop to choose a moment from the recent conversation, or use the button on a message to illustrate it directly.
 
-Comic Forge does not replace roleplay or make creative decisions without your involvement. AI prepares a draft from context; you can review and edit the scene, characters, composition, dialogue, style, and final prompt.
+In either mode, you can draft with AI or describe the scene yourself, edit characters and dialogue, choose a style, and review the prompt before generating an image.
 
 This README is available in English; translating the extension interface is a separate task.
 
@@ -34,12 +34,13 @@ flowchart LR
     end
     subgraph FORGE["2 · Workshop"]
         DRAFT["AI draft"]
-        EDITOR["Page editor"]
+        EDITOR["Comic · Illustration"]
         PRESETS["Styles · layouts · presets"]
         PROMPT["Image prompt assembly"]
     end
     subgraph GENERATION["3 · Generation"]
         PROVIDER["API connection"]
+        ART["Single illustration"]
         PANELS["Individual panels"]
         PAGE["Whole page in one request"]
     end
@@ -56,6 +57,8 @@ flowchart LR
     EDITOR --> PROMPT
     REFS --> PROMPT
     PROMPT --> PROVIDER
+    PROVIDER --> ART
+    ART --> PREVIEW
     PROVIDER --> PANELS
     PROVIDER --> PAGE
     PANELS --> PREVIEW
@@ -66,7 +69,7 @@ flowchart LR
     PNG --> HISTORY
 ```
 
-Page preparation and image generation are separate steps. You can stop after drafting, edit any field, and then send the assembled prompt to your chosen provider.
+Drafting and image generation are separate steps. You can stop after drafting, edit any field, and then send the assembled prompt to your chosen provider.
 
 ## 📦 Installation
 
@@ -92,6 +95,8 @@ Opening the illustration editor normally lets AI pick a moment from the last N m
 Pick a preset, framing and aspect ratio. Use **Черновик из чата** to inspect and edit the draft first or **Создать иллюстрацию** to generate immediately. **Реплики** accepts manual dialogue such as `1|speech|top-left|Mira|Hello!` or AI suggestions when drafting. The image model renders lettering, so changes after generation require a new image.
 
 **Настройки пресета** saves the draft instruction, format, style, framing, ratio and negative prompt. Scene text, cast and dialogue stay in the draft. The illustration default instruction is separate from the comic prompt. Additional ratios such as 3:4 require compatible endpoints to accept the requested dimensions. Classic GPT Image retains 1:1, 2:3 and 3:2.
+
+If your connection does not support the illustration preset’s size, **Размер и пропорции** will show **Выбери размер**. Select a supported size or switch connections and reapply the preset before generating.
 
 Both editors ask AI for English scene and character descriptions and Russian dialogue by default. Review appearance details under **Персонажи и отправка**. Click **Скорректировать черновик** to open the revision field. Only **Применить правки** sends those instructions.
 
@@ -146,7 +151,7 @@ Under **OpenAI Images → Model parameters** (labelled “Параметры м�
 - **OpenAI-compatible** uses `size`, `quality`, and `response_format`. For an NAI proxy, select **832×1216 · 13:19** under **Размер и пропорции** in the illustration editor. For comics, choose **832×1216 · NAI** under **Размер комикса, пикс.** in connection settings. This applies to each separately generated panel or the whole page for a single request. A landscape option of 1216×832 is also available. The proxy must support the requested size.
 - **GPT Image 1 / 1.5 / Mini** offers standard sizes and `auto`, `low`, `medium`, `high` quality.
 - **GPT Image 2 / 2.5** maps resolution and aspect ratio to `size`. The 2.5 mode also offers `xhigh` and `max`. An optional exact size such as `2560x1440` overrides the resolution and ratio presets.
-- **Grok Imagine Image 2.0** sends `resolution: 1k/2k`, `aspect_ratio`, and `auto`, `low`, `medium` quality. References go to `/images/edits` as JSON: `image` for one source, `images` for multiple sources. Up to five images total, including wardrobe and previous panels; errors never trigger a reference-free retry in Grok mode.
+- **Grok Imagine Image 2.0** sends `resolution: 1k/2k`, `aspect_ratio`, and `auto`, `low`, `medium` quality. References go to `/images/edits` as JSON: `image` for one source, `images` for multiple sources. Up to five images total, including wardrobe images; errors never trigger a reference-free retry in Grok mode.
 
 GPT 2/2.5 presets target a longest edge of 1024/2048/3840 px, rounded to multiples of 16. The 1K preset can grow to meet the minimum pixel count. GPT limits: each edge up to 3840 px, ratios between 1:3 and 3:1, and 655,360–8,294,400 total pixels. Automatic 4K dimensions are reduced to fit the pixel cap, preserving the aspect ratio within rounding to multiples of 16. Outputs above 3,686,400 pixels are experimental. Invalid dimensions are rejected before the API request. GPT references remain multipart file uploads, up to 16 images.
 
@@ -160,7 +165,9 @@ For every provider, `[BB Comic Forge] Image request` in the browser console list
 
 **Draft from chat** makes a fresh text request every time. During assembly, the same button becomes **Cancel** (`Отменить`); cancellation preserves the previous draft and ignores late replies. To focus on another moment, use **Revise draft** (`Скорректировать черновик`), enter a request such as “Use the fight at the end; skip the conversation,” and **Apply changes** (`Применить правки`). The model receives the current draft and chat context; image generation remains separate. Errors, incomplete replies or cancellation preserve the draft and revision request. **Cancel request** stops waiting for the revision; late replies are ignored.
 
-**Clear** removes the scene, character descriptions, panel plan, dialogue, inserts and SFX while retaining the title, page settings and references. **Restore draft** (`Вернуть черновик`) undoes the last clear until you edit cleared fields, successfully assemble another draft, close the window or switch chats. Clearing alone does not guarantee a different scene selection.
+When drafting or revising a comic, the AI must return exactly one description per panel. If the count differs, the workshop keeps your previous draft and reports the expected and received counts.
+
+**Clear** removes the scene, character descriptions, panel plan, dialogue, inserts and SFX while retaining the title, page settings and references. **Restore draft** (`Вернуть черновик`) undoes the last clear until you edit cleared fields, successfully assemble another draft, close the window or switch chats. Clearing alone does not guarantee a different scene selection. After clearing, `{{character_lock}}` no longer falls back to the profile description.
 
 The draft can be written by:
 
@@ -194,6 +201,8 @@ Draft sets support recurring scenarios such as action, quiet dialogue, vertical 
 **Automatically after a bot reply** runs the full sequence only after a normal character reply preceded by a user message. First messages, system entries, and the extension's own comics do not retrigger automation.
 
 Automatic generation prepares the page separately and replaces the manual draft only when the entire page succeeds. Errors and cancellation preserve your work. For a partial result, check the preview and retry the failed panels. If you edit your draft while images are being generated, the finished page stays in the preview for manual posting.
+
+If the chat changes while the preset library is open, reopen the library to apply a preset in the current chat.
 
 ### Portable presets
 
@@ -284,7 +293,8 @@ For versions predating profiles, Comic Forge keeps a backup of the old draft and
 
 - Up to 6 panels per page.
 - Up to 6 concurrent generations.
-- Up to 3 previous chat images in visual context.
+- `{{recent_chat}}` includes up to 20 messages, up to 1,200 characters of text per message and 5,000 characters total including names and separators. Older messages are dropped first, preserving the order of the remaining messages.
+- Visual context can include up to 3 previous chat images. OpenAI Images skips these automatic attachments, including on panel retries. Explicitly selected references are handled separately.
 - Up to 24 saved comics and illustrations across all contexts.
 - Regular and wardrobe reference limits depend on the provider and model.
 - PNG export depends on the browser and image availability in the preview.
