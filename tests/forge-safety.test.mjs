@@ -647,6 +647,76 @@ test('batch retry reuses only remaining failed plans and rejects changed inputs'
     assert.equal(JSON.stringify({ retry }), '{}');
 });
 
+test('layout thumbnails use the panel order, repeat saved ratios and cap the preview at six', async () => {
+    const { layoutThumbnail } = await load('presets/view.js');
+    const spans = html => Array.from(html.matchAll(/grid-column:span (\d+)/g), match => Number(match[1]));
+    assert.deepEqual(spans(layoutThumbnail('cinematic', ['1:1'], 4)), [6, 3, 3, 6]);
+    assert.deepEqual(spans(layoutThumbnail('manga', ['1:1'], 6)), [3, 2, 2, 5, 2, 2]);
+    assert.deepEqual(spans(layoutThumbnail('grid', ['1:1'], 10)), [1, 1, 1, 1, 1, 1]);
+    const saved = layoutThumbnail('saved:custom', ['1:1', '2:3'], 3);
+    assert.match(saved, /repeat\(1,1fr\)/);
+    assert.match(saved, /1fr 1.5fr 1fr/);
+});
+
+async function loadCatalog() {
+    const document = { createElement: () => ({ get innerHTML() { return this.textContent.replaceAll('<', '&lt;'); } }) };
+    return load('presets/view.js', { document });
+}
+
+test('catalog limits long collections, searches across pages and clamps after deletion', async () => {
+    const { catalogPage } = await loadCatalog();
+    const settings = { savedStyles: [], savedLayouts: Array.from({ length: 34 }, (_, id) => ({
+        id: String(id + 1), label: 'Layout ' + id, pattern: ['3:4'], intent: 'Scene ' + id,
+    })) };
+    const first = catalogPage(settings, 'layout', '', 0);
+    assert.equal(first.html.match(/<summary>/g).length, 5);
+    assert.doesNotMatch(first.html, /Layout 32/);
+    const match = catalogPage(settings, 'layout', ' SCENE 32 ', 0);
+    assert.equal(match.total, 1);
+    assert.match(match.html, /Layout 32/);
+    assert.match(match.html, /data-bbcf-delete-layout="33"/);
+    assert.equal(catalogPage(settings, 'style', 'scene 32', 0).total, 0);
+    settings.savedLayouts = [];
+    assert.equal(catalogPage(settings, 'layout', '', first.pages - 1).current, 0);
+});
+
+test('catalog keeps user labels, descriptions and ids out of markup', async () => {
+    const { catalogPage } = await loadCatalog();
+    const savedStyles = [{ id: 'a"b', label: '<b>Title</b>', prompt: '<img>' }];
+    const { html } = catalogPage({ savedStyles }, 'style', 'Title', 0);
+    assert.match(html, /data-bbcf-delete-style="a&quot;b"/);
+    assert.doesNotMatch(html, /<b>|<img>/);
+});
+
+test('settings navigation scrolls both ways, keeps focus and respects reduced motion', async () => {
+    for (const reduced of [false, true]) {
+        const { bindSettingsNavigation } = await load('ui/settings-dashboard.js', {
+            window: { matchMedia: () => ({ matches: reduced }) },
+            setTimeout: () => 1,
+        });
+        const actions = [];
+        const target = id => ({
+            focus(options) { assert.ok(options.preventScroll); actions.push(id); },
+            scrollIntoView(options) { actions.push(options.behavior); },
+        });
+        const card = { ...target('card'), dataset: { bbcfOpenSettings: 'page' }, setAttribute() {}, addEventListener() {} };
+        const section = {
+            dataset: {}, querySelector: () => target('heading'),
+            classList: { toggle(_, active) { section.returning = active; } },
+            addEventListener(_, handler) { this.toggle = handler; },
+        };
+        bindSettingsNavigation({ querySelectorAll: () => [card], querySelector: () => section });
+        for (const value of ['true', 'false']) {
+            section.dataset.bbcfExpanded = value;
+            section.toggle({ target: section });
+            assert.equal(section.inert, value === 'false');
+        }
+        const behavior = reduced ? 'instant' : 'smooth';
+        assert.deepEqual(actions, ['heading', behavior, 'card', behavior]);
+        assert.equal(section.returning, !reduced);
+    }
+});
+
 test('previous chat files respect the job provider on generation and both panel retry paths', async () => {
     const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
     const { previousImageLimit } = await load('providers/image-options.js');

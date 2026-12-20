@@ -84,7 +84,8 @@ import { bindTagEditor } from './src/presets/tag-styles.js';
 import { createIllustrationEditor } from './src/ui/illustration.js';
 import { canIllustrate, createIllustrationPlan, illustrationMessages } from './src/draft/illustration.js';
 import { validateComicTags } from './src/draft/tags.js';
-import { bindSettingsNavigation, updateSettingsDashboard } from './src/ui/settings-dashboard.js';
+import { bindCatalog } from './src/presets/view.js';
+import { bindPresetCreators, bindSettingsNavigation, updateSettingsDashboard } from './src/ui/settings-dashboard.js';
 import { renderSettingsHtml } from './src/ui/settings-view.js';
 import { getWardrobeActiveEntries } from './src/wardrobe/selectors.js';
 import { createWardrobeController } from './src/wardrobe/controller.js';
@@ -723,6 +724,7 @@ function bindSettingsUi(root) {
     root.querySelector('#bbcf-new-draft-connection-profile')?.addEventListener('click', () => saveDraftConnectionProfile(root, { asNew: true }));
     root.querySelector('#bbcf-delete-draft-connection-profile')?.addEventListener('click', () => deleteDraftConnectionProfile(root));
     bindPresetLibraryActions(root, { source: 'settings' });
+    bindCatalog(root, getSettings);
     bindPresetDeleteActions(root);
     bindReferenceSettings(root);
     bindSettingInput(root, '#bbcf-enabled', 'enabled', 'checked', () => {
@@ -786,8 +788,7 @@ function bindSettingsUi(root) {
     bindSettingInput(root, '#bbcf-custom-style', 'customPrompt', 'value', () => {
         syncDefaultDraftField('customPrompt');
     });
-    root.querySelector('#bbcf-save-style')?.addEventListener('click', () => saveStyleFromSettings(root));
-    root.querySelector('#bbcf-save-layout')?.addEventListener('click', () => saveLayoutFromSettings(root));
+    bindPresetCreators(root, getSettings, { style: saveStyleFromSettings, layout: saveLayoutFromSettings });
     root.querySelector('#bbcf-reset-page-defaults')?.addEventListener('click', () => resetDefaultPageSettings(root));
     bindSettingInput(root, '#bbcf-character-lock', 'characterLock', 'value', () => syncDefaultDraftField('characterLock'));
     bindSettingInput(root, '#bbcf-default-panel-notes', 'defaultPanelNotes', 'value', () => syncDefaultDraftField('panelNotes'));
@@ -1203,6 +1204,7 @@ function openForgeModal(options = {}) {
     root.querySelector('#bbcf-draft-save-style')?.addEventListener('click', () => saveStyleFromDraft(root));
     root.querySelector('#bbcf-draft-save-layout')?.addEventListener('click', () => saveLayoutFromDraft(root));
     bindPresetLibraryActions(root, { source: 'forge' });
+    bindCatalog(root, getSettings);
     bindPresetDeleteActions(root);
     root.querySelector('#bbcf-draft-form')?.addEventListener('submit', async (event) => {
         event.preventDefault();

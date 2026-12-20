@@ -10,7 +10,7 @@ import {
     buildPresetLibraryCardsHtml,
     buildPresetLibraryHtml,
 } from './library-view.js';
-import { buildLayoutExamplesHtml, buildLayoutOptionsHtml, buildStyleExamplesHtml, buildStyleOptionsHtml } from './view.js';
+import { buildLayoutOptionsHtml, buildStyleOptionsHtml } from './view.js';
 import { DEFAULT_DRAFT_PROMPT, DEFAULT_SETTINGS } from '../settings/defaults.js';
 import { normalizeAspectPattern } from '../settings/normalizers.js';
 import { escapeHtml } from '../ui/html.js';
@@ -409,7 +409,7 @@ export function createPresetSettingsController(dependencies) {
         updateSelectOptions(draftRoot?.querySelector('#bbcf-draft-layout'), buildLayoutOptionsHtml(settings, draftLayout), draftLayout);
         for (const root of [settingsRoot, draftRoot].filter(Boolean)) {
             const list = root.querySelector('[data-bbcf-preset-list]');
-            if (list) list.innerHTML = `${buildStyleExamplesHtml(settings)}${buildLayoutExamplesHtml(settings)}`;
+            list?.dispatchEvent(new Event('bbcf:refresh'));
         }
         refreshSettingsDashboard(settingsRoot);
         refreshForgeWorkflowSummary(draftRoot);
@@ -493,6 +493,7 @@ export function createPresetSettingsController(dependencies) {
         saveSettings();
         syncPresetUi({ styleValue: `saved:${style.id}` });
         notifySuccess('Стиль сохранён.');
+        return true;
     }
 
     function saveLayoutFromSettings(root) {
@@ -508,6 +509,7 @@ export function createPresetSettingsController(dependencies) {
         saveSettings();
         syncPresetUi({ layoutValue: `saved:${layout.id}` });
         notifySuccess('Макет сохранён.');
+        return true;
     }
 
     function saveStyleFromDraft(root) {

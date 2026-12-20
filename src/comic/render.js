@@ -152,7 +152,7 @@ export function getPanelLayoutFromElement(figure) {
     return layoutClass ? layoutClass.replace('bbcf-layout-', '') : 'webtoon';
 }
 
-function getLayoutColumnCount(layout) {
+export function getLayoutColumnCount(layout) {
     return {
         grid: 2,
         cinematic: 6,
@@ -161,7 +161,7 @@ function getLayoutColumnCount(layout) {
     }[layout] || 1;
 }
 
-function getPanelColumnSpan(layout, number = 1) {
+export function getPanelColumnSpan(layout, number = 1) {
     if (layout === 'grid') return 1;
     if (layout === 'cinematic') return number === 1 || number === 4 ? 6 : 3;
     if (layout === 'manga') {

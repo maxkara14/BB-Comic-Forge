@@ -1,5 +1,5 @@
 import { MAX_CONCURRENCY, MAX_PANELS, MAX_PREVIOUS_CONTEXT_IMAGES } from '../core/constants.js';
-import { buildLayoutExamplesHtml, buildLayoutOptionsHtml, buildStyleExamplesHtml, buildStyleOptionsHtml } from '../presets/view.js';
+import { buildCatalogHtml, buildLayoutOptionsHtml, buildStyleOptionsHtml } from '../presets/view.js';
 import {
     buildDraftConnectionProfileOptionsHtml,
     buildDraftModelOptionsHtml,
@@ -44,17 +44,18 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                             <label class="bbcf-toggle-pill"><input type="checkbox" id="bbcf-enabled" ${settings.enabled ? 'checked' : ''}><span data-bbcf-enabled-label>${settings.enabled ? 'Включено' : 'Выключено'}</span></label>
                         </div>
                     </div>
+                    <button class="menu_button bbcf-primary bbcf-dashboard-open" type="button" id="bbcf-open-modal"><i class="fa-solid fa-book-open"></i><span>Открыть Кузницу</span></button>
+                    <div class="bbcf-quick-links">
+                        <button class="menu_button" type="button" id="bbcf-quick-wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб</button>
+                        <button class="menu_button" type="button" data-bbcf-open-preset-library><i class="fa-solid fa-palette"></i>Библиотека</button>
+                    </div>
+                    <p class="bbcf-first-step" data-first-step hidden></p>
                     <nav class="bbcf-dashboard-grid" aria-label="Разделы настроек Comic Forge">
                         ${settingsCard('bbcf-image-settings', 'images', 'fa-image', 'Генерация изображений')}
                         ${settingsCard('bbcf-draft-settings', 'draft', 'fa-scroll', 'AI-черновик')}
                         ${settingsCard('bbcf-page-settings', 'recipe', 'fa-table-cells-large', 'Параметры комикса')}
                         ${settingsCard('bbcf-reference-settings', 'references', 'fa-users', 'Персонажи и референсы')}
                     </nav>
-                    <div class="bbcf-quick-links">
-                        <button class="menu_button" type="button" id="bbcf-quick-wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб</button>
-                        <button class="menu_button" type="button" data-bbcf-open-preset-library><i class="fa-solid fa-palette"></i>Библиотека</button>
-                    </div>
-                    <button class="menu_button bbcf-primary bbcf-dashboard-open" type="button" id="bbcf-open-modal"><i class="fa-solid fa-book-open"></i><span>Открыть кузницу</span></button>
                     <details class="bbcf-dashboard-preferences">
                         <summary><i class="fa-solid fa-sliders"></i><span>Поведение расширения</span></summary>
                         <div class="bbcf-dashboard-preferences-body">
@@ -349,20 +350,63 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                         <input type="checkbox" id="bbcf-inject-chat-context-image" ${settings.injectChatContextToImagePrompt ? 'checked' : ''}>
                         <span>Добавлять контекст сообщений в prompt изображения</span>
                     </label>
-                    <div class="bbcf-grid-2">
-                        <div class="bbcf-row">
-                            <label for="bbcf-layout">Макет</label>
-                            <select id="bbcf-layout" class="text_pole">
-                                ${buildLayoutOptionsHtml(settings, settings.layout)}
-                            </select>
-                        </div>
-                        <div class="bbcf-row">
-                            <label for="bbcf-style-preset">Стиль</label>
+                    <div class="bbcf-creator" data-creator="style">
+                        <label for="bbcf-style-preset">Стиль</label>
+                        <div class="bbcf-choice">
                             <select id="bbcf-style-preset" class="text_pole">
                                 ${buildStyleOptionsHtml(settings, settings.stylePreset)}
                             </select>
+                            <button type="button" class="menu_button" data-create aria-controls="bbcf-new-style" aria-expanded="false" aria-label="Создать стиль"><i class="fa-solid fa-plus"></i><span>Создать</span></button>
+                        </div>
+                        <div id="bbcf-new-style" class="bbcf-create-fields" hidden>
+                            <strong>Новый стиль</strong>
+                            <div class="bbcf-field">
+                                <label for="bbcf-save-style-name">Название стиля</label>
+                                <input id="bbcf-save-style-name" class="text_pole" type="text" placeholder="Например: нежная акварель">
+                            </div>
+                            <div class="bbcf-field">
+                                <label for="bbcf-save-style-prompt">Описание стиля</label>
+                                <textarea id="bbcf-save-style-prompt" class="text_pole" rows="3" placeholder="Линия, цвет, свет, детализация, настроение."></textarea>
+                            </div>
+                            <div class="bbcf-create-actions">
+                                <button type="button" class="menu_button" data-cancel>Отмена</button>
+                                <button type="button" class="menu_button bbcf-primary" id="bbcf-save-style"><i class="fa-solid fa-floppy-disk"></i>Сохранить стиль</button>
+                            </div>
                         </div>
                     </div>
+                    <div class="bbcf-creator" data-creator="layout">
+                        <label for="bbcf-layout">Макет</label>
+                        <div class="bbcf-choice">
+                            <div data-layout-thumb></div>
+                            <select id="bbcf-layout" class="text_pole">
+                                ${buildLayoutOptionsHtml(settings, settings.layout)}
+                            </select>
+                            <button type="button" class="menu_button" data-create aria-controls="bbcf-new-layout" aria-expanded="false" aria-label="Создать макет"><i class="fa-solid fa-plus"></i><span>Создать</span></button>
+                        </div>
+                        <div id="bbcf-new-layout" class="bbcf-create-fields" hidden>
+                            <strong>Новый макет</strong>
+                            <div class="bbcf-field">
+                                <label for="bbcf-save-layout-name">Название макета</label>
+                                <input id="bbcf-save-layout-name" class="text_pole" type="text" placeholder="Например: крупный финал">
+                            </div>
+                            <div class="bbcf-field">
+                                <label for="bbcf-save-layout-pattern">Пропорции панелей</label>
+                                <div class="bbcf-choice"><div data-pattern-thumb></div><input id="bbcf-save-layout-pattern" class="text_pole" type="text" placeholder="9:16, 1:1, 16:9, 3:4"></div>
+                            </div>
+                            <div class="bbcf-field">
+                                <label for="bbcf-save-layout-intent">Описание макета</label>
+                                <input id="bbcf-save-layout-intent" class="text_pole" type="text" placeholder="Вертикальный ритм с крупной эмоциональной финальной панелью">
+                            </div>
+                            <div class="bbcf-create-actions">
+                                <button type="button" class="menu_button" data-cancel>Отмена</button>
+                                <button type="button" class="menu_button bbcf-primary" id="bbcf-save-layout"><i class="fa-solid fa-floppy-disk"></i>Сохранить макет</button>
+                            </div>
+                        </div>
+                    </div>
+                    <details class="bbcf-preset-help">
+                        <summary><i class="fa-solid fa-palette"></i><span>Каталог стилей и макетов</span></summary>
+                        ${buildCatalogHtml()}
+                    </details>
                     <div class="bbcf-grid-2">
                         <div class="bbcf-row">
                             <label for="bbcf-format">Комикс · промпт</label>
@@ -375,39 +419,6 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                             <input id="bbcf-style-tags" class="text_pole" value="${escapeHtml(settings.styleTags)}" placeholder="manga, monochrome">
                         </div>
                     </div>
-                    <details class="bbcf-preset-help">
-                        <summary><i class="fa-solid fa-palette"></i><span>Примеры и сохранение</span></summary>
-                        <div class="bbcf-preset-examples" data-bbcf-preset-list>
-                            ${buildStyleExamplesHtml(settings)}
-                            ${buildLayoutExamplesHtml(settings)}
-                        </div>
-                        <div class="bbcf-grid-2">
-                            <div class="bbcf-field">
-                                <label for="bbcf-save-style-name">Название стиля</label>
-                                <input id="bbcf-save-style-name" class="text_pole" type="text" placeholder="Например: нежная акварель">
-                            </div>
-                            <div class="bbcf-field">
-                                <label for="bbcf-save-style-prompt">Описание стиля</label>
-                                <textarea id="bbcf-save-style-prompt" class="text_pole" rows="3" placeholder="Линия, цвет, свет, детализация, настроение."></textarea>
-                            </div>
-                        </div>
-                        <button class="menu_button" type="button" id="bbcf-save-style"><i class="fa-solid fa-floppy-disk"></i><span>Сохранить стиль</span></button>
-                        <div class="bbcf-grid-2">
-                            <div class="bbcf-field">
-                                <label for="bbcf-save-layout-name">Название макета</label>
-                                <input id="bbcf-save-layout-name" class="text_pole" type="text" placeholder="Например: крупный финал">
-                            </div>
-                            <div class="bbcf-field">
-                                <label for="bbcf-save-layout-pattern">Панели</label>
-                                <input id="bbcf-save-layout-pattern" class="text_pole" type="text" placeholder="9:16, 1:1, 16:9, 3:4">
-                            </div>
-                        </div>
-                        <div class="bbcf-field">
-                            <label for="bbcf-save-layout-intent">Описание макета</label>
-                            <input id="bbcf-save-layout-intent" class="text_pole" type="text" placeholder="Вертикальный ритм с крупной эмоциональной финальной панелью">
-                        </div>
-                        <button class="menu_button" type="button" id="bbcf-save-layout"><i class="fa-solid fa-table-cells-large"></i><span>Сохранить макет</span></button>
-                    </details>
                     <div class="bbcf-field">
                         <label for="bbcf-custom-style">Дополнительные инструкции к генерации</label>
                         <textarea id="bbcf-custom-style" class="text_pole" rows="3" placeholder="Разовые правки поверх выбранного стиля: свет, ракурс, темп, материалы.">${escapeHtml(settings.customPrompt)}</textarea>
