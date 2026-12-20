@@ -31,7 +31,7 @@ export function renderForgeHtml(settings, savedDraft) {
             <div class="bbcf-modal-body">
                 <form class="bbcf-form" id="bbcf-draft-form">
                     <div class="bbcf-form-content">
-                    ${recipeCard('draft', buildDraftPromptPresetOptionsHtml(settings), `
+                    ${recipeCard('draft', buildDraftPromptPresetOptionsHtml(settings, savedDraft.presetId || ''), `
                         ${formatPicker('draft', settings, savedDraft)}
                         <details class="bbcf-advanced" data-bbcf-tags><summary><i class="fa-solid fa-palette"></i><span>Стиль в тегах</span></summary>${renderTagEditor('draft')}</details>
                         <div class="bbcf-grid-2">

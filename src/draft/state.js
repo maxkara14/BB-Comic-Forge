@@ -90,6 +90,7 @@ export function createDraftStateController(dependencies) {
 
     function readDraftFromModal(root) {
         return {
+            presetId: valueOf(root, '#bbcf-draft-preset'),
             title: valueOf(root, '#bbcf-draft-title') || 'Comic page',
             generationMode: valueOf(root, '#bbcf-draft-mode') || getSettings().generationMode,
             bubbleMode: 'model',
@@ -119,6 +120,7 @@ export function createDraftStateController(dependencies) {
         const manual = new Set(manualFields);
         const synced = field => manual.has(field) ? raw[field] : getDraftDefaultValue(field, settings);
         return {
+            presetId: typeof raw.presetId === 'string' ? raw.presetId : '',
             title: String(raw.title || 'Comic page'),
             generationMode: ['panels', 'single'].includes(synced('generationMode')) ? synced('generationMode') : settings.generationMode,
             bubbleMode: 'model',
@@ -145,6 +147,7 @@ export function createDraftStateController(dependencies) {
 
     function applySavedDraftToModal(root, draft) {
         if (!root?.isConnected || !draft) return;
+        setValueSilent(root, '#bbcf-draft-preset', draft.presetId || '');
         setValueSilent(root, '#bbcf-draft-title', draft.title || 'Comic page');
         setValueSilent(root, '#bbcf-draft-mode', draft.generationMode || getSettings().generationMode);
         setValueSilent(root, '#bbcf-draft-insert-mode', draft.insertMode || getSettings().insertMode);
@@ -178,6 +181,7 @@ export function createDraftStateController(dependencies) {
             if (DRAFT_SYNC_FIELDS.includes(field)) nextManualFields.add(field);
         }
         settings.savedDraft = {
+            presetId: draft.presetId || '',
             title: String(draft.title || 'Comic page'),
             generationMode: ['panels', 'single'].includes(draft.generationMode) ? draft.generationMode : settings.generationMode,
             bubbleMode: 'model',

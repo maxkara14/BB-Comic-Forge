@@ -5,6 +5,11 @@ import { clampInt } from '../core/numbers.js';
 import { normalizePortablePresetMetadata } from '../presets/portable.js';
 import { DEFAULT_DRAFT_PROMPT, DEFAULT_SETTINGS, DRAFT_CAST_DIALOGUE_RULES } from '../settings/defaults.js';
 
+export function comicDraftPrompt(settings, presetId) {
+    const preset = presetId && settings.draftPromptPresets?.find(item => item.id === presetId);
+    return String(preset?.draftPrompt || settings.draftPrompt || DEFAULT_DRAFT_PROMPT);
+}
+
 export function migrateDraftPrompt(value) {
     const insertExample = '"inserts": []';
     const newInsertRules = [
@@ -76,6 +81,5 @@ export function normalizeDraftPromptPresets(rawPresets) {
             customPrompt: String(preset.customPrompt ?? preset.customStyle ?? ''),
             negativePrompt: String(preset.negativePrompt ?? ''),
         }))
-        .filter(preset => preset.id && preset.label)
-        .slice(0, 40);
+        .filter(preset => preset.id && preset.label);
 }

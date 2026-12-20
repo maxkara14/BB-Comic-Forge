@@ -2,7 +2,8 @@ import { option } from './html.js';
 import { artPresets, artRecipe } from '../presets/illustration.js';
 import { comicExamples } from '../draft/view.js';
 import { formatLabel, usesTags } from '../draft/formats.js';
-import { buildImageRequestOptions } from '../providers/image-options.js';
+import { selectedReferenceCount } from '../providers/view.js';
+import { previousImageLimit, buildImageRequestOptions } from '../providers/image-options.js';
 
 export function recipeCard(key, options, controls) {
     const art = key === 'art';
@@ -67,7 +68,7 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
         const binding = find('binding');
         const quick = find('destination');
         let previousId, override, signature;
-        function sync(settings, reset = false) {
+        function sync(settings, reset = false, keepOverride = false) {
             const list = settings.imageConnectionProfiles;
             const presets = art ? artPresets(settings) : [...comicExamples(settings), ...settings.draftPromptPresets];
             const preset = presets.find(item => item.id === picker.value);
@@ -75,7 +76,7 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
             const title = current?.label || (settings.apiType === 'naistera' ? settings.naisteraModel : settings.model) || 'Подключение не настроено';
             const next = JSON.stringify([title, list.map(p => [p.id, p.label])]);
             const changed = reset || previousId !== picker.value;
-            if (changed) override = undefined;
+            if (changed && !keepOverride) override = undefined;
             const bound = changed ? preset?.imageProfileId || '' : binding.value;
             if (changed || signature !== next) {
                 for (const select of [binding, quick]) {
@@ -90,6 +91,8 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
             return preset;
         }
         form.syncRecipe = sync;
+        // A copy becomes the selected preset without changing this job's destination.
+        form.recipeSaved = settings => sync(settings, true, true);
         form.imageSettings = settings => {
             sync(settings);
             return imageSettings(settings, quick.value);
@@ -153,7 +156,8 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
         }
         const model = image.missingImageProfile ? 'Профиль недоступен'
             : (image.apiType === 'naistera' ? image.naisteraModel : image.model) || 'Не выбрана';
-        const refs = [...settings.references, ...settings.styleReferences].filter(r => r.enabled && r.path).length;
+        const refs = selectedReferenceCount(image);
+        const previous = previousImageLimit(image);
         const count = draft.generationMode === 'panels' ? draft.panelCount : 1;
         const tags = usesTags(draft.promptFormat);
         const needsTags = tags && !(draft.sceneTags ?? draft.panelTags)?.trim();
@@ -162,7 +166,8 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
         const style = form.querySelector(tags ? '[data-tag-picker]' : '[id$="-style"]');
         const requests = [aiCalls ? aiCalls + ' к AI' : '', count + ' к генератору'].filter(Boolean).join(' · ');
         const rows = [['Модель', model], ['Размер', sizeLabel(image, draft)], ['Формат', formatLabel(draft.promptFormat)],
-            ['Стиль', style?.selectedOptions?.[0]?.textContent || 'По сцене'], ['Референсы', refs], ['Запросы', requests]];
+            ['Стиль', style?.selectedOptions?.[0]?.textContent || 'По сцене'], ['Выбрано референсов', refs],
+            ...(previous ? [['Из чата', 'До ' + previous + ' изобр.']] : []), ['Запросы', requests]];
         info.replaceChildren(...rows.flatMap(([label, value]) => {
             const term = document.createElement('dt');
             const detail = document.createElement('dd');

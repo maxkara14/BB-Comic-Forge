@@ -6,6 +6,20 @@
 
 ### 2.1.0 — 2026-12-20
 
+#### Кузница и подключения
+
+- Главная панель показывает, с чего начать и какие подключения настроены. Профили изображений и черновика собраны в разделе «Подключения», инструкции черновика вынесены отдельно. В каталоге стилей и макетов появились поиск и миниатюры макетов.
+- В обоих режимах доступны готовые пресеты, разовый выбор подключения и привязка профиля к своему пресету. При сохранении копии иллюстрации Кузница проверяет размер для привязанного профиля и сохраняет разовый выбор для текущей работы.
+- Для совместимого OpenAI Images можно передать размер из Кузницы, отправить `size=auto` или исключить поле `size` из запроса.
+- Добавлены форматы «Текст», «Danbooru» и «Гибридный», редактируемые инструкции преобразователя и группы тегов. Старые черновики и пресеты Danbooru открываются в гибридном режиме с сохранением реплик.
+
+#### Сохранение и проверка запроса
+
+- Снят лимит в 40 записей для пресетов комикса, макетов и обоих типов подключений. Перед откатом на прежнюю версию сделайте резервную копию настроек, иначе списки могут снова сократиться до 40 записей.
+- Ручной черновик комикса восстанавливает пресет своего чата. Новые чаты и черновики без ID пресета используют общее подключение.
+- Сводка учитывает выбранные фото гардероба и отдельно показывает лимит изображений из чата. Повреждённое назначение вещи больше не мешает загрузке настроек.
+- Открытый промпт комикса обновляется при правках, копирование берёт актуальный текст. Макросы внутри подставленных сообщений больше не раскрываются повторно.
+
 #### Иллюстрации, пресеты и точные размеры
 
 - В Кузнице появились два режима с отдельными черновиками для каждого чата. Кнопка у сообщения сразу открывает иллюстрацию выбранного момента. При обычном открытии AI выбирает сцену из недавнего диалога.
@@ -110,6 +124,20 @@
 ## English
 
 ### 2.1.0 — 2026-12-20
+
+#### Forge and connections
+
+- The dashboard shows setup steps and connection status. Image and draft profiles share the Connections section, with draft instructions in a separate section. The style and layout catalog adds search and layout thumbnails.
+- Both modes offer built-in presets, one-time connection overrides and optional image profile bindings. Saving an illustration copy checks size compatibility with the linked profile and keeps the current job’s override.
+- OpenAI-compatible Images can use the Forge size, send `size=auto` or omit the `size` field entirely.
+- Added Text, Danbooru and Hybrid formats, editable converter instructions and tag groups. Older Danbooru drafts and presets open in Hybrid mode to preserve dialogue.
+
+#### Saved data and request preview
+
+- Removed the 40-entry limit for comic presets, layouts and both types of connection profiles. Back up settings before downgrading, as older versions may truncate these lists to 40 entries again.
+- Manual comic drafts restore each chat’s preset. New chats and drafts without a preset ID use the default connection.
+- The summary counts selected wardrobe photos and shows the chat image limit separately. A damaged wardrobe assignment no longer prevents settings from loading.
+- Open comic prompts refresh after edits and copying uses the latest text. Macros inside inserted chat messages stay literal.
 
 #### Illustrations, presets and exact sizes
 

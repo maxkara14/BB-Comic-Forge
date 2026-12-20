@@ -31,8 +31,7 @@ export function normalizeDraftConnectionProfiles(rawProfiles, getTavernProfileLa
                 draftTavernProfileId: String(profile.draftTavernProfileId || profile.tavernProfileId || ''),
             };
         })
-        .filter(profile => profile.id && profile.label)
-        .slice(0, 40);
+        .filter(profile => profile.id && profile.label);
 }
 
 export function normalizeImageConnectionProfiles(rawProfiles) {
@@ -71,8 +70,7 @@ export function normalizeImageConnectionProfiles(rawProfiles) {
                 naisteraPreset: String(profile.naisteraPreset || DEFAULT_SETTINGS.naisteraPreset),
             });
         })
-        .filter(profile => profile.id && profile.label)
-        .slice(0, 40);
+        .filter(profile => profile.id && profile.label);
 }
 
 export function getImageConnectionProfileFallbackLabel(profile = {}, apiType = DEFAULT_SETTINGS.apiType) {

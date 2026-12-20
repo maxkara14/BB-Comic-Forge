@@ -94,13 +94,13 @@ Opening the illustration editor normally lets AI pick a moment from the last N m
 
 Pick a preset, framing and aspect ratio. Use **Черновик из чата** to inspect and edit the draft first or **Создать иллюстрацию** to generate immediately. **Реплики** accepts manual dialogue such as `1|speech|top-left|Mira|Hello!` or AI suggestions when drafting. The image model renders lettering, so changes after generation require a new image.
 
-**Настройки пресета** saves the draft instruction, format, style, framing, ratio and negative prompt. Scene text, cast and dialogue stay in the draft. The illustration default instruction is separate from the comic prompt. Additional ratios such as 3:4 require compatible endpoints to accept the requested dimensions. Classic GPT Image retains 1:1, 2:3 and 3:2.
+An illustration preset saves the draft instruction, format, style, framing, ratio and negative prompt. Scene text, cast and dialogue stay in the draft. The illustration default instruction is separate from the comic prompt. Additional ratios such as 3:4 require compatible endpoints to accept the requested dimensions. Classic GPT Image retains 1:1, 2:3 and 3:2.
 
 If your connection does not support the illustration preset’s size, **Размер и пропорции** will show **Выбери размер**. Select a supported size or switch connections and reapply the preset before generating.
 
-Both editors ask AI for English scene and character descriptions and Russian dialogue by default. Review appearance details under **Персонажи и отправка**. Click **Скорректировать черновик** to open the revision field. Only **Применить правки** sends those instructions.
+Both editors ask AI for English scene and character descriptions and Russian dialogue by default. Review appearance details under **Персонажи и гардероб**. Click **Скорректировать** for illustrations or **Скорректировать черновик** for comics to open the revision field. Only **Применить правки** sends those instructions.
 
-Edit the illustration template under **Настройки черновика → Иллюстрация · инструкция** or **Настройки пресета**. Macros determine which values Comic Forge includes in the draft request. Omitted fields stay out. For compatibility, a short instruction without macros supplements the default template with its full context.
+Edit the illustration template under **Настройки черновика → Иллюстрация · инструкция** or **Настроить → Инструкция черновика** in the Forge. Macros determine which values Comic Forge includes in the draft request. Omitted fields stay out. For compatibility, a short instruction without macros supplements the default template with its full context.
 
 | Macros | Values |
 |---|---|
@@ -124,20 +124,27 @@ Edit the instructions under **Настройки черновика → Прео
 
 Both editors share **Пресеты → Стили NAI**. Edit style tags directly in the current draft. To reuse a variation, enter a name and click **Сохранить как новый**. Use **Обновить** to update your own library style. Existing drafts keep their copy of the tags.
 
-Each chat has separate comic and illustration drafts. Opening another message shows empty description and direction fields. Return to the previous message to resume your work. The first edit or a successful AI draft replaces the saved illustration draft. Both modes share references, wardrobe, history and connections. The illustration format overrides profile dimensions. Automatic generation still creates comics.
+Each chat has separate comic and illustration drafts. Opening another message shows empty description and direction fields. Return to the previous message to resume your work. The first edit or a successful AI draft replaces the saved illustration draft. Both modes share references, wardrobe, history and connections. Illustration and comic sizes are independent. Automatic generation still creates comics.
 
 ## 🚀 Quick start
 
 1. Open **Connections → Images** (`Подключения → Изображения`). Choose an API type and enter the server address, key and model. Use ↻ to load models.
 2. In **Draft** (`Черновик`), choose the current SillyTavern model, a SillyTavern profile or a separate OpenAI Chat or Gemini endpoint.
 3. In **Draft settings** (`Настройки черновика`), set the context length and instructions for each mode. External connections also support temperature here.
-4. Click **Open workshop** (`Открыть кузницу`).
-5. Select **Draft from chat** (`Черновик из чата`) or fill in the page manually.
-6. Review the scene, characters, generation mode, layout, style, panels, dialogue, insets, and SFX.
-7. Click **Generate page** (`Сгенерировать страницу`).
-8. Send the result to chat or save it as PNG.
+4. Click **Открыть Кузницу** and choose a mode. Try **Кино · текст** for a first illustration or **Кино · 3 панели** for a comic.
+5. Click **Черновик из чата** or describe the scene manually. Review the cast, framing or layout, and dialogue.
+6. Check the model, size and reference count in the summary. Click **Создать иллюстрацию** or **Сгенерировать страницу**.
+7. Send the result to chat or save it as PNG.
 
 On phones, the editor and result have separate tabs so the long form does not compete with the preview for screen space.
+
+### Choosing a connection for a preset
+
+- **For this job only.** Choose a preset, then switch connections at the top of the Forge. This lets you try another model without changing the preset or global defaults.
+- **For future jobs.** Select an image profile under **Настроить → Привязка подключения**. Click **Сохранить как…** to create a copy or **Обновить** to update your own preset. **Без привязки** uses the default connection.
+- **When saving a copy.** If the preset is linked to A and you temporarily select B, the copy keeps A and the current job stays on B. If A does not support the illustration size, the Forge asks you to change the size or binding before saving.
+
+Each chat remembers the preset selected in its manual comic draft. New chats and older drafts without a preset ID start with the default connection. Temporary overrides are never saved. Automatic mode uses the global draft instructions.
 
 ## 🔌 Connections
 
@@ -158,10 +165,20 @@ OpenAI Images uses `images/generations` without references and `images/edits` wh
 
 For OpenAI Images, under **Image parameters → Model parameters** (labelled “Параметры модели”), select the API format and save it in the connection profile:
 
-- **OpenAI-compatible** uses `size`, `quality`, and `response_format`. For an NAI proxy, select **832×1216 · 13:19** under **Размер и пропорции** in the illustration editor. For comics, choose **832×1216 · NAI** under **Размер комикса, пикс.** in connection settings. This applies to each separately generated panel or the whole page for a single request. A landscape option of 1216×832 is also available. The proxy must support the requested size.
+- **OpenAI-compatible** supports three size policies (see below). If your NAI proxy requires exact dimensions, choose **Из Кузницы**, then select **832×1216 · 13:19** under **Размер и пропорции** in the illustration editor. For comics, choose **832×1216 · NAI** under **Размер комикса, пикс.** in connection settings. This applies to each separately generated panel or the whole page for a single request. A landscape option of 1216×832 is also available. The proxy must support the requested size.
 - **GPT Image 1 / 1.5 / Mini** offers standard sizes and `auto`, `low`, `medium`, `high` quality.
 - **GPT Image 2 / 2.5** maps resolution and aspect ratio to `size`. The 2.5 mode also offers `xhigh` and `max`. An optional exact size such as `2560x1440` overrides the resolution and ratio presets.
 - **Grok Imagine Image 2.0** sends `resolution: 1k/2k`, `aspect_ratio`, and `auto`, `low`, `medium` quality. References go to `/images/edits` as JSON: `image` for one source, `images` for multiple sources. Up to five images total, including wardrobe images; errors never trigger a reference-free retry in Grok mode.
+
+**Передача размера** applies to both modes with OpenAI-compatible Images.
+
+| Option | What the server receives |
+|---|---|
+| Из Кузницы | The illustration size or the **Размер комикса, пикс.** setting for comics |
+| Авто · size = auto | The `size` field set to `auto` regardless of editor dimensions |
+| Не передавать size | A request without the `size` field. Use this if your proxy rejects the field with `does not support size` |
+
+The server chooses the resolution in the last two cases. Save separate profiles for proxies with different requirements.
 
 GPT 2/2.5 presets target a longest edge of 1024/2048/3840 px, rounded to multiples of 16. The 1K preset can grow to meet the minimum pixel count. GPT limits: each edge up to 3840 px, ratios between 1:3 and 3:1, and 655,360–8,294,400 total pixels. Automatic 4K dimensions are reduced to fit the pixel cap, preserving the aspect ratio within rounding to multiples of 16. Outputs above 3,686,400 pixels are experimental. Invalid dimensions are rejected before the API request. GPT references remain multipart file uploads, up to 16 images.
 
@@ -251,7 +268,7 @@ In economical mode, shared page information, character lock, references, wardrob
 
 Regular character, NPC, and user references belong to the current context. Upload them or paste them from the clipboard, and optionally add names and text descriptions for providers without image input.
 
-**Rendering** (`Рисовка`) is part of the shared **References** (`Референсы`) settings section alongside characters and wardrobe. Examples appear as compact rows; click an example to expand its fields. Upload or paste up to three examples, describe the features to transfer and disable examples individually. They are shared across chats and excluded from portable presets. Separate instructions transfer linework, color, shading and texture; character identity, clothing, story and layout come from their respective references and the draft. Appearance and wardrobe references do not define rendering style; rendering examples do not define identity or clothing. Disable previous examples when changing rendering styles.
+**Rendering** (`Рисовка`) is part of the shared **Characters and references** (`Персонажи и референсы`) settings section alongside characters and wardrobe. Examples appear as compact rows; click an example to expand its fields. Upload or paste up to three examples, describe the features to transfer and disable examples individually. They are shared across chats and excluded from portable presets. Separate instructions transfer linework, color, shading and texture; character identity, clothing, story and layout come from their respective references and the draft. Appearance and wardrobe references do not define rendering style; rendering examples do not define identity or clothing. Disable previous examples when changing rendering styles.
 
 The wardrobe library is shared, while equipped items are saved separately for each character/chat context. Describe, tag, and edit items, then apply a complete outfit or select items by category.
 

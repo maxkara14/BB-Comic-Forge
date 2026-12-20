@@ -1,4 +1,4 @@
-import { recipeCard } from './recipe.js';
+import { imageSettings, recipeCard } from './recipe.js';
 import { tagSource } from '../draft/converter.js';
 import { formatPicker, groupEditor } from './converter.js';
 import { usesTags, formatLabel } from '../draft/formats.js';
@@ -310,9 +310,18 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
             ...artRecipe(read()), label, id: update ? existing.id : makeId('art'),
             converterId: fields.converterId.value, imageProfileId: form.querySelector('[data-binding]').value,
         };
+        const bound = imageSettings(settings, recipe.imageProfileId);
+        if (bound.missingImageProfile || !illustrationRatios(bound).includes(recipe.aspectRatio)) {
+            feedback.textContent = bound.missingImageProfile
+                ? 'Привязанный профиль недоступен. Измени привязку перед сохранением.'
+                : 'Размер не поддерживается подключением пресета. Измени привязку или выбери другой размер.';
+            return;
+        }
         if (update) Object.assign(existing, recipe);
         else settings.illustrationPresets.push(recipe);
         populatePresets(settings, recipe.id);
+        form.recipeSaved(settings);
+        populateSizes(settings, recipe.aspectRatio);
         root.tagEditors?.art.refresh();
         root.tagEditors?.draft.refresh();
         find('name').value = '';

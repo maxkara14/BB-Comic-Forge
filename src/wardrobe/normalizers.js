@@ -65,7 +65,8 @@ export function normalizeWardrobeAssignments(rawAssignments) {
     return normalized;
 }
 
-export function normalizeWardrobeAssignment(rawAssignment = {}) {
+export function normalizeWardrobeAssignment(rawAssignment) {
+    if (!rawAssignment || typeof rawAssignment !== 'object' || Array.isArray(rawAssignment)) rawAssignment = {};
     return {
         mode: rawAssignment.mode === 'parts' ? 'parts' : 'full',
         full: String(rawAssignment.full || ''),

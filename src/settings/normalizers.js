@@ -50,8 +50,7 @@ export function normalizeSavedLayouts(rawLayouts) {
             intent: String(layout.intent || '').trim(),
             singleAspect: VALID_ASPECT_RATIOS.includes(layout.singleAspect) ? layout.singleAspect : '3:4',
         }))
-        .filter(layout => layout.pattern.length)
-        .slice(0, 40);
+        .filter(layout => layout.pattern.length);
 }
 
 export function normalizeAspectPattern(value) {

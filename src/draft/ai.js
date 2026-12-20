@@ -8,7 +8,7 @@ import {
 } from '../comic/syntax.js';
 import { extractJsonObject } from './parser.js';
 import { buildIllustrationDraftPrompt } from './illustration.js';
-import { DEFAULT_DRAFT_PROMPT } from '../settings/defaults.js';
+import { comicDraftPrompt } from './prompts.js';
 import {
     draftApiHeaders,
     draftGeminiApiHeaders,
@@ -154,14 +154,16 @@ export function createAiDraftController(dependencies) {
         const characterLock = autoDefaults?.characterLock ?? root.querySelector('#bbcf-draft-lock')?.value ?? settings.characterLock ?? '';
         const userPersona = resolveMacroText('{{persona}}') || 'No user persona description is available.';
         const characterContext = buildCharacterMacroContext() || 'No character card context is available.';
-        const prompt = String(settings.draftPrompt || DEFAULT_DRAFT_PROMPT)
+        const values = {
+            recent_chat: recentChat || 'No recent chat context is available.',
+            character_lock: characterLock || 'No character lock was provided.',
+            user_persona: userPersona,
+            character_context: characterContext,
+            panel_count: String(panelCount),
+        };
+        return comicDraftPrompt(settings, autoDefaults ? '' : valueOf(root, '#bbcf-draft-preset'))
             .replace('- Visual descriptions may be in English for better image generation.', '- Write scene, character_lock, panel_notes and visual descriptions in English.')
-            .replaceAll('{{recent_chat}}', recentChat || 'No recent chat context is available.')
-            .replaceAll('{{character_lock}}', characterLock || 'No character lock was provided.')
-            .replaceAll('{{user_persona}}', userPersona)
-            .replaceAll('{{character_context}}', characterContext)
-            .replaceAll('{{panel_count}}', String(panelCount));
-        return prompt;
+            .replace(/\{\{([a-z_]+)\}\}/g, (token, key) => Object.hasOwn(values, key) ? values[key] : token);
     }
 
     function buildCharacterMacroContext() {

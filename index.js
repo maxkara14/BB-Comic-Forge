@@ -444,8 +444,9 @@ function handleContextChanged() {
 
 function refreshModalForCurrentContext() {
     if (!state.modal?.isConnected) return;
-    for (const form of state.modal.querySelectorAll('.bbcf-form')) form.syncRecipe?.(getSettings(), true);
-    applySavedDraftToModal(state.modal, getSavedDraft());
+    const settings = getSettings();
+    applySavedDraftToModal(state.modal, getSavedDraft(settings));
+    for (const form of state.modal.querySelectorAll('.bbcf-form')) form.syncRecipe?.(settings, true);
     draftActions.reset(state.modal);
     state.pendingComic = null;
     setHistoryPreviewMode(state.modal, false);
@@ -1058,6 +1059,7 @@ function getSelectedControlLabel(root, selector, fallback = '') {
 
 function refreshForgeWorkflowSummary(root = state.modal) {
     if (!root?.isConnected) return;
+    if (root.dataset.kind === 'comic') root.schedulePromptPreview?.();
     root.refreshRecipe?.();
     updateRetryButton(root);
     const settings = getSettings();
@@ -1137,7 +1139,6 @@ function refreshActivePrompt(root) {
     updateFinalPromptCopyAllVisibility(root);
     const disclosure = root.querySelector('#bbcf-final-prompt-details');
     if (isDisclosureExpanded(disclosure)) renderFinalPromptPreview(root);
-    else root.bbcfFinalPromptItems = null;
 }
 
 function selectEditor(root, kind, messageId) {
@@ -1314,6 +1315,7 @@ function closeForgeModal() {
         state.historyPreviewPreviousPendingComic = null;
     }
     const root = state.modal;
+    clearTimeout(root?.promptPreviewTimer);
     root?.remove();
     state.modal = null;
     state.modalMinimized = false;
@@ -1792,14 +1794,20 @@ function bindComicUtilityActions(root) {
 function bindFinalPromptPreview(root) {
     const disclosure = root.querySelector('#bbcf-final-prompt-details');
     updateFinalPromptCopyAllVisibility(root);
+    root.schedulePromptPreview = () => {
+        clearTimeout(root.promptPreviewTimer);
+        if (!isDisclosureExpanded(disclosure)) return;
+        root.promptPreviewTimer = setTimeout(() => {
+            if (root.isConnected && root.dataset.kind === 'comic' && isDisclosureExpanded(disclosure)) {
+                renderFinalPromptPreview(root);
+            }
+        }, 120);
+    };
     disclosure?.addEventListener('bbcf:toggle', () => {
         if (isDisclosureExpanded(disclosure)) renderFinalPromptPreview(root);
     });
 
-    root.querySelector('#bbcf-draft-mode')?.addEventListener('change', () => {
-        updateFinalPromptCopyAllVisibility(root);
-        if (isDisclosureExpanded(disclosure)) renderFinalPromptPreview(root);
-    });
+    root.querySelector('#bbcf-draft-mode')?.addEventListener('change', () => updateFinalPromptCopyAllVisibility(root));
 
     root.querySelector('#bbcf-refresh-final-prompt')?.addEventListener('click', () => {
         renderFinalPromptPreview(root);
@@ -1815,7 +1823,7 @@ function bindFinalPromptPreview(root) {
     root.querySelector('#bbcf-final-prompt-list')?.addEventListener('click', async (event) => {
         const button = event.target?.closest?.('[data-bbcf-copy-image-prompt]');
         if (!button) return;
-        const items = root.bbcfFinalPromptItems || renderFinalPromptPreview(root);
+        const items = renderFinalPromptPreview(root);
         const index = Number(button.getAttribute('data-bbcf-copy-image-prompt'));
         const item = items[index];
         if (!item?.text) return;
@@ -1830,6 +1838,7 @@ function updateFinalPromptCopyAllVisibility(root, draft = readActiveDraft(root))
 }
 
 function renderFinalPromptPreview(root) {
+    clearTimeout(root.promptPreviewTimer);
     const list = root?.querySelector('#bbcf-final-prompt-list');
     if (!list) return [];
 
@@ -1843,7 +1852,6 @@ function renderFinalPromptPreview(root) {
             ? illustrationMessages(chat, settings.contextMessages, end).length : chat.length;
         root.querySelector('#bbcf-image-destination').textContent = describeImageRequest(settings, draft.promptFormat === 'tags' ? 0 : count);
         const items = buildFinalPromptPreviewItems(draft, settings);
-        root.bbcfFinalPromptItems = items;
         if (!items.length) {
             list.innerHTML = root.dataset.kind === 'illustration'
                 ? '<pre class="bbcf-final-prompt-placeholder">Сначала собери черновик из чата или опиши кадр вручную.</pre>'

@@ -350,24 +350,31 @@ async function illustrationEditorHarness(saveSettings = assert.fail) {
         get innerHTML() { return this.textContent; },
     }) };
     const FormData = function(form) { return form.elements.map(field => [field.name, field.value]); };
-    const { createIllustrationEditor } = await load('ui/illustration.js', { document, FormData });
+    const { createIllustrationEditor } = await load('ui/illustration.js', { document, FormData, crypto: {} });
     const chat = [{ name: 'Fox', mes: 'zero' }, { name: 'Fox', mes: 'one' }];
     const saved = { sourceId: 1, sourceKey: '1:Fox\none', scene: 'one scene' };
     const settings = { illustrationDrafts: { A: saved }, contextMessages: 4, references: [], styleReferences: [], savedStyles: [], illustrationPresets: [] };
     const elements = ['scene', 'instruction', 'aspectRatio', 'stylePreset', 'presetId', 'promptFormat', 'bubbles', 'dialogue',
-        'sceneTags', 'characterLock', 'draftPrompt', 'negativePrompt', 'framing', 'styleTags'].map(name => ({ name }));
+        'sceneTags', 'characterLock', 'draftPrompt', 'negativePrompt', 'framing', 'styleTags', 'converterId'].map(name => ({ name }));
     for (const element of elements) elements[element.name] = element;
-    for (const select of [elements.aspectRatio, elements.presetId]) {
-        Object.defineProperty(select, 'innerHTML', { set(html) {
+    for (const input of [elements.aspectRatio, elements.presetId]) {
+        Object.defineProperty(input, 'innerHTML', { set(html) {
             this.value = html.match(/value="([^"]*)" selected/)?.[1] ?? '';
         } });
     }
     const control = { addEventListener() {}, setAttribute() {}, style: {}, classList: { toggle() {}, add() {} } };
-    const form = { elements, querySelector: () => control, querySelectorAll: () => [], addEventListener() {} };
+    const nodes = new Map();
+    const form = {
+        elements, querySelectorAll: () => [], addEventListener() {},
+        querySelector(id) {
+            if (!nodes.has(id)) nodes.set(id, { ...control, addEventListener(type, fn) { this[type] = fn; } });
+            return nodes.get(id);
+        },
+    };
     const editor = createIllustrationEditor({ querySelector: () => form, style: { setProperty() {} } }, {
         getSettings: () => settings, getChat: () => chat, getScope: () => 'A', hashText: text => text, saveSettings, onChange() {},
     });
-    return { editor, settings, elements, chat };
+    return { editor, settings, elements, chat, form, document };
 }
 
 test('unsupported preset size requires an explicit replacement even on reopen', async () => {
@@ -803,4 +810,144 @@ test('image preview counts attached references and context without printing cred
     profile.label = profile.endpoint;
     assert.match(describeImageRequest(settings, 2), /референсов: 2.*Без текста чата/);
     assert.doesNotMatch(describeImageRequest(settings, 2), /private.test/);
+});
+
+test('null wardrobe slot is read as empty without overwriting the stored profile or its neighbor', async () => {
+    const { hydrateScopedSettings } = await load('settings/profiles.js');
+    const profile = { char: null, user: { mode: 'parts', top: 'shirt' } };
+    const settings = { wardrobeProfiles: { A: structuredClone(profile) } };
+    hydrateScopedSettings(settings, 'A');
+    assert.equal(settings.wardrobeAssignments.char.full, '');
+    assert.equal(settings.wardrobeAssignments.user.top, 'shirt');
+    assert.deepEqual(settings.wardrobeProfiles.A, profile);
+});
+
+test('preview and prompt count only selected files including active wardrobe photos', async () => {
+    const { selectedReferenceCount, describeImageRequest } = await load('providers/view.js');
+    const settings = {
+        apiType: 'openai-images', imageConnectionProfiles: [], references: [], styleReferences: [],
+        wardrobeEnabled: true, wardrobeSendImages: true, wardrobeAssignments: { char: { full: 'coat' } },
+        wardrobeItems: [{ id: 'coat', path: '/coat.png' }],
+    };
+    for (const [send, expected] of [[true, 1], [false, 0]]) {
+        settings.wardrobeSendImages = send;
+        assert.equal(selectedReferenceCount(settings), expected);
+        assert.ok(describeImageRequest(settings, 0).includes('Выбрано референсов: ' + expected));
+    }
+    settings.wardrobeSendImages = true;
+    settings.wardrobeEnabled = false;
+    settings.styleReferences = [{ enabled: true, path: 'a.png' }, { enabled: false, path: 'b.png' }];
+    settings.references = [{ enabled: true, description: 'text only' }];
+    assert.equal(selectedReferenceCount(settings), 1);
+});
+
+test('illustration copies validate the saved binding before writing and retain the working profile', async () => {
+    const { editor, settings, form, elements, document } = await illustrationEditorHarness(() => {});
+    const { bindRecipes } = await load('ui/recipe.js', { document });
+    for (const id of ['[data-binding]', '[data-destination]']) {
+        Object.defineProperty(form.querySelector(id), 'innerHTML', Object.getOwnPropertyDescriptor(elements.presetId, 'innerHTML'));
+    }
+    const picker = elements.presetId;
+    picker.form = form;
+    const comic = { form: { querySelector: () => ({}) } };
+    bindRecipes({ querySelector: id => id === '#bbcf-art-preset' ? picker : comic, artEditor: editor },
+        { getSettings: () => settings, refresh() {} });
+    const compatible = { id: 'temporary', label: 'Temporary', apiType: 'openai-images', openaiImageMode: 'compatible' };
+    const bound = { ...compatible, id: 'saved', label: 'Saved', openaiImageMode: 'gpt-image' };
+    Object.assign(settings, compatible, { imageConnectionProfiles: [compatible, bound] });
+    editor.load();
+    const binding = form.querySelector('[data-binding]');
+    const destination = form.querySelector('[data-destination]');
+    binding.value = bound.id;
+    binding.onchange();
+    destination.value = compatible.id;
+    destination.onchange();
+    elements.aspectRatio.value = '13:19';
+    form.querySelector('#bbcf-art-name').value = 'Copy';
+    const save = form.querySelector('#bbcf-art-save');
+    save.click();
+    assert.equal(settings.illustrationPresets.length, 0);
+    assert.equal(elements.aspectRatio.value, '13:19');
+    assert.match(form.querySelector('#bbcf-art-feedback').textContent, /Размер/);
+    elements.aspectRatio.value = '2:3';
+    save.click();
+    assert.equal(settings.illustrationPresets[0].imageProfileId, 'saved');
+    assert.equal(form.imageSettings(settings).activeImageConnectionProfileId, 'temporary');
+});
+
+test('open comic prompt follows edits and individual copy recomputes before debounce', async () => {
+    const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+    const handlers = {};
+    let text = 'initial', rendered, copied, pending;
+    const root = { isConnected: true, dataset: { kind: 'comic' }, bbcfFinalPromptItems: [{ text }],
+        querySelector: id => ({ addEventListener(type, fn) { handlers[id] = fn; } }) };
+    const context = createContext({
+        updateFinalPromptCopyAllVisibility() {}, isDisclosureExpanded: () => true,
+        setTimeout(fn) { pending = fn; }, clearTimeout() {},
+        renderFinalPromptPreview() { rendered = text; return [{ label: 'Panel', text }]; },
+        copyText(value) { copied = value; },
+    });
+    runInContext(source.slice(source.indexOf('function bindFinalPromptPreview('), source.indexOf('function updateFinalPromptCopyAllVisibility(')), context);
+    context.bindFinalPromptPreview(root);
+    text = 'after preset';
+    root.schedulePromptPreview();
+    await handlers['#bbcf-final-prompt-list']({ target: { closest: () => ({ getAttribute: () => '0' }) } });
+    assert.equal(copied, text);
+    text = 'after typing';
+    root.schedulePromptPreview();
+    pending();
+    assert.equal(rendered, text);
+    root.schedulePromptPreview();
+    root.isConnected = false;
+    text = 'closed';
+    pending();
+    assert.equal(rendered, 'after typing');
+});
+
+test('normalization preserves all comic presets, layouts and connection profiles beyond 40', async () => {
+    const { normalizeBaseSettings } = await load('settings/normalize.js');
+    const keys = ['draftPromptPresets', 'savedLayouts', 'imageConnectionProfiles', 'draftConnectionProfiles'];
+    for (const length of [39, 40, 41, 65]) {
+        const ids = Array.from({ length }, (_, i) => 'p' + i);
+        const settings = { activeImageConnectionProfileId: ids.at(-1), activeDraftPromptPresetId: ids.at(-1) };
+        for (const key of keys) settings[key] = ids.map(id => ({ id, label: id, pattern: ['1:1'] }));
+        normalizeBaseSettings(settings);
+        const reopened = JSON.parse(JSON.stringify(settings));
+        normalizeBaseSettings(reopened);
+        for (const key of keys) assert.deepEqual(Array.from(reopened[key], item => item.id), ids, key);
+        assert.equal(reopened.activeImageConnectionProfileId, ids.at(-1));
+        assert.equal(reopened.activeDraftPromptPresetId, ids.at(-1));
+    }
+});
+
+test('chat restore routes to its own profile and drops one-time overrides even for the same preset', async () => {
+    const document = { createElement: () => ({ get innerHTML() { return this.textContent; } }) };
+    const { bindRecipes } = await load('ui/recipe.js', { document });
+    const controls = new Map();
+    const form = { querySelector(selector) {
+        if (!controls.has(selector)) controls.set(selector, {
+            set innerHTML(html) { this.value = html.match(/value="([^"]*)" selected/)?.[1] ?? ''; },
+        });
+        return controls.get(selector);
+    } };
+    const picker = { form, value: 'a' };
+    const root = { querySelector: id => id === '#bbcf-draft-preset' ? picker : { form: { querySelector: () => ({}) } } };
+    const settings = {
+        model: 'general',
+        imageConnectionProfiles: ['one', 'two'].map(id => ({ id, label: id, model: id })),
+        draftPromptPresets: [{ id: 'a', imageProfileId: 'one' }, { id: 'b', imageProfileId: 'two' }],
+    };
+    bindRecipes(root, { refresh() {} });
+    for (const [id, model] of [['a', 'one'], ['b', 'two'], ['a', 'one'], ['', 'general']]) {
+        picker.value = id;
+        form.syncRecipe(settings, true);
+        assert.equal(form.imageSettings(settings).model, model);
+    }
+    const quick = form.querySelector('[data-destination]');
+    quick.value = 'two';
+    quick.onchange();
+    form.recipeSaved(settings);
+    assert.equal(form.imageSettings(settings).model, 'two');
+    form.syncRecipe(settings, true);
+    assert.equal(form.imageSettings(settings).model, 'general');
 });

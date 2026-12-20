@@ -35,6 +35,13 @@ export function getActiveImageConnectionProfile(settings) {
     return settings.imageConnectionProfiles.find(profile => profile.id === settings.activeImageConnectionProfileId) || null;
 }
 
+export function selectedReferenceCount(settings) {
+    const refs = [...settings.references, ...settings.styleReferences].filter(item => item.enabled && item.path).length;
+    const outfits = settings.wardrobeEnabled && settings.wardrobeSendImages
+        ? getWardrobeActiveEntries(settings).filter(entry => entry.item.path).length : 0;
+    return refs + outfits;
+}
+
 export function describeImageRequest(settings, messageCount) {
     const profile = getActiveImageConnectionProfile(settings);
     const changed = profile && ['apiType', 'endpoint', 'apiKey', 'model', 'naisteraModel'].some(key => profile[key] !== settings[key]);
@@ -44,14 +51,12 @@ export function describeImageRequest(settings, messageCount) {
     };
     const label = safeName(profile?.label) || 'Текущие настройки';
     const model = safeName(settings.apiType === 'naistera' ? settings.naisteraModel : settings.model);
-    const refs = [...settings.references, ...settings.styleReferences].filter(item => item.enabled && item.path).length;
-    const outfits = settings.wardrobeEnabled && settings.wardrobeSendImages
-        ? getWardrobeActiveEntries(settings).filter(entry => entry.item.path).length : 0;
+    const refs = selectedReferenceCount(settings);
     const context = settings.injectChatContextToImagePrompt ? Math.min(messageCount, settings.contextMessages) : 0;
     const previous = previousImageLimit(settings);
     return [
         [label + (changed ? ' (изменён)' : ''), getImageApiLabel(settings.apiType), model].filter(Boolean).join(' · '),
-        [`Выбрано референсов: ${refs + outfits}`, context ? `Контекст: ${context} сообщ.` : 'Без текста чата',
+        [`Выбрано референсов: ${refs}`, context ? `Контекст: ${context} сообщ.` : 'Без текста чата',
             previous ? `Из чата до ${previous} изобр.` : ''].filter(Boolean).join(' · '),
     ].join('\n');
 }

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createContext, runInContext, SourceTextModule } from 'node:vm';
 
 const response = { title: 'Revised page', scene: 'Final fight', panel_notes: ['Close-up of the final fight', 'Reaction'], bubbles: [], inserts: [], sfx: [] };
-async function harness({ reply = async () => JSON.stringify(response), mode = 'sillytavern' } = {}) {
+async function harness({ recent = 'First: a conversation. Last: a fight.', reply = async () => JSON.stringify(response), mode = 'sillytavern' } = {}) {
     const controls = new Map(), prompts = [], notices = [], requests = [];
     let settings, scope = 'chat-a', chat = [], busy = false, controller, saves = 0;
     class Control {
@@ -59,7 +59,7 @@ async function harness({ reply = async () => JSON.stringify(response), mode = 's
     const ai = aiModule.createAiDraftController({
         getSettings: () => settings, getContext: () => ({ chat, generateQuietPrompt: async ({ quietPrompt }) => { prompts.push(quietPrompt); return reply(); } }),
         getSavedDraftProfileKey: () => scope, readDraftFromModal: draftState.readDraftFromModal,
-        collectRecentChat: () => 'First: a conversation. Last: a fight.', substituteParams: text => text === '{{persona}}' ? 'My persona' : '',
+        collectRecentChat: () => recent, substituteParams: text => text === '{{persona}}' ? 'My persona' : '',
         getSupportedTavernDraftProfiles: () => [{ id: 'profile' }],
         ConnectionManagerRequestService: { sendRequest: async (...args) => { requests.push(args); prompts.push(args[1][1].content); return reply(); } },
         fetchJson: async (url, init) => {
@@ -353,7 +353,7 @@ test('closing Forge uses the same abort signal, preserves the draft and allows r
         h.root.remove = () => { h.root.isConnected = false; };
         let confirmations = 0;
         const context = createContext({
-            state, AbortController,
+            state, AbortController, clearTimeout,
             window: { confirm: () => { confirmations++; return confirmClose; } },
             toastr: { warning() {} },
             createCancellationError: () => Object.assign(new Error('cancelled'), { name: 'AbortError' }),
@@ -397,4 +397,47 @@ test('closing Forge uses the same abort signal, preserves the draft and allows r
         }
         assert.equal(h.notices.filter(notice => notice.error).length, 0);
     }
+});
+
+test('comic templates expand only macros in the template and keep replacement syntax literal', async () => {
+    const recent = 'Literal {{panel_count}} {{user_persona}} ' + String.fromCharCode(36) + '&';
+    const h = await harness({ mode: 'openai-chat', recent });
+    h.settings.draftPrompt = '{{recent_chat}} :: {{panel_count}} {{unknown}} {{panel_count}}';
+    await h.ai.fillDraftFromAi(h.root, { throwErrors: true });
+    assert.equal(h.prompts[0], recent + ' :: 2 {{unknown}} 2');
+});
+
+test('manual comic selection follows the saved chat, never the last global preset', async () => {
+    const { root, draftState, settings, input, switchChat } = await harness();
+    settings.draftPromptPresets = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }];
+    input('draft-preset').value = 'one';
+    draftState.saveDraftFromModal(root);
+    switchChat();
+    settings.activeDraftPromptPresetId = 'one';
+    settings.savedDraft = null;
+    draftState.applySavedDraftToModal(root, draftState.getSavedDraft());
+    assert.equal(input('draft-preset').value, '');
+    input('draft-preset').value = 'two';
+    draftState.saveDraftFromModal(root);
+    settings.activeDraftPromptPresetId = 'two';
+    for (const [chat, expected] of [['chat-a', 'one'], ['chat-b', 'two']]) {
+        settings.savedDraft = structuredClone(settings.savedDraftProfiles[chat]);
+        draftState.applySavedDraftToModal(root, draftState.getSavedDraft());
+        assert.equal(input('draft-preset').value, expected);
+    }
+    settings.savedDraft = { scene: 'Legacy' };
+    draftState.applySavedDraftToModal(root, draftState.getSavedDraft());
+    assert.equal(input('draft-preset').value, '');
+    assert.equal(input('draft-scene').value, 'Legacy');
+});
+
+test('manual draft generation uses the selected comic prompt while auto keeps the general prompt', async () => {
+    const h = await harness({ mode: 'openai-chat' });
+    h.settings.draftPrompt = 'General';
+    h.settings.draftPromptPresets = [{ id: 'one', draftPrompt: 'For chat {{panel_count}}' }];
+    h.input('draft-preset').value = 'one';
+    await h.ai.fillDraftFromAi(h.root, { throwErrors: true });
+    const autoDefaults = h.draftState.readDraftFromModal(h.root);
+    await h.ai.fillDraftFromAi(h.root, { throwErrors: true, autoDefaults });
+    assert.deepEqual(h.prompts, ['For chat 2', 'General']);
 });

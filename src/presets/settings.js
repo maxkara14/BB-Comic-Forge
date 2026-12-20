@@ -1,6 +1,7 @@
 // Centralizes current preset editing so import/export can build on one UI controller later.
 import { DRAFT_SYNC_FIELDS, MAX_PANELS, SETTINGS_ID } from '../core/constants.js';
 import { makeId } from '../core/id.js';
+import { comicDraftPrompt } from '../draft/prompts.js';
 import { buildDraftPromptPresetOptionsHtml, comicExamples } from '../draft/view.js';
 import { bindTagEditor } from './tag-styles.js';
 import { clampInt } from '../core/numbers.js';
@@ -72,12 +73,15 @@ export function createPresetSettingsController(dependencies) {
         valueOf,
     } = dependencies;
 
-    function syncDraftPromptPresetUi() {
+    function syncDraftPromptPresetUi(selectedId) {
         const settings = getSettings();
         const settingsRoot = document.getElementById(SETTINGS_ID);
         const modalRoot = state.modal?.isConnected ? state.modal : null;
         const presetPicker = modalRoot?.querySelector('#bbcf-draft-preset');
-        if (presetPicker) presetPicker.innerHTML = buildDraftPromptPresetOptionsHtml(settings);
+        if (presetPicker) {
+            presetPicker.innerHTML = buildDraftPromptPresetOptionsHtml(settings, selectedId ?? presetPicker.value);
+            if (selectedId !== undefined) presetPicker.form.recipeSaved(settings);
+        }
         refreshSettingsDashboard(settingsRoot);
         refreshForgeWorkflowSummary(modalRoot);
     }
@@ -88,17 +92,20 @@ export function createPresetSettingsController(dependencies) {
         const preset = settings.draftPromptPresets.find(item => item.id === selectedId)
             || comicExamples(settings).find(item => item.id === selectedId);
         if (!preset) {
-            settings.activeDraftPromptPresetId = '';
-            saveSettings();
+            if (source === 'forge') {
+                setValueSilent(root, '#bbcf-draft-preset', '');
+                saveDraftFromModal(root);
+            } else {
+                settings.activeDraftPromptPresetId = '';
+                saveSettings();
+            }
             syncDraftPromptPresetUi();
             refreshForgeWorkflowSummary(root);
             return;
         }
-        settings.activeDraftPromptPresetId = preset.id;
-        settings.draftPrompt = preset.draftPrompt;
         const portableOnly = preset.kind === 'comic';
-        setSettingsControlValue(document.getElementById(SETTINGS_ID), '#bbcf-draft-prompt', settings.draftPrompt);
         if (source === 'forge') {
+            setValueSilent(root, '#bbcf-draft-preset', preset.id);
             setValueSilent(root, '#bbcf-draft-mode', preset.generationMode);
             setValueSilent(root, '#bbcf-draft-insert-mode', preset.insertMode);
             setValueSilent(root, '#bbcf-draft-count', preset.panelCount);
@@ -122,6 +129,9 @@ export function createPresetSettingsController(dependencies) {
             saveSettings();
             saveDraftFromModal(root, { manualFields: portableOnly ? PORTABLE_DRAFT_FIELDS : DRAFT_SYNC_FIELDS });
         } else {
+            settings.activeDraftPromptPresetId = preset.id;
+            settings.draftPrompt = preset.draftPrompt;
+            setSettingsControlValue(document.getElementById(SETTINGS_ID), '#bbcf-draft-prompt', settings.draftPrompt);
             settings.generationMode = preset.generationMode;
             settings.insertMode = preset.insertMode;
             settings.panelCount = preset.panelCount;
@@ -185,7 +195,7 @@ export function createPresetSettingsController(dependencies) {
             recommendations: getCurrentRecommendations(settings),
             portableVersion: PORTABLE_PRESET_VERSION,
             importedAt: '',
-            draftPrompt: forge ? String(settings.draftPrompt || DEFAULT_DRAFT_PROMPT) : read('#bbcf-draft-prompt', settings.draftPrompt || DEFAULT_DRAFT_PROMPT),
+            draftPrompt: forge ? comicDraftPrompt(settings, read('#bbcf-draft-preset')) : read('#bbcf-draft-prompt', settings.draftPrompt || DEFAULT_DRAFT_PROMPT),
             generationMode: read(forge ? '#bbcf-draft-mode' : '#bbcf-generation-mode', settings.generationMode),
             insertMode: read(forge ? '#bbcf-draft-insert-mode' : '#bbcf-insert-mode', settings.insertMode),
             panelCount: clampInt(read(forge ? '#bbcf-draft-count' : '#bbcf-panel-count', settings.panelCount), 1, MAX_PANELS, settings.panelCount),
@@ -204,9 +214,10 @@ export function createPresetSettingsController(dependencies) {
             negativePrompt: read(forge ? '#bbcf-draft-negative' : '#bbcf-negative', settings.negativePrompt),
         };
         settings.draftPromptPresets.unshift(preset);
-        settings.activeDraftPromptPresetId = preset.id;
+        if (!forge) settings.activeDraftPromptPresetId = preset.id;
         saveSettings();
-        syncDraftPromptPresetUi();
+        syncDraftPromptPresetUi(forge ? preset.id : undefined);
+        if (forge) saveDraftFromModal(root);
         notifySuccess('Пресет сохранён в библиотеке.');
         return preset;
     }
@@ -253,7 +264,7 @@ export function createPresetSettingsController(dependencies) {
         if (!preset) return false;
         const forge = source === 'forge';
         const read = (selector, fallback = '') => String(root?.querySelector(selector)?.value ?? fallback);
-        preset.draftPrompt = forge ? String(settings.draftPrompt || DEFAULT_DRAFT_PROMPT) : read('#bbcf-draft-prompt', settings.draftPrompt || DEFAULT_DRAFT_PROMPT);
+        preset.draftPrompt = forge ? comicDraftPrompt(settings, read('#bbcf-draft-preset')) : read('#bbcf-draft-prompt', settings.draftPrompt || DEFAULT_DRAFT_PROMPT);
         preset.generationMode = read(forge ? '#bbcf-draft-mode' : '#bbcf-generation-mode', settings.generationMode);
         preset.insertMode = read(forge ? '#bbcf-draft-insert-mode' : '#bbcf-insert-mode', settings.insertMode);
         preset.panelCount = clampInt(read(forge ? '#bbcf-draft-count' : '#bbcf-panel-count', settings.panelCount), 1, MAX_PANELS, settings.panelCount);
@@ -616,7 +627,11 @@ export function createPresetSettingsController(dependencies) {
         const content = document.createElement('div');
         const illustration = source === 'forge' && root.dataset.kind === 'illustration';
         const prefix = source === 'settings' ? '#bbcf-' : illustration ? '#bbcf-art-' : '#bbcf-draft-';
-        content.innerHTML = buildPresetLibraryHtml(getSettings(), { filter, query, illustration });
+        const librarySettings = () => {
+            const settings = getSettings();
+            return source === 'forge' ? { ...settings, activeDraftPromptPresetId: valueOf(root, '#bbcf-draft-preset') } : settings;
+        };
+        content.innerHTML = buildPresetLibraryHtml(librarySettings(), { filter, query, illustration });
         const popup = new Popup(content, POPUP_TYPE.DISPLAY, '', {
             leftAlign: true,
             allowVerticalScrolling: true,
@@ -685,7 +700,7 @@ export function createPresetSettingsController(dependencies) {
         };
         const refreshCards = () => {
             const grid = content.querySelector('.bbcf-preset-library-grid');
-            if (grid) grid.innerHTML = buildPresetLibraryCardsHtml(getSettings(), { filter, query, illustration });
+            if (grid) grid.innerHTML = buildPresetLibraryCardsHtml(librarySettings(), { filter, query, illustration });
             content.querySelectorAll('[data-bbcf-library-filter]').forEach(button => {
                 const active = button.dataset.bbcfLibraryFilter === filter;
                 button.classList.toggle('is-active', active);
@@ -863,7 +878,7 @@ export function createPresetSettingsController(dependencies) {
         const requestedPreset = settings.draftPromptPresets.find(item => item.id === presetId);
         if (presetId && !requestedPreset) throw new Error('Пресет больше не существует. Обнови библиотеку.');
         const selectedPreset = requestedPreset
-            || settings.draftPromptPresets.find(item => item.id === settings.activeDraftPromptPresetId);
+            || settings.draftPromptPresets.find(item => item.id === (forge ? read('#bbcf-draft-preset') : settings.activeDraftPromptPresetId));
         const stored = requestedPreset || null;
         const styleId = stored?.stylePreset || read(forge ? '#bbcf-draft-style' : '#bbcf-style-preset', settings.stylePreset);
         const layoutId = stored?.layout || read(forge ? '#bbcf-draft-layout' : '#bbcf-layout', settings.layout);
@@ -885,7 +900,7 @@ export function createPresetSettingsController(dependencies) {
                 generationMode: stored?.generationMode || read(forge ? '#bbcf-draft-mode' : '#bbcf-generation-mode', settings.generationMode),
                 insertMode: stored?.insertMode || read(forge ? '#bbcf-draft-insert-mode' : '#bbcf-insert-mode', settings.insertMode),
                 panelCount: stored?.panelCount || read(forge ? '#bbcf-draft-count' : '#bbcf-panel-count', settings.panelCount),
-                draftPrompt: stored?.draftPrompt || (forge ? settings.draftPrompt : read('#bbcf-draft-prompt', settings.draftPrompt)),
+                draftPrompt: stored?.draftPrompt || (forge ? comicDraftPrompt(settings, read('#bbcf-draft-preset')) : read('#bbcf-draft-prompt', settings.draftPrompt)),
                 customPrompt: stored ? stored.customPrompt : read(forge ? '#bbcf-draft-custom-style' : '#bbcf-custom-style', settings.customPrompt),
                 promptFormat: stored ? stored.promptFormat : read(forge ? '#bbcf-draft-format' : '#bbcf-format', settings.promptFormat),
                 styleTags: stored ? stored.styleTags : read(forge ? '#bbcf-draft-style-tags' : '#bbcf-style-tags', settings.styleTags),
@@ -927,7 +942,7 @@ export function createPresetSettingsController(dependencies) {
         if (result !== POPUP_RESULT.AFFIRMATIVE && result !== POPUP_RESULT.CUSTOM1) return null;
         const imported = installPortablePreset(portable);
         const apply = result === POPUP_RESULT.AFFIRMATIVE;
-        if (apply) {
+        if (apply && source !== 'forge') {
             const settings = getSettings();
             settings.activeDraftPromptPresetId = imported.id;
             saveSettings();
