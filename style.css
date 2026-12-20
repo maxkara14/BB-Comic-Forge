@@ -1111,6 +1111,14 @@
 }
 .bbcf-art-placeholder i { font-size: 1.5rem; }
 
+/* SillyTavern caps chat images at the viewport height even when the width is fixed. */
+.mes_text .bbcf-illustration > img,
+.mes_text .custom-bbcf-illustration > img {
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+}
+
 .bbcf-comic-page.bbcf-illustration, .custom-bbcf-comic-page.custom-bbcf-illustration {
     background: transparent !important;
     border: 0;

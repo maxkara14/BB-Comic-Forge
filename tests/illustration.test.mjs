@@ -296,3 +296,14 @@ test('one unframed illustration respects the selected format without changing co
     assert.match(html, /frame.png/);
     assert.doesNotMatch(html, /bbcf-comic-title|bbcf-panel|Doorway|Sunrise|Face|Coat/);
 });
+
+test('chat illustrations override the host height cap for original and sanitized class names', () => {
+    const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+    for (const prefix of ['', 'custom-']) {
+        const selector = '.mes_text .' + prefix + 'bbcf-illustration > img';
+        const rule = css.split('}').find(block => block.includes(selector));
+        assert.ok(rule, selector);
+        assert.match(rule, /max-height:\s*none\s*!important/);
+        assert.match(rule, /\bheight:\s*auto\s*!important/);
+    }
+});
