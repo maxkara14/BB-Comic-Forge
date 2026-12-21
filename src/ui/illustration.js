@@ -108,7 +108,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     const find = id => form.querySelector('#bbcf-art-' + id);
     const origin = find('source');
     const resumeButton = find('resume');
-    let scope, base, source, selectedId, busy = false;
+    let scope, base, source, selectedId, busy = false, generatingImage = false;
     let revising = false;
     let undo = null;
     const contentFields = ['scene', 'instruction', 'characterLock', 'sceneTags', 'bubbles'];
@@ -383,17 +383,18 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         saveSettings();
     }
 
-    function updateBusy(value) {
+    function updateBusy(value, image = false) {
         busy = value;
+        generatingImage = image;
         origin.disabled = resumeButton.disabled = busy;
         const tagged = usesTags(fields.promptFormat.value);
         const ready = Boolean(tagged ? fields.sceneTags.value.trim() : fields.scene.value.trim());
         const manual = origin.value === 'manual';
-        ai.textContent = busy && !revising ? 'Отменить'
+        ai.textContent = busy && !generatingImage && !revising ? 'Отменить'
             : manual ? 'Собрать с AI' : 'Черновик из чата';
-        ai.disabled = busy ? revising : manual && !fields.scene.value.trim();
+        ai.disabled = busy ? revising || generatingImage : manual && !fields.scene.value.trim();
         for (const key of ['revise', 'apply', 'clear', 'undo', 'close']) find(key).disabled = busy;
-        find('cancel').hidden = !(busy && revising);
+        find('cancel').hidden = !(busy && !generatingImage && revising);
         fields.instruction.readOnly = busy;
         submit.disabled = busy;
         status.textContent = busy ? 'Идёт генерация…' : ready ? tagged ? 'По тегам сцены' : 'По описанию кадра' : 'AI-черновик → картинка';
@@ -425,7 +426,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     function changed() {
         refreshFormat();
         save();
-        updateBusy(busy);
+        updateBusy(busy, generatingImage);
         onChange();
     }
 

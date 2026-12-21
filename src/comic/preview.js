@@ -51,6 +51,7 @@ export function createComicPreviewController(dependencies) {
             root.artEditor.refreshFormat();
         } else {
             preview.innerHTML = '<div class="bbcf-layout-mini" data-page-plan aria-label="Схема страницы"></div>';
+            root.refreshRecipe?.();
         }
         setHistoryPreviewMode(root, false);
         updateSendToChatButton(root);

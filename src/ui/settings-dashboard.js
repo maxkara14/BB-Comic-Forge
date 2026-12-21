@@ -170,6 +170,8 @@ export function updateSettingsDashboard(root, settings, dashboard) {
     root.querySelector('[data-size-policy]').hidden = !compatible;
     const external = compatible && ['auto', 'omit'].includes(settings.sizePolicy);
     root.querySelector('.bbcf-openai-size-row').hidden = external;
+    const exact = root.querySelector('#bbcf-compatible-pixels').parentElement;
+    exact.hidden = !compatible || settings.openaiSize !== 'custom' || settings.sizePolicy !== 'forge';
     root.querySelector('[data-size-label]').textContent = external
         ? settings.sizePolicy === 'omit' ? 'Без size' : 'size = auto'
         : comicSizeLabel(settings);

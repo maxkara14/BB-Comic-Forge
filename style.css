@@ -2226,6 +2226,17 @@
     font-weight: 700;
 }
 
+.bbcf-generate-toolbar .bbcf-stop-image {
+    background: #ff899d !important;
+    color: #281019 !important;
+}
+.bbcf-generate-toolbar .bbcf-stop-image:disabled {
+    background: #bbc2ce !important;
+    color: #19212c !important;
+    opacity: 1;
+    cursor: wait;
+}
+
 .bbcf-progress {
     display: grid;
     gap: 8px;

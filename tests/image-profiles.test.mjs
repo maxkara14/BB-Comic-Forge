@@ -158,11 +158,14 @@ test('NAI comic size survives a profile switch and is hidden for classic GPT Ima
     settings.openaiImageMode = 'gpt-image';
     api.syncProviderRows();
     const size = root.querySelector('#bbcf-openai-size');
-    assert.doesNotMatch(size.innerHTML, /832x1216/);
+    assert.doesNotMatch(size.innerHTML, /832x1216|По макету/);
     root.querySelector('#bbcf-image-connection-profile').value = id;
     api.applyImageConnectionProfile(root);
     assert.equal(size.value, '832x1216');
     assert.match(size.innerHTML, /832×1216 · NAI/);
+    for (const tier of ['1K', '2K', '4K']) {
+        assert.match(size.innerHTML, new RegExp(`value="${tier}"[^>]*>${tier} · По макету</option>`));
+    }
 });
 
 test('profile save and apply retain parameters and update model-specific controls', async () => {

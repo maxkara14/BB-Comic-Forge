@@ -8,6 +8,27 @@ import { buildCatalogHtml, buildLayoutOptionsHtml, buildStyleOptionsHtml } from 
 import { escapeHtml, option } from './html.js';
 import { renderIllustrationForm } from './illustration.js';
 
+export function bindGenerationButtons(root, cancel) {
+    const controls = Array.from(root.querySelectorAll('.bbcf-generate-toolbar'), toolbar => {
+        const submit = toolbar.querySelector('[type=submit]');
+        const stop = document.createElement('button');
+        stop.type = 'button';
+        stop.className = 'menu_button bbcf-primary bbcf-stop-image bbcf-hidden';
+        stop.innerHTML = '<i class="fa-solid fa-stop" aria-hidden="true"></i><span>Отменить генерацию</span>';
+        stop.addEventListener('click', cancel);
+        submit.after(stop);
+        return { submit, stop };
+    });
+    return (active, stopping) => {
+        for (const { submit, stop } of controls) {
+            submit.classList.toggle('bbcf-hidden', active);
+            stop.classList.toggle('bbcf-hidden', !active);
+            stop.disabled = stopping;
+            stop.querySelector('span').textContent = stopping ? 'Отменяем…' : 'Отменить генерацию';
+        }
+    };
+}
+
 export function renderForgeHtml(settings, savedDraft) {
     return `
         <div class="bbcf-modal-backdrop" data-bbcf-close></div>

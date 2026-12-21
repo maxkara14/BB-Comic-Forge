@@ -80,7 +80,7 @@ import { hydrateScopedSettings, legacyProfileChoices, linkLegacyProfile, persist
 import { buildScopedProfileKey } from './src/settings/scope.js';
 import { isDisclosureExpanded, setDisclosureExpanded, upgradeDisclosures } from './src/ui/disclosure.js';
 import { decodeJsonAttr, encodeJsonAttr, escapeHtml, stripHtml } from './src/ui/html.js';
-import { renderForgeHtml } from './src/ui/forge-view.js';
+import { bindGenerationButtons, renderForgeHtml } from './src/ui/forge-view.js';
 import { bindTagEditor } from './src/presets/tag-styles.js';
 import { createIllustrationEditor } from './src/ui/illustration.js';
 import { canIllustrate, createIllustrationPlan, illustrationMessages } from './src/draft/illustration.js';
@@ -806,7 +806,7 @@ function bindSettingsUi(root) {
     bindSettingInput(root, '#bbcf-endpoint', 'endpoint');
     bindSettingInput(root, '#bbcf-api-key', 'apiKey');
     bindSettingInput(root, '#bbcf-size-policy', 'sizePolicy', 'value', syncProviderRows);
-    bindSettingInput(root, '#bbcf-openai-size', 'openaiSize', 'value', syncProviderRows);
+    bindSettingInput(root, '#bbcf-openai-size', 'openaiSize');
     bindSettingInput(root, '#bbcf-compatible-pixels', 'compatiblePixels');
     bindSettingInput(root, '#bbcf-openai-quality', 'openaiQuality');
     bindSettingInput(root, '#bbcf-image-parameter-mode', 'openaiImageMode', 'value', () => {
@@ -979,6 +979,7 @@ function updateSelectOptions(select, html, value) {
 
 function updateFloatingButton() {
     if (state.modal?.isConnected) {
+        state.modal.updateGenerationButtons?.(Boolean(state.generationAbortController?.imageRun), state.generationCancelRequested);
         draftActions.updateBusy(state.modal);
         state.modal.querySelectorAll('[data-convert="convert"], [data-convert="keep"]').forEach(button => {
             button.disabled = state.generating && !button.dataset.pending;
@@ -986,7 +987,7 @@ function updateFloatingButton() {
         state.modal.querySelectorAll('[data-bbcf-kind], [data-binding], [data-destination], #bbcf-draft-preset').forEach(button => { button.disabled = state.generating; });
         state.modal.querySelector('#bbcf-art-preset').inert = state.generating;
         state.modal.querySelectorAll('[data-bbcf-history-preview]').forEach(button => { button.disabled = state.generating; });
-        if (state.editorKind === 'illustration') state.modal.artEditor.updateBusy(state.generating);
+        if (state.editorKind === 'illustration') state.modal.artEditor.updateBusy(state.generating, Boolean(state.generationAbortController?.imageRun));
     }
     const settings = getSettings();
     let button = document.getElementById(FAB_ID);
@@ -1204,6 +1205,12 @@ function openForgeModal(options = {}) {
     root.id = MODAL_ID;
     root.className = 'bbcf-modal-root';
     root.innerHTML = renderForgeHtml(settings, savedDraft);
+    root.updateGenerationButtons = bindGenerationButtons(root, () => {
+        const controller = state.generationAbortController;
+        if (!controller?.imageRun || controller.signal.aborted) return;
+        controller.keepPreview = true;
+        cancelActiveGeneration();
+    });
     document.body.appendChild(root);
     state.modal = root;
     if (state.editorScope !== getScopedProfileKey()) {
@@ -1332,6 +1339,17 @@ function minimizeForgeModal() {
     state.modal.releaseFocus?.();
 }
 
+function startImageSession(root) {
+    const controller = startGenerationSession();
+    controller.imageRun = true;
+    controller.signal.addEventListener('abort', () => {
+        root.updateGenerationButtons(true, true);
+        root.querySelectorAll('.bbcf-progress-row:not([data-state="done"]):not([data-state="error"])')
+            .forEach(row => updateProgress(root.querySelector('#bbcf-progress'), row.dataset.panel, 'error', 'Отменено'));
+    }, { once: true });
+    return controller;
+}
+
 function startGenerationSession() {
     state.modal?.querySelector('#bbcf-progress')?.replaceChildren();
     const controller = new AbortController();
@@ -1411,7 +1429,9 @@ async function handleGenerateFromModal(root, action = 'image', job = startImageJ
         toastr.warning('Опиши сцену для комикса.', 'Comic Forge');
         return;
     }
-    const controller = startGenerationSession();
+    const controller = action === 'image' ? startImageSession(root) : startGenerationSession();
+    const chatSignal = state.chatController.signal;
+    const previous = isHistoryPreviewMode(root) ? state.historyPreviewPreviousPendingComic : state.pendingComic;
     try {
         state.generating = true;
         updateSendToChatButton(root);
@@ -1477,6 +1497,17 @@ async function handleGenerateFromModal(root, action = 'image', job = startImageJ
             progressRoot: root.querySelector('#bbcf-progress'),
             previewRoot: preview,
             signal: controller.signal,
+            onInterrupted(panels, plans, paths) {
+                if (!controller.keepPreview || !root.isConnected || chatSignal.aborted || scope !== getScopedProfileKey()) return;
+                job.checkOwner();
+                const partial = panelResult(draft, plans, panels, job.settings, paths);
+                preview.innerHTML = partial.html;
+                bindComicActions(preview);
+                state.pendingComic = pendingPreview(draft, preview, { ...partial, editorSnapshot: automatic?.editorSnapshot });
+                attachForgePreviewPanelControls(root);
+                root.showResult('preview');
+                setForgeMobileView(root, 'preview');
+            },
         });
         throwIfGenerationStale(controller);
         job.checkOwner();
@@ -1496,6 +1527,11 @@ async function handleGenerateFromModal(root, action = 'image', job = startImageJ
         return state.pendingComic;
     } catch (error) {
         if (isAbortError(error) || state.generationCancelRequested) {
+            if (controller.keepPreview && stage === 'image' && !state.pendingComic
+                && root.isConnected && !chatSignal.aborted && scope === getScopedProfileKey()) {
+                state.pendingComic = previous;
+                restoreCurrentPreview(root);
+            }
             console.info('[BB Comic Forge] generation cancelled');
             if (!state.generationCancelNotified && root?.isConnected) {
                 toastr.info('Генерация отменена.', 'Comic Forge');
@@ -1569,6 +1605,10 @@ async function generatePanelComic(draft, plans, ui = {}) {
     const { settings } = ui.job;
     const chatContextPaths = getRecentChatImagePaths(settings);
     const panels = await generatePanels(plans, ui, chatContextPaths);
+    return panelResult(draft, plans, panels, settings, chatContextPaths);
+}
+
+function panelResult(draft, plans, panels, settings, chatContextPaths) {
     const failed = plans.filter((_, index) => !panels[index]?.imagePath);
     return {
         html: buildComicHtml(draft, panels),
@@ -1579,8 +1619,21 @@ async function generatePanelComic(draft, plans, ui = {}) {
 }
 
 async function generatePanels(plans, ui, chatContextPaths) {
-    const { settings, generatePanelImage, checkOwner } = ui.job;
     const generated = [];
+    try {
+        await runPanelWorkers(plans, ui, chatContextPaths, generated);
+    } catch (error) {
+        if (ui.signal?.aborted && ui.onInterrupted && generated.some(panel => panel?.imagePath)) {
+            const panels = plans.map(plan => generated[plan.number - 1] ?? { ...plan, error: 'Отменено' });
+            ui.onInterrupted(panels, plans, chatContextPaths);
+        }
+        throw error;
+    }
+    return generated.filter(Boolean);
+}
+
+async function runPanelWorkers(plans, ui, chatContextPaths, generated) {
+    const { settings, generatePanelImage, checkOwner } = ui.job;
     const cooldown = settings.requestCooldownMs || 0;
     const concurrency = clampInt(settings.concurrency, 1, MAX_CONCURRENCY, DEFAULT_SETTINGS.concurrency);
     const useSequentialCooldown = cooldown > 0;
@@ -1624,7 +1677,6 @@ async function generatePanels(plans, ui, chatContextPaths) {
             updateProgress(ui.progressRoot, panel.number, 'error', error?.message || 'Ошибка');
         });
     }
-    return generated.filter(Boolean);
 }
 
 async function generateSingleImageComic(draft, plans, ui = {}) {
@@ -1970,7 +2022,7 @@ async function retryFailedPanels(root) {
     }
     const preview = root.querySelector('#bbcf-preview-content');
     const progressRoot = root.querySelector('#bbcf-progress');
-    const controller = startGenerationSession();
+    const controller = startImageSession(root);
     try {
         state.generating = true;
         updateSendToChatButton(root);
@@ -1978,16 +2030,23 @@ async function retryFailedPanels(root) {
         const job = startImageJob(root);
         validateGenerationSettings(job.settings);
         renderProgress(progressRoot, retry.plans);
-        const panels = await generatePanels(retry.plans, { job, progressRoot, signal: controller.signal }, retry.previousImagePaths);
-        throwIfGenerationStale(controller);
-        job.checkOwner();
-        if (!preview.isConnected || state.pendingComic !== pending) return;
-        for (const panel of panels) {
-            if (!panel.imagePath) continue;
-            const figure = preview.querySelector(`.bbcf-panel-error[data-bbcf-panel="${panel.number}"]`);
-            if (figure) figure.outerHTML = buildPanelHtml(panel, getPanelLayoutFromElement(figure)).trim();
+        function mergePanels(panels) {
+            job.checkOwner();
+            if (!preview.isConnected || state.pendingComic !== pending) return false;
+            for (const panel of panels) {
+                if (!panel.imagePath) continue;
+                const figure = preview.querySelector(`.bbcf-panel-error[data-bbcf-panel="${panel.number}"]`);
+                if (figure) figure.outerHTML = buildPanelHtml(panel, getPanelLayoutFromElement(figure)).trim();
+            }
+            refreshPanelPreview(root, pending.draft, preview);
+            return true;
         }
-        refreshPanelPreview(root, pending.draft, preview);
+        const panels = await generatePanels(retry.plans, {
+            job, progressRoot, signal: controller.signal,
+            onInterrupted(panels) { if (controller.keepPreview) mergePanels(panels); },
+        }, retry.previousImagePaths);
+        throwIfGenerationStale(controller);
+        if (!mergePanels(panels)) return;
         const remaining = state.pendingComic.failed;
         if (remaining) toastr.warning(`Осталось неудачных панелей: ${remaining}.`, 'Comic Forge');
         else toastr.success('Все панели готовы. Проверь превью перед отправкой.', 'Comic Forge');
@@ -2019,7 +2078,7 @@ async function regeneratePreviewPanel(root, panelNumber, button) {
         toastr.info('В режиме одной картинки лучше перегенерировать страницу целиком.', 'Comic Forge');
         return;
     }
-    const controller = startGenerationSession();
+    const controller = startImageSession(root);
     try {
         state.generating = true;
         updateFloatingButton();

@@ -1004,3 +1004,88 @@ test('Forge preset badges distinguish text, strict tags and legacy hybrid format
         assert.ok(badge.className.endsWith(value === 'unknown' ? 'text' : value));
     }
 });
+
+test('both image toolbars use a non-submit stop button and lock it until cancellation finishes', async () => {
+    const document = { createElement: () => ({
+        classList: { toggle(_, hidden) { this.hidden = hidden; } },
+        addEventListener(_, handler) { this.click = handler; },
+        querySelector() { return this; },
+    }) };
+    const { bindGenerationButtons } = await load('ui/forge-view.js', { document });
+    const forms = ['comic', 'illustration'].map(() => {
+        const submit = document.createElement();
+        submit.after = stop => { submit.stop = stop; };
+        return submit;
+    });
+    let calls = 0;
+    const update = bindGenerationButtons({
+        querySelectorAll: () => forms.map(submit => ({ querySelector: () => submit })),
+    }, () => calls++);
+    for (const submit of forms) {
+        update(true, false);
+        assert.equal(submit.classList.hidden, true);
+        assert.equal(submit.stop.classList.hidden, false);
+        assert.equal(submit.stop.type, 'button');
+        assert.equal(submit.stop.textContent, 'Отменить генерацию');
+        submit.stop.click();
+        update(true, true);
+        assert.equal(submit.stop.disabled, true);
+        assert.equal(submit.stop.textContent, 'Отменяем…');
+        update(false, false);
+        assert.equal(submit.classList.hidden, false);
+        assert.equal(submit.stop.classList.hidden, true);
+    }
+    assert.equal(calls, 2);
+});
+
+test('cancelled panel queues preserve saved images in plan order without completing the job', async () => {
+    const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+    const context = createContext({
+        ...await load('generation/progress.js'), ...await load('providers/transport.js'),
+        DEFAULT_SETTINGS: {}, MAX_CONCURRENCY: 4, clampInt: () => 1,
+        startElapsedProgress: () => () => {}, saveImageToFile: async () => '/ready.png',
+    });
+    runInContext(source.slice(source.indexOf('async function generatePanels('), source.indexOf('async function generateSingleImageComic(')), context);
+    for (const numbers of [[1, 2, 3], [2, 4, 5]]) {
+        const controller = new AbortController();
+        const calls = [];
+        let partial;
+        const job = {
+            settings: {}, checkOwner() {},
+            async generatePanelImage(panel) {
+                calls.push(panel.number);
+                if (calls.length === 2) controller.abort();
+                return 'image';
+            },
+        };
+        await assert.rejects(context.generatePanels(numbers.map(number => ({ number })), {
+            signal: controller.signal, job, onInterrupted: panels => { partial = panels; },
+        }, []), { name: 'AbortError' });
+        assert.deepEqual(calls, numbers.slice(0, 2));
+        assert.deepEqual(partial.map(panel => panel.number), numbers);
+        assert.equal(partial[0].imagePath, '/ready.png');
+        assert.ok(partial.slice(1).every(panel => !panel.imagePath && panel.error === 'Отменено'));
+    }
+});
+
+test('restoring an empty comic preview rebuilds the plan without replacing an existing page', async () => {
+    const { createComicPreviewController } = await load('comic/preview.js');
+    const state = {};
+    const preview = { querySelectorAll: () => [] };
+    const root = {
+        dataset: { kind: 'comic' },
+        querySelector: selector => selector === '#bbcf-preview-content' ? preview : null,
+        refreshRecipe() {
+            assert.match(preview.innerHTML, /data-page-plan/);
+            preview.innerHTML = '<i></i>';
+        },
+    };
+    const { restoreCurrentPreview } = createComicPreviewController({
+        state, updateSendToChatButton() {}, updateFloatingButton() {}, bindComicActions() {},
+    });
+    restoreCurrentPreview(root);
+    assert.equal(preview.innerHTML, '<i></i>');
+    state.pendingComic = { draft: { generationMode: 'single' }, html: '<img>' };
+    restoreCurrentPreview(root);
+    assert.equal(preview.innerHTML, '<img>');
+});
