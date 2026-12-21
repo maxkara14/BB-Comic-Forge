@@ -60,6 +60,7 @@ export function normalizeImageConnectionProfiles(rawProfiles) {
                 openaiQuality: OPENAI_IMAGE_QUALITIES.includes(profile.openaiQuality) ? profile.openaiQuality : DEFAULT_SETTINGS.openaiQuality,
                 openaiImageMode: profile.openaiImageMode,
                 imageAspectRatio: profile.imageAspectRatio,
+                compatiblePixels: String(profile.compatiblePixels || '').trim().slice(0, 32),
                 openaiCustomSize: profile.openaiCustomSize,
                 aspectRatio,
                 imageSize: VALID_IMAGE_SIZES.includes(profile.imageSize) ? profile.imageSize : DEFAULT_SETTINGS.imageSize,

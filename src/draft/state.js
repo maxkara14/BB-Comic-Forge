@@ -96,6 +96,7 @@ export function createDraftStateController(dependencies) {
             bubbleMode: 'model',
             insertMode: valueOf(root, '#bbcf-draft-insert-mode') || getSettings().insertMode,
             panelCount: clampInt(valueOf(root, '#bbcf-draft-count'), 1, MAX_PANELS, getSettings().panelCount),
+            comicResolution: valueOf(root, '#bbcf-draft-resolution'),
             layout: valueOf(root, '#bbcf-draft-layout') || getSettings().layout,
             stylePreset: valueOf(root, '#bbcf-draft-style') || getSettings().stylePreset,
             scene: valueOf(root, '#bbcf-draft-scene'),
@@ -126,6 +127,7 @@ export function createDraftStateController(dependencies) {
             bubbleMode: 'model',
             insertMode: ['new', 'append_last'].includes(synced('insertMode')) ? synced('insertMode') : settings.insertMode,
             panelCount: clampInt(synced('panelCount'), 1, MAX_PANELS, settings.panelCount),
+            comicResolution: String(raw.comicResolution || ''),
             layout: getLayoutPresetById(synced('layout'), settings) ? synced('layout') : settings.layout,
             stylePreset: getStylePresetById(synced('stylePreset'), settings) ? synced('stylePreset') : settings.stylePreset,
             scene: String(raw.scene || ''),
@@ -153,6 +155,7 @@ export function createDraftStateController(dependencies) {
         setValueSilent(root, '#bbcf-draft-insert-mode', draft.insertMode || getSettings().insertMode);
         setValueSilent(root, '#bbcf-draft-count', draft.panelCount || getSettings().panelCount);
         syncPresetUi({ styleValue: draft.stylePreset, layoutValue: draft.layout });
+        setValueSilent(root, '#bbcf-draft-resolution', draft.comicResolution || '');
         setValueSilent(root, '#bbcf-draft-layout', draft.layout || getSettings().layout);
         setValueSilent(root, '#bbcf-draft-style', draft.stylePreset || getSettings().stylePreset);
         setValueSilent(root, '#bbcf-draft-scene', draft.scene || '');
@@ -187,6 +190,7 @@ export function createDraftStateController(dependencies) {
             bubbleMode: 'model',
             insertMode: ['new', 'append_last'].includes(draft.insertMode) ? draft.insertMode : settings.insertMode,
             panelCount: clampInt(draft.panelCount, 1, MAX_PANELS, settings.panelCount),
+            comicResolution: draft.comicResolution || '',
             layout: draft.layout || settings.layout,
             stylePreset: draft.stylePreset || settings.stylePreset,
             scene: String(draft.scene || ''),

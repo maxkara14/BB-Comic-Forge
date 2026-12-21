@@ -307,3 +307,14 @@ test('chat illustrations override the host height cap for original and sanitized
         assert.match(rule, /\bheight:\s*auto\s*!important/);
     }
 });
+
+test('resolution round trips from the illustration preset to the draft and final request', async () => {
+    const load = await harness();
+    const { artRecipe } = await load('presets/illustration.js');
+    const { illustrationDraft, createIllustrationPlan } = await load('draft/illustration.js');
+    const { buildImageRequestOptions } = await load('providers/image-options.js');
+    const draft = illustrationDraft(settings, artRecipe({ aspectRatio: '3:4', artResolution: 'custom', artPixels: '1536x2048' }));
+    const plan = createIllustrationPlan(draft, { settings, resolveStylePreset: () => ({ prompt: 'ink' }) });
+    assert.equal(buildImageRequestOptions(settings, plan).size, '1536x2048');
+    assert.equal(illustrationDraft(settings, { aspectRatio: '3:4' }).artResolution, '');
+});

@@ -8,7 +8,8 @@ import { getWardrobeActiveEntries } from '../wardrobe/selectors.js';
 import { option } from './html.js';
 import { makeId } from '../core/id.js';
 import { artPresets, artRecipe } from '../presets/illustration.js';
-import { illustrationPixels } from '../providers/image-options.js';
+import { compositionControls } from './art-size.js';
+import { checkArtSize } from '../providers/image-options.js';
 import { setDisclosureExpanded } from './disclosure.js';
 import { renderTagEditor } from '../presets/tag-styles.js';
 
@@ -59,17 +60,14 @@ export function renderIllustrationForm(settings = {}) {
                 </div>
                 <button class="menu_button bbcf-draft-clear-undo" type="button" id="bbcf-art-undo" hidden><i class="fa-solid fa-rotate-left"></i>Вернуть черновик</button>
             </div>
-            <details class="bbcf-advanced bbcf-framing">
-                <summary><i class="fa-solid fa-crop-simple"></i> Композиция <small data-composition></small></summary>
-                <div class="bbcf-art-options">
-                    <div class="bbcf-field"><label for="bbcf-art-framing">Композиция</label><select class="text_pole" id="bbcf-art-framing" name="framing">
+            ${compositionControls('art', `
+                    <div class="bbcf-field"><label for="bbcf-art-framing">Кадрирование</label><select class="text_pole" id="bbcf-art-framing" name="framing">
                         <option value="">По сцене</option><option value="upper body">По пояс</option><option value="close-up">Крупный план</option><option value="full body">В полный рост</option><option value="wide shot">Общий план</option>
                     </select></div>
-                    <div class="bbcf-field"><label for="bbcf-art-ratio">Размер и пропорции</label><select class="text_pole" id="bbcf-art-ratio" name="aspectRatio" required></select></div>
-                    <div class="bbcf-art-mini" aria-hidden="true"><span></span></div>
-                </div>
-                <small class="bbcf-hint" id="bbcf-art-size"></small>
-            </details>
+                    <select id="bbcf-art-ratio" aria-label="Пропорции" name="aspectRatio" hidden></select>
+            `)}
+            <input type="hidden" name="artResolution"><input type="hidden" name="artPixels">
+            <small class="bbcf-hint" id="bbcf-art-size"></small>
             ${groupEditor(true)}
             <div class="bbcf-art-sections">
             <details class="bbcf-advanced" id="bbcf-art-dialogue">
@@ -85,10 +83,11 @@ export function renderIllustrationForm(settings = {}) {
                 </div>
             </details>
             <details class="bbcf-advanced">
-                <summary><i class="fa-solid fa-user"></i> Персонажи и гардероб <small id="bbcf-art-cast"></small></summary>
+                <summary><i class="fa-solid fa-user"></i> Персонажи и референсы <small id="bbcf-art-cast"></small></summary>
                 <div class="bbcf-advanced-body">
                     <div class="bbcf-art-row">
                         <span class="bbcf-hint" id="bbcf-art-refs"></span>
+                        <button class="menu_button bbcf-reference-launch" type="button"><i class="fa-solid fa-images"></i> Референсы <span></span></button>
                         <button class="menu_button" id="bbcf-art-wardrobe" type="button"><i class="fa-solid fa-shirt"></i> Гардероб</button>
                     </div>
                     <div class="bbcf-field"><label for="bbcf-art-lock">Описание персонажей</label><textarea class="text_pole" rows="3" name="characterLock" id="bbcf-art-lock"></textarea></div>
@@ -167,11 +166,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         settings = destination(settings);
         const ratios = illustrationRatios(settings);
         const supported = ratios.includes(selected);
-        const options = ratios.map(ratio => {
-            const pixels = illustrationPixels(settings, ratio);
-            return option(ratio, selected, pixels ? pixels + ' · ' + ratio : ratio);
-        });
-        if (!supported) setDisclosureExpanded(fields.aspectRatio.closest?.('.bbcf-framing'), true);
+        const options = ratios.map(ratio => option(ratio, selected, ratio));
         if (!supported) options.unshift('<option value="" selected disabled>Выбери размер</option>');
         fields.aspectRatio.innerHTML = options.join('');
     }
@@ -281,6 +276,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
                 populateSizes(getSettings(), value);
                 continue;
             }
+            if (!field) continue;
             if (field.options && !Array.from(field.options).some(o => o.value === value)) {
                 find('feedback').textContent = 'Профиль не поддерживает один из параметров. Проверь стиль и пропорции.';
                 continue;
@@ -291,7 +287,10 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     }
 
     function savePreset(update) {
-        if (!fields.aspectRatio.value) return fields.aspectRatio.reportValidity();
+        if (!fields.aspectRatio.value) {
+            find('feedback').textContent = 'Выбери пропорции в меню «Макет».';
+            return;
+        }
         if (scope !== getScope()) return;
         const settings = getSettings();
         const existing = settings.illustrationPresets.find(p => p.id === fields.presetId.value);
@@ -317,6 +316,8 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
                 : 'Размер не поддерживается подключением пресета. Измени привязку или выбери другой размер.';
             return;
         }
+        try { checkArtSize(bound, recipe); }
+        catch (error) { feedback.textContent = error.message; return; }
         if (update) Object.assign(existing, recipe);
         else settings.illustrationPresets.push(recipe);
         populatePresets(settings, recipe.id);
@@ -352,13 +353,16 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         const lines = fields.bubbles.value.split('\n').filter(line => line.trim()).length;
         find('lines').textContent = fields.promptFormat.value === 'tags' ? 'Не отправляются' : lines ? 'Строк · ' + lines : fields.dialogue.value === 'ai' ? 'Подберёт AI' : 'Без текста';
         const ratio = form.elements.aspectRatio.value;
-        const pixels = ratio && illustrationPixels(destination(settings), ratio);
+        const profile = destination(settings);
+        let pixels = '';
+        let error = '';
+        try {
+            if (ratio) pixels = checkArtSize(profile, { aspectRatio: ratio, artResolution: fields.artResolution?.value, artPixels: fields.artPixels?.value });
+        } catch (reason) { error = reason.message; }
         find('size').textContent = !ratio ? 'Этот размер недоступен для подключения. Выбери другой размер.'
-            : !pixels ? 'Точный размер в пикселях определяет сервер.' : '';
-        const [width, height] = (ratio || '1:1').split(':').map(Number);
-        const mini = form.querySelector('.bbcf-art-mini span');
-        mini.style.width = 52 * width / Math.max(width, height) + 'px';
-        mini.style.height = 52 * height / Math.max(width, height) + 'px';
+            : error;
+        find('size').hidden = !find('size').textContent;
+        const [width, height] = (pixels || ratio || '1:1').split(/[:×]/).map(Number);
         root.style.setProperty('--bbcf-art-width', Math.min(290, 300 * width / height) + 'px');
         root.style.setProperty('--bbcf-art-ratio', width + ' / ' + height);
         const label = root.querySelector('.bbcf-art-placeholder span');
@@ -367,9 +371,8 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
 
     function refreshReferences() {
         const settings = getSettings();
-        const refs = [...settings.references, ...settings.styleReferences].filter(item => item.enabled && item.path);
         const outfits = settings.wardrobeEnabled ? getWardrobeActiveEntries(settings).length : 0;
-        form.querySelector('#bbcf-art-refs').textContent = `Референсов — ${refs.length}, вещей — ${outfits}`;
+        form.querySelector('#bbcf-art-refs').textContent = `Вещей · ${outfits}`;
     }
 
     function read(includeRevision = revising) {
@@ -405,6 +408,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
 
     function validateSource() {
         if (!fields.aspectRatio.value) throw new Error('Выбери размер иллюстрации для текущего подключения.');
+        checkArtSize(destination(getSettings()), read());
         if (scope !== getScope() || (source && getIllustrationSource(getChat(), source.id, hashText)?.key !== source.key)) {
             throw new Error('Сообщение изменилось. Открой его заново из чата.');
         }

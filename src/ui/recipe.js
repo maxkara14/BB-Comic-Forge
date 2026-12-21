@@ -1,9 +1,10 @@
 import { option } from './html.js';
 import { artPresets, artRecipe } from '../presets/illustration.js';
+import { getLayoutPresetById, getBuiltinSinglePageAspectRatio } from '../presets/resolvers.js';
 import { comicExamples } from '../draft/view.js';
 import { formatLabel, usesTags } from '../draft/formats.js';
 import { selectedReferenceCount } from '../providers/view.js';
-import { previousImageLimit, buildImageRequestOptions } from '../providers/image-options.js';
+import { comicImageSettings, previousImageLimit, buildImageRequestOptions } from '../providers/image-options.js';
 
 export function recipeCard(key, options, controls) {
     const art = key === 'art';
@@ -48,14 +49,19 @@ export function imageSettings(settings, id) {
 }
 
 function sizeLabel(settings, draft) {
+    if (settings.invalidResolution) return 'Проверь размер';
     if (settings.missingImageProfile) return 'Выбери подключение';
     const illustration = draft.generationMode === 'illustration';
-    const aspectRatio = draft.aspectRatio;
+    const aspectRatio = illustration ? draft.aspectRatio : draft.generationMode === 'single'
+        ? getLayoutPresetById(draft.layout, settings)?.singleAspect || getBuiltinSinglePageAspectRatio(draft.layout) : undefined;
+    if (!aspectRatio && settings.openaiImageMode === 'compatible' && settings.sizePolicy === 'forge'
+        && settings.apiType === 'openai-images' && ['1K', '2K', '4K'].includes(settings.openaiSize)) return settings.openaiSize + ' · По макету';
+    if (settings.apiType === 'gemini') return [aspectRatio, draft.artResolution || settings.imageSize].filter(Boolean).join(' · ');
     if (settings.apiType !== 'openai-images') return aspectRatio || 'По макету';
     try {
-        const { size, aspect_ratio } = buildImageRequestOptions(settings, { illustration, aspectRatio });
+        const { size, aspect_ratio, resolution } = buildImageRequestOptions(settings, { ...draft, illustration, aspectRatio });
         if (size) return size.replace('x', '×');
-        return aspect_ratio ? (illustration ? aspect_ratio : 'По макету') : 'Не передаётся';
+        return aspect_ratio ? [illustration ? aspect_ratio : 'По макету', resolution?.toUpperCase()].join(' · ') : 'Не передаётся';
     } catch { return 'Проверь размер'; }
 }
 
@@ -95,7 +101,8 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
         form.recipeSaved = settings => sync(settings, true, true);
         form.imageSettings = settings => {
             sync(settings);
-            return imageSettings(settings, quick.value);
+            const profile = imageSettings(settings, quick.value);
+            return art ? profile : comicImageSettings(profile, form.querySelector('#bbcf-draft-resolution')?.value);
         };
         function route() {
             if (art) root.artEditor.refreshSizes();
@@ -122,7 +129,7 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
         form.refreshRecipe = (settings, draft) => {
             const preset = sync(settings);
             const own = (art ? settings.illustrationPresets : settings.draftPromptPresets).some(p => p.id === picker.value);
-            const fields = art ? Object.keys(artRecipe(draft)) : ['panelCount', 'generationMode', 'layout', 'stylePreset', 'insertMode', 'promptFormat', 'styleTags', 'customPrompt', 'negativePrompt'];
+            const fields = art ? Object.keys(artRecipe(draft)) : ['panelCount', 'generationMode', 'layout', 'comicResolution', 'stylePreset', 'insertMode', 'promptFormat', 'styleTags', 'customPrompt', 'negativePrompt'];
             const dirty = preset && (binding.value !== (preset.imageProfileId || '')
                 || (preset.converterId || settings.converterId) !== draft.converterId
                 || fields.some(k => String(preset[k] ?? '') !== String(draft[k] ?? '')));
@@ -131,7 +138,7 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
             find('revert').hidden = !dirty || (!art && preset?.kind !== 'comic');
             const target = quick.value !== binding.value ? 'Разовый выбор' : binding.value ? 'Привязан профиль' : 'Без привязки';
             find('recipe-info').textContent = [dirty ? 'Есть правки' : own ? 'Сохранён' : preset ? 'Встроенный' : '',
-                art ? form.elements.aspectRatio.selectedOptions[0]?.textContent : draft.panelCount + ' пан.', target].filter(Boolean).join(' · ');
+                art ? draft.aspectRatio : draft.panelCount + ' пан.', target].filter(Boolean).join(' · ');
         };
     }
 
@@ -142,11 +149,8 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
         const form = root.querySelector(root.dataset.kind === 'illustration' ? '#bbcf-illustration-form' : '#bbcf-draft-form');
         form.refreshRecipe(settings, draft);
         const image = form.imageSettings(settings);
+        form.refreshComposition?.(settings, draft, imageSettings(settings, form.querySelector('[data-destination]').value));
         const info = root.querySelector('[data-request-info]');
-        if (draft.generationMode === 'illustration') {
-            form.querySelector('[data-composition]').textContent = [form.elements.framing.selectedOptions[0]?.textContent,
-                form.elements.aspectRatio.selectedOptions[0]?.textContent].join(' · ');
-        }
         const placeholder = root.querySelector('[data-page-plan]');
         if (placeholder && draft.generationMode !== 'illustration') {
             placeholder.dataset.layout = draft.layout;
@@ -157,6 +161,8 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
         const model = image.missingImageProfile ? 'Профиль недоступен'
             : (image.apiType === 'naistera' ? image.naisteraModel : image.model) || 'Не выбрана';
         const refs = selectedReferenceCount(image);
+        const badge = form.querySelector('.bbcf-reference-launch span');
+        if (badge) badge.textContent = [...settings.references, ...settings.styleReferences].filter(item => item.enabled && item.path).length;
         const previous = previousImageLimit(image);
         const count = draft.generationMode === 'panels' ? draft.panelCount : 1;
         const tags = usesTags(draft.promptFormat);

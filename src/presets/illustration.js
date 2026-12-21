@@ -4,7 +4,8 @@ import { DEFAULT_INK_INSTRUCTION, illustrationInstruction, illustrationRatios } 
 // Only reusable drawing instructions belong in the global library, never the chat or dialogue.
 export function artRecipe(draft) {
     const { promptFormat, draftPrompt, stylePreset, styleTags, framing, aspectRatio, negativePrompt } = draft;
-    return { promptFormat, draftPrompt, stylePreset, styleTags, framing, aspectRatio, negativePrompt };
+    return { promptFormat, draftPrompt, stylePreset, styleTags, framing, aspectRatio, negativePrompt,
+        artResolution: draft.artResolution || '', artPixels: draft.artPixels || '' };
 }
 
 export function artPresets(settings) {

@@ -441,3 +441,16 @@ test('manual draft generation uses the selected comic prompt while auto keeps th
     await h.ai.fillDraftFromAi(h.root, { throwErrors: true, autoDefaults });
     assert.deepEqual(h.prompts, ['For chat 2', 'General']);
 });
+
+test('manual comic resolution stays with the chat and older drafts inherit connection defaults', async () => {
+    const { root, draftState, settings, input, switchChat } = await harness();
+    input('draft-resolution').value = '2K';
+    draftState.saveDraftFromModal(root);
+    switchChat();
+    settings.savedDraft = { scene: 'Legacy' };
+    draftState.applySavedDraftToModal(root, draftState.getSavedDraft());
+    assert.equal(input('draft-resolution').value, '');
+    settings.savedDraft = structuredClone(settings.savedDraftProfiles['chat-a']);
+    draftState.applySavedDraftToModal(root, draftState.getSavedDraft());
+    assert.equal(input('draft-resolution').value, '2K');
+});

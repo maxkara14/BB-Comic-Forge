@@ -222,8 +222,8 @@ export function buildReferenceSettingsHtml(settings) {
                 <input class="text_pole bbcf-ref-name" type="text" aria-label="${escapeHtml(ref.label)} — название" value="${escapeHtml(ref.name)}" placeholder="${ref.kind === 'style' ? 'Название примера' : 'Имя для промпта'}">
                 <textarea class="text_pole bbcf-ref-description" aria-label="${escapeHtml(ref.label)} — описание" rows="2" placeholder="${ref.kind === 'style' ? 'Что перенести: линии, палитру, тени…' : 'Краткое описание внешности, если рефы недоступны'}">${escapeHtml(ref.description)}</textarea>
                 <div class="bbcf-ref-actions">
-                    <button class="menu_button bbcf-ref-upload" type="button"><i class="fa-solid fa-upload"></i><span>Загрузить</span></button>
-                    <button class="menu_button bbcf-ref-paste" type="button" title="Вставить изображение из буфера"><i class="fa-solid fa-paste"></i><span>Вставить</span></button>
+                    <button class="menu_button bbcf-ref-upload" type="button" aria-label="Загрузить изображение"><i class="fa-solid fa-upload"></i><span>Загрузить</span></button>
+                    <button class="menu_button bbcf-ref-paste" aria-label="Вставить изображение" type="button" title="Вставить изображение из буфера"><i class="fa-solid fa-paste"></i><span>Вставить</span></button>
                     <button class="menu_button bbcf-ref-clear" type="button" title="Убрать изображение" aria-label="Убрать изображение — ${escapeHtml(ref.label)}" ${ref.path ? '' : 'disabled'}><i class="fa-solid fa-trash-can"></i></button>
                     <input class="bbcf-ref-file" type="file" accept="image/*" hidden>
                 </div>

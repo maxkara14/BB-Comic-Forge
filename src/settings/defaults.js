@@ -127,6 +127,7 @@ export const DEFAULT_SETTINGS = {
     activeImageConnectionProfileId: '',
     sizePolicy: 'forge',
     openaiSize: '1024x1024',
+    compatiblePixels: '',
     openaiQuality: 'standard',
     openaiImageMode: 'compatible',
     imageAspectRatio: 'auto',

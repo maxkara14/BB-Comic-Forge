@@ -1,3 +1,4 @@
+import { compositionControls } from './art-size.js';
 import { recipeCard } from './recipe.js';
 import { formatPicker, groupEditor } from './converter.js';
 import { MAX_PANELS } from '../core/constants.js';
@@ -108,22 +109,15 @@ export function renderForgeHtml(settings, savedDraft) {
                         <p id="bbcf-draft-action-status" class="bbcf-hint bbcf-draft-action-status" role="status"></p>
                         <button class="menu_button bbcf-draft-clear-undo" type="button" id="bbcf-draft-clear-undo" hidden><i class="fa-solid fa-rotate-left"></i><span>Вернуть черновик</span></button>
                     </div>
-                    <details class="bbcf-advanced bbcf-framing">
-                        <summary><i class="fa-solid fa-crop-simple"></i> Макет и панели <small id="bbcf-forge-page-summary"></small></summary>
-                        <div class="bbcf-art-options">
-                            <div class="bbcf-field">
-                                <label for="bbcf-draft-layout">Макет</label>
-                                <select id="bbcf-draft-layout" class="text_pole">
-                                    ${buildLayoutOptionsHtml(settings, savedDraft.layout)}
-                                </select>
-                            </div>
-                            <div class="bbcf-field">
-                                <label for="bbcf-draft-count">Панелей</label>
-                                <input id="bbcf-draft-count" class="text_pole" type="number" min="1" max="${MAX_PANELS}" value="${savedDraft.panelCount}">
-                            </div>
-                            <div class="bbcf-art-mini"><div class="bbcf-layout-mini" aria-hidden="true"></div></div>
-                        </div>
-                    </details>
+                    <input type="hidden" id="bbcf-draft-resolution" value="${escapeHtml(savedDraft.comicResolution || '')}">
+                    ${compositionControls('draft', `
+                        <select id="bbcf-draft-layout" class="bbcf-hidden" hidden aria-label="Макет">
+                            ${buildLayoutOptionsHtml(settings, savedDraft.layout)}
+                        </select>
+                        <label class="bbcf-art-row">Панелей
+                            <input id="bbcf-draft-count" class="text_pole" type="number" min="1" max="${MAX_PANELS}" value="${savedDraft.panelCount}">
+                        </label>`)}
+                    <small id="bbcf-forge-page-summary" class="bbcf-hint"></small>
                     ${groupEditor(false)}
                     <div class="bbcf-art-sections">
                         <details class="bbcf-advanced" id="bbcf-comic-panels">
@@ -153,10 +147,11 @@ export function renderForgeHtml(settings, savedDraft) {
                             </div>
                         </details>
                         <details class="bbcf-advanced">
-                            <summary><i class="fa-solid fa-user"></i> Персонажи и гардероб <small id="bbcf-forge-character-summary"></small></summary>
+                            <summary><i class="fa-solid fa-user"></i> Персонажи и референсы <small id="bbcf-forge-character-summary"></small></summary>
                             <div class="bbcf-advanced-body">
                                 <div class="bbcf-art-row">
                                     <span id="bbcf-comic-refs" class="bbcf-hint"></span>
+                                    <button class="menu_button bbcf-reference-launch" type="button"><i class="fa-solid fa-images"></i> Референсы <span></span></button>
                                     <button class="menu_button" id="bbcf-comic-wardrobe" type="button"><i class="fa-solid fa-shirt"></i> Гардероб</button>
                                 </div>
                                 <div class="bbcf-field">

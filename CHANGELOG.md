@@ -8,6 +8,9 @@
 
 #### Кузница и подключения
 
+- Меню «Макет» и «Разрешение» открываются поверх обоих редакторов. Разрешение сохраняется в черновиках и локальных пресетах. Отдельные параметры можно сбросить кнопкой ↶.
+- В совместимом OpenAI Images добавлены 1K, 2K, 4K и ручной размер. Для Gemini / Nano Banana 3 доступно 8K.
+- Окно «Референсы» позволяет менять персонажей и примеры рисовки прямо в Кузнице. Правки применяются по кнопке «Готово».
 - Главная панель показывает, с чего начать и какие подключения настроены. Профили изображений и черновика собраны в разделе «Подключения», инструкции черновика вынесены отдельно. В каталоге стилей и макетов появились поиск и миниатюры макетов.
 - В обоих режимах доступны готовые пресеты, разовый выбор подключения и привязка профиля к своему пресету. При сохранении копии иллюстрации Кузница проверяет размер для привязанного профиля и сохраняет разовый выбор для текущей работы.
 - Для совместимого OpenAI Images можно передать размер из Кузницы, отправить `size=auto` или исключить поле `size` из запроса.
@@ -128,6 +131,9 @@
 
 #### Forge and connections
 
+- Layout and resolution menus open over both editors. Drafts and local presets retain resolution choices. Use ↶ to reset individual fields.
+- OpenAI-compatible Images adds 1K, 2K, 4K and custom dimensions. Gemini / Nano Banana 3 adds 8K.
+- Edit character and rendering references directly in the Forge. Apply changes with **Готово**.
 - The dashboard shows setup steps and connection status. Image and draft profiles share the Connections section, with draft instructions in a separate section. The style and layout catalog adds search and layout thumbnails.
 - Both modes offer built-in presets, one-time connection overrides and optional image profile bindings. Saving an illustration copy checks size compatibility with the linked profile and keeps the current job’s override.
 - OpenAI-compatible Images can use the Forge size, send `size=auto` or omit the `size` field entirely.

@@ -67,6 +67,7 @@ export function normalizeDraftPromptPresets(rawPresets) {
             generationMode: ['panels', 'single'].includes(preset.generationMode) ? preset.generationMode : DEFAULT_SETTINGS.generationMode,
             insertMode: ['new', 'append_last'].includes(preset.insertMode) ? preset.insertMode : DEFAULT_SETTINGS.insertMode,
             panelCount: clampInt(preset.panelCount, 1, MAX_PANELS, DEFAULT_SETTINGS.panelCount),
+            comicResolution: String(preset.comicResolution || ''),
             layout: String(preset.layout || DEFAULT_SETTINGS.layout),
             stylePreset: String(preset.stylePreset || DEFAULT_SETTINGS.stylePreset),
             promptFormat: normalizeFormat(preset.promptFormat),

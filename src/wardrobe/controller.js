@@ -17,6 +17,7 @@ import {
 } from '../providers/request.js';
 import { parseImageDataUrl } from '../providers/responses.js';
 import { escapeHtml } from '../ui/html.js';
+import { openReferenceEditor } from './reference-editor.js';
 import { activateDialog } from '../ui/dialog-focus.js';
 import {
     REFERENCE_SLOTS,
@@ -56,6 +57,26 @@ export function createWardrobeController(dependencies) {
         saveSettingsImmediately,
         state,
     } = dependencies;
+
+    function openReferences(event) {
+        if (state.referenceModal?.isConnected) return;
+        const settings = getSettings();
+        state.referenceModal = openReferenceEditor({
+            trigger: event.currentTarget, settings, signal: state.chatController.signal,
+            getReferenceProfileKey, saveReferenceImageToFile, syncReferenceCard, notifyError,
+            onClose: () => { state.referenceModal = null; },
+            apply(changes) {
+                for (const [id, patch] of changes) {
+                    if ('path' in patch) uploads.delete(id);
+                    updateReference(id, patch, { batch: true });
+                }
+                saveSettings();
+                refreshSettingsDashboard();
+                state.modal?.artEditor?.refreshReferences();
+                onWardrobeClose();
+            },
+        });
+    }
 
     function openWardrobeModal(event) {
         if (state.wardrobeModal?.isConnected) return;
@@ -541,7 +562,7 @@ export function createWardrobeController(dependencies) {
         if (!ref) return null;
         Object.assign(ref, patch);
         if (!style) settings.referenceProfiles[getReferenceProfileKey()] = structuredClone(settings.references);
-        if (style) document.querySelectorAll(`[data-bbcf-ref="${id}"]`).forEach(card => {
+        if (style || options.batch) document.querySelectorAll(`[data-bbcf-ref="${id}"]`).forEach(card => {
             syncReferenceCard(card, ref);
             const enabled = card.querySelector('.bbcf-ref-enabled');
             if (enabled) enabled.checked = ref.enabled;
@@ -550,6 +571,7 @@ export function createWardrobeController(dependencies) {
                 if (input && input.value !== ref[field]) input.value = ref[field];
             }
         });
+        if (options.batch) return ref;
         if (options.immediate) void saveSettingsImmediately();
         else saveSettings();
         return ref;
@@ -753,6 +775,7 @@ export function createWardrobeController(dependencies) {
 
     return {
         bindReferenceSettings,
+        openReferences,
         bindWardrobeRecoveryButtons,
         openWardrobeModal,
         refreshSettingsUi,

@@ -1,6 +1,6 @@
 import { MODULE_NAME, VALID_ASPECT_RATIOS } from '../core/constants.js';
 import { getStylePresetById } from '../presets/resolvers.js';
-import { CLASSIC_SIZES, COMPATIBLE_SIZES, getImageParameterMode, GROK_ASPECT_RATIOS } from '../providers/image-options.js';
+import { checkArtSize, pixelRatio, CLASSIC_SIZES, COMPATIBLE_SIZES, getImageParameterMode, GROK_ASPECT_RATIOS } from '../providers/image-options.js';
 import { DEFAULT_ART_INSTRUCTION, DEFAULT_NEGATIVE_PROMPT } from '../settings/defaults.js';
 import { buildModelDialogue } from '../comic/planner.js';
 import { parseBubbles } from '../comic/syntax.js';
@@ -72,7 +72,7 @@ export function illustrationDraft(settings, saved, source, sourceMode = source ?
         tagBundle: same ? saved?.tagBundle : undefined,
         draftPrompt: illustrationInstruction(saved?.draftPrompt, illustrationInstruction(settings.illustrationPrompt)),
         framing: saved?.framing || '',
-        styleTags: saved?.styleTags ?? '',
+        styleTags: saved?.styleTags ?? settings.styleTags ?? '',
         sceneTags: same ? saved?.sceneTags || '' : '',
         bubbles: same ? saved?.bubbles || '' : '',
         dialogue: same && saved?.dialogue === 'ai' ? 'ai' : 'manual',
@@ -82,8 +82,10 @@ export function illustrationDraft(settings, saved, source, sourceMode = source ?
         scene: same ? saved.scene || '' : '',
         instruction: same ? saved.instruction || '' : '',
         characterLock: same ? saved.characterLock ?? settings.characterLock : settings.characterLock,
-        stylePreset: getStylePresetById(saved?.stylePreset, settings)?.id || 'cinematic',
+        stylePreset: getStylePresetById(saved?.stylePreset ?? settings.stylePreset, settings)?.id || 'cinematic',
         aspectRatio,
+        artResolution: String(saved?.artResolution || ''),
+        artPixels: String(saved?.artPixels || ''),
         negativePrompt: saved?.negativePrompt ?? settings.negativePrompt ?? DEFAULT_NEGATIVE_PROMPT,
         insertMode: saved?.insertMode || settings.insertMode,
     };
@@ -103,7 +105,7 @@ export function buildIllustrationDraftPrompt(draft, source, { recentChat, userPe
         current_scene: draft.scene,
         user_direction: draft.instruction,
         framing: draft.framing || 'Choose a framing that fits the moment.',
-        aspect_ratio: draft.aspectRatio,
+        aspect_ratio: draft.artResolution === 'custom' ? pixelRatio(draft.artPixels) : draft.aspectRatio,
         panel_count: '1',
         format_rules: 'Use prose for the shot description.',
         dialogue_rules: draft.dialogue === 'ai' ? [
@@ -122,6 +124,8 @@ export function buildIllustrationDraftPrompt(draft, source, { recentChat, userPe
 
 export function createIllustrationPlan(draft, context) {
     const { settings, referenceLock, wardrobeLock, recentContext, resolveStylePreset } = context;
+    checkArtSize(settings, draft);
+    const ratio = draft.artResolution === 'custom' ? pixelRatio(draft.artPixels) : draft.aspectRatio;
     const tagged = usesTags(draft.promptFormat);
     const strictTags = draft.promptFormat === 'tags';
     const dialogue = buildModelDialogue([...parseBubbles(draft.bubbles).values()].flat());
@@ -131,11 +135,13 @@ export function createIllustrationPlan(draft, context) {
         number: 1,
         title: draft.title,
         aspectRatio: draft.aspectRatio,
-        imageSize: settings.imageSize,
+        artResolution: draft.artResolution,
+        artPixels: draft.artPixels,
+        imageSize: draft.artResolution && draft.artResolution !== 'custom' ? draft.artResolution : settings.imageSize,
         stylePrompt: tagged ? '' : resolveStylePreset(draft.stylePreset)?.prompt || '',
         strictTags,
-        prompt: strictTags ? joinTags(draft.tagBundle?.frames ? '' : draft.styleTags, draft.sceneTags, draft.framing, framingTags(draft.aspectRatio)) : [
-            tagged ? joinTags(draft.tagBundle?.frames ? '' : draft.styleTags, draft.sceneTags, draft.framing, framingTags(draft.aspectRatio), dialogue && 'speech bubble')
+        prompt: strictTags ? joinTags(draft.tagBundle?.frames ? '' : draft.styleTags, draft.sceneTags, draft.framing, framingTags(ratio)) : [
+            tagged ? joinTags(draft.tagBundle?.frames ? '' : draft.styleTags, draft.sceneTags, draft.framing, framingTags(ratio), dialogue && 'speech bubble')
                 : ['Create a single uninterrupted full-bleed illustration of one moment. No frames, gutters or split views.',
                     !dialogue && 'No lettering, captions or speech balloons.', draft.scene, draft.framing].filter(Boolean).join('\n'),
             tagged && draft.scene,

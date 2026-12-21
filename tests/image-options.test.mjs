@@ -307,3 +307,68 @@ test('local image profile is scoped to the job and never overrides draft setting
     assert.equal(imageSettings(settings, 'missing').apiKey, '');
     assert.equal(imageSettings(settings, 'missing').missingImageProfile, true);
 });
+
+test('illustration tiers, exact dimensions and legacy sizes agree in JSON and multipart requests', async () => {
+    const { checkArtSize } = await load('../src/providers/image-options.js');
+    for (const [artResolution, artPixels, expected] of [
+        ['', '', '768x1024'], ['2K', '', '1536x2048'], ['4K', '', '2880x3840'], ['custom', '1920x1080', '1920x1080'],
+    ]) {
+        const draft = { illustration: true, aspectRatio: '3:4', artResolution, artPixels };
+        assert.equal(checkArtSize(base, draft), expected.replace('x', '×'));
+        const { calls, generate } = await generator(base);
+        await generate([], undefined, draft);
+        await generate([reference], undefined, draft);
+        assert.equal(JSON.parse(calls[0].body).size, expected);
+        assert.equal(calls[1].body.get('size'), expected);
+        if (artPixels) assert.match(calls[1].body.get('prompt'), /16:9/);
+    }
+});
+
+test('comic overrides leave the connection untouched and scale each panel independently', async () => {
+    const { comicImageSettings, buildImageRequestOptions } = await load('../src/providers/image-options.js');
+    const settings = Object.freeze({ ...base, openaiImageMode: 'compatible' });
+    const job = comicImageSettings(settings, '2K');
+    assert.equal(buildImageRequestOptions(job, panel).size, '2048x1152');
+    assert.equal(buildImageRequestOptions(job, { aspectRatio: '3:4' }).size, '1536x2048');
+    assert.equal(buildImageRequestOptions(comicImageSettings(settings, '832x1216'), panel).size, '832x1216');
+    assert.equal(comicImageSettings(settings, ''), settings);
+    assert.equal(buildImageRequestOptions(settings, panel).size, '1024x1024');
+    const { normalizeImageConnectionProfiles } = await load('../src/providers/profiles.js');
+    const [saved] = normalizeImageConnectionProfiles([{ ...settings, id: 'a', label: 'a', openaiSize: 'custom', compatiblePixels: '1440x1920' }]);
+    assert.equal(buildImageRequestOptions(saved, panel).size, '1440x1920');
+});
+
+test('unsupported tiers and malformed custom dimensions fail before an image request', async () => {
+    const { checkArtSize, comicImageSettings, buildImageRequestOptions } = await load('../src/providers/image-options.js');
+    const draft = { aspectRatio: '3:4', artResolution: '4K' };
+    for (const change of [{ sizePolicy: 'omit' }, { sizePolicy: 'auto' }, { openaiImageMode: 'grok' }, { openaiImageMode: 'gpt-image' }]) {
+        assert.throws(() => checkArtSize({ ...base, ...change }, draft), /Разрешение/);
+        assert.equal(comicImageSettings({ ...base, ...change }, '4K').invalidResolution, true);
+    }
+    const modern = { ...base, openaiImageMode: 'gpt-image-2' };
+    assert.throws(() => checkArtSize(modern, { ...draft, artResolution: 'custom', artPixels: '421x511' }), /GPT Image/);
+    assert.throws(() => checkArtSize(base, { ...draft, artResolution: 'custom', artPixels: '0x123' }), /ширину/);
+    const size = checkArtSize(modern, draft).split('×').map(Number);
+    assert.ok(size[0] * size[1] <= 8294400);
+    assert.equal(buildImageRequestOptions({ ...base, openaiImageMode: 'grok' },
+        { ...draft, illustration: true, artResolution: '1K' }).resolution, '1k');
+});
+
+test('8K survives Gemini profile normalization and reaches imageConfig only on supported routes', async () => {
+    const { normalizeImageConnectionProfiles } = await load('../src/providers/profiles.js');
+    const { checkArtSize } = await load('../src/providers/image-options.js');
+    const [profile] = normalizeImageConnectionProfiles([{ ...base, id: 'banana', label: 'Banana', apiType: 'gemini', imageSize: '8K' }]);
+    assert.equal(profile.imageSize, '8K');
+    const { createImageProviderGenerator } = await load('../src/providers/image-generation.js');
+    let body;
+    const generate = createImageProviderGenerator({
+        getSettings: () => profile, buildFullPrompt: () => 'scene',
+        fetchJson: async (_, init) => {
+            body = JSON.parse(init.body);
+            return { candidates: [{ content: { parts: [{ inlineData: { data: 'aGVsbG8=' } }] } }] };
+        },
+    });
+    await generate('gemini', { illustration: true, aspectRatio: '3:4', imageSize: '8K' }, []);
+    assert.deepEqual(body.generationConfig.imageConfig, { aspectRatio: '3:4', imageSize: '8K' });
+    assert.throws(() => checkArtSize(base, { artResolution: '8K' }), /Разрешение/);
+});

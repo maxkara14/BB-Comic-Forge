@@ -26,9 +26,61 @@ export function fixedComicRatio(settings) {
     return Object.keys(NAI_SIZES).find(ratio => NAI_SIZES[ratio] === settings.openaiSize);
 }
 
-export function illustrationPixels(settings, aspectRatio) {
+export function artResolutions(settings) {
+    if (settings.apiType === 'gemini') return ['1K', '2K', '4K', '8K'];
+    if (settings.apiType !== 'openai-images') return [];
+    const mode = getImageParameterMode(settings);
+    if (mode === 'grok') return ['1K', '2K'];
+    if (mode === 'gpt-image' || (mode === 'compatible' && ['auto', 'omit'].includes(settings.sizePolicy))) return [];
+    return ['1K', '2K', '4K', 'custom'];
+}
+
+// Resolve only for the current comic job. Never write overrides into a saved profile.
+export function comicImageSettings(settings, choice) {
+    if (!choice) return settings;
+    const custom = /^\d+x\d+$/.test(choice);
+    const mode = getImageParameterMode(settings);
+    if (!artResolutions(settings).includes(custom ? 'custom' : choice) || choice === 'custom') {
+        return { ...settings, invalidResolution: true };
+    }
+    if (settings.apiType === 'openai-images' && mode === 'compatible') {
+        return { ...settings, openaiSize: custom ? 'custom' : choice, compatiblePixels: custom ? choice : '' };
+    }
+    return custom ? { ...settings, openaiCustomSize: choice }
+        : { ...settings, imageSize: choice, openaiCustomSize: '' };
+}
+
+function exactSize(value) {
+    const size = String(value || '').trim().toLowerCase().replace('×', 'x');
+    if (!/^[1-9]\d{0,4}x[1-9]\d{0,4}$/.test(size)) throw new Error('Введи ширину и высоту в пикселях, например 1536x2048.');
+    return size;
+}
+
+export function pixelRatio(size) {
+    const [width, height] = exactSize(size).split('x').map(Number);
+    let a = width, b = height;
+    while (b) [a, b] = [b, a % b];
+    return (width / a) + ':' + (height / a);
+}
+
+function scaledSize(ratio, tier) {
+    const [w, h] = ratio.split(':').map(Number);
+    const edge = { '1K': 1024, '2K': 2048, '4K': 3840 }[tier];
+    if (!w || !h || !edge) throw new Error('Проверь пропорции и разрешение.');
+    const side = n => Math.round(edge * n / Math.max(w, h) / 16) * 16;
+    return side(w) + 'x' + side(h);
+}
+
+export function checkArtSize(settings, draft) {
+    if (draft.artResolution && !artResolutions(settings).includes(draft.artResolution)) {
+        throw new Error('Разрешение недоступно для этого подключения. Выбери другое.');
+    }
+    return illustrationPixels(settings, draft.aspectRatio, draft);
+}
+
+export function illustrationPixels(settings, aspectRatio, draft = {}) {
     if (settings.apiType !== 'openai-images' || getImageParameterMode(settings) === 'grok') return '';
-    const { size } = buildImageRequestOptions(settings, { illustration: true, aspectRatio });
+    const { size } = buildImageRequestOptions(settings, { ...draft, illustration: true, aspectRatio });
     return size && size !== 'auto' ? size.replace('x', '×') : '';
 }
 
@@ -41,6 +93,7 @@ export function getImageQualityOptions(settings) {
 
 export function normalizeImageParameterSettings(settings) {
     settings.openaiImageMode = getImageParameterMode(settings);
+    if (settings.apiType !== 'gemini' && settings.imageSize === '8K') settings.imageSize = '1K';
     if (!['auto', 'omit'].includes(settings.sizePolicy)) settings.sizePolicy = 'forge';
     if (!IMAGE_ASPECT_RATIOS.includes(settings.imageAspectRatio) && settings.imageAspectRatio !== 'auto') settings.imageAspectRatio = 'auto';
     if (settings.openaiImageMode === 'grok' && !GROK_ASPECT_RATIOS.includes(settings.imageAspectRatio)) settings.imageAspectRatio = 'auto';
@@ -53,24 +106,35 @@ export function normalizeImageParameterSettings(settings) {
 
 export function buildImageRequestOptions(settings, panel = {}) {
     const mode = getImageParameterMode(settings);
+    if (settings.invalidResolution) throw new Error('Проверь разрешение для выбранного подключения.');
     const quality = settings.openaiQuality || (mode === 'compatible' ? 'standard' : 'auto');
     if (!getImageQualityOptions(settings).includes(quality)) throw new Error(`Качество ${quality} не поддерживается режимом ${mode}. Проверьте настройки подключения.`);
+    if (panel.illustration && panel.artResolution && !artResolutions(settings).includes(panel.artResolution)) {
+        throw new Error('Разрешение недоступно для этого подключения. Выбери другое.');
+    }
     if (mode === 'compatible' || mode === 'gpt-image') {
         if (mode === 'compatible' && settings.sizePolicy === 'omit') return { quality, response_format: 'b64_json' };
         if (mode === 'compatible' && settings.sizePolicy === 'auto') return { size: 'auto', quality, response_format: 'b64_json' };
         const sizes = mode === 'compatible' ? COMPATIBLE_SIZES : CLASSIC_SIZES;
         if (panel.illustration && !Object.hasOwn(sizes, panel.aspectRatio)) throw new Error('Профиль не поддерживает выбранные пропорции иллюстрации.');
-        const size = (panel.illustration && sizes[panel.aspectRatio]) || settings.openaiSize || '1024x1024';
+        const selection = panel.illustration ? panel.artResolution : settings.openaiSize;
+        let size = (panel.illustration && sizes[panel.aspectRatio]) || settings.openaiSize || '1024x1024';
+        if (mode === 'compatible') {
+            if (selection === 'custom') size = exactSize(panel.illustration ? panel.artPixels : settings.compatiblePixels);
+            else if (['1K', '2K', '4K'].includes(selection)) size = scaledSize(panel.aspectRatio || '1:1', selection);
+        }
         return mode === 'compatible' ? { size, quality, response_format: 'b64_json' } : { size, quality };
     }
     const aspectRatio = !panel.illustration && settings.imageAspectRatio && settings.imageAspectRatio !== 'auto' ? settings.imageAspectRatio : (panel.aspectRatio || '1:1');
-    const resolution = settings.imageSize || '1K';
+    const resolution = (panel.illustration && panel.artResolution) || settings.imageSize || '1K';
     if (mode === 'grok') {
         if (!['1K', '2K'].includes(resolution)) throw new Error('Grok поддерживает только разрешения 1K и 2K.');
         if (!GROK_ASPECT_RATIOS.includes(aspectRatio) && aspectRatio !== 'auto') throw new Error(`Grok не поддерживает пропорции ${aspectRatio}. Выберите пропорции в настройках подключения.`);
         return { resolution: resolution.toLowerCase(), aspect_ratio: aspectRatio, quality, response_format: 'b64_json' };
     }
-    let size = panel.illustration ? '' : String(settings.openaiCustomSize || '').trim();
+    let size = panel.illustration
+        ? (panel.artResolution === 'custom' ? exactSize(panel.artPixels) : '')
+        : String(settings.openaiCustomSize || '').trim();
     if (!size) {
         const edge = { '1K': 1024, '2K': 2048, '4K': 3840 }[resolution];
         const [widthRatio, heightRatio] = String(aspectRatio === 'auto' ? '1:1' : aspectRatio).split(':').map(Number);

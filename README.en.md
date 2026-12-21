@@ -96,9 +96,15 @@ Pick a preset, framing and aspect ratio. Use **Черновик из чата** 
 
 An illustration preset saves the draft instruction, format, style, framing, ratio and negative prompt. Scene text, cast and dialogue stay in the draft. The illustration default instruction is separate from the comic prompt. Additional ratios such as 3:4 require compatible endpoints to accept the requested dimensions. Classic GPT Image retains 1:1, 2:3 and 3:2.
 
-If your connection does not support the illustration preset’s size, **Размер и пропорции** will show **Выбери размер**. Select a supported size or switch connections and reapply the preset before generating.
+### Layout and resolution
 
-Both editors ask AI for English scene and character descriptions and Russian dialogue by default. Review appearance details under **Персонажи и гардероб**. Click **Скорректировать** for illustrations or **Скорректировать черновик** for comics to open the revision field. Only **Применить правки** sends those instructions.
+Use **Макет** for illustration proportions or a comic layout. The panel count is independent. **Разрешение** applies to one illustration, a whole page or each panel depending on the mode. Changes stay in the draft. Save a preset to reuse them. The **↶** arrow restores one value from the preset or defaults and keeps other edits.
+
+- OpenAI-compatible Images with **Из Кузницы** supports standard dimensions, 1K, 2K, 4K and **Своё…**. For example, 3:4 at 2K requests 1536×2048. The chain button links width and height in custom mode. The server must accept the requested dimensions.
+- Gemini / Nano Banana can request up to 8K on supported models such as Nano Banana 3. Grok offers 1K and 2K. GPT Image 2/2.5 enforces pixel limits.
+- If the preset is incompatible, choose another resolution or connection. **По умолчанию** uses standard dimensions for the selected ratio or the connection default.
+
+Both editors ask AI for English scene and character descriptions and Russian dialogue by default. Review appearance details under **Персонажи и референсы**. Click **Скорректировать** for illustrations or **Скорректировать черновик** for comics to open the revision field. Only **Применить правки** sends those instructions.
 
 Edit the illustration template under **Настройки черновика → Иллюстрация · инструкция** or **Настроить → Инструкция черновика** in the Forge. Macros determine which values Comic Forge includes in the draft request. Omitted fields stay out. For compatibility, a short instruction without macros supplements the default template with its full context.
 
@@ -165,7 +171,7 @@ OpenAI Images uses `images/generations` without references and `images/edits` wh
 
 For OpenAI Images, under **Image parameters → Model parameters** (labelled “Параметры модели”), select the API format and save it in the connection profile:
 
-- **OpenAI-compatible** supports three size policies (see below). If your NAI proxy requires exact dimensions, choose **Из Кузницы**, then select **832×1216 · 13:19** under **Размер и пропорции** in the illustration editor. For comics, choose **832×1216 · NAI** under **Размер комикса, пикс.** in connection settings. This applies to each separately generated panel or the whole page for a single request. A landscape option of 1216×832 is also available. The proxy must support the requested size.
+- **OpenAI-compatible** supports three size policies (see below). If your NAI proxy requires exact dimensions, choose **Из Кузницы**, then select **13:19** under **Макет** and **По умолчанию** under **Разрешение** for 832×1216. For comics, choose **832×1216 · NAI** under **Размер комикса, пикс.** in connection settings. This applies to each separately generated panel or the whole page for a single request. A landscape option of 1216×832 is also available. The proxy must support the requested size.
 - **GPT Image 1 / 1.5 / Mini** offers standard sizes and `auto`, `low`, `medium`, `high` quality.
 - **GPT Image 2 / 2.5** maps resolution and aspect ratio to `size`. The 2.5 mode also offers `xhigh` and `max`. An optional exact size such as `2560x1440` overrides the resolution and ratio presets.
 - **Grok Imagine Image 2.0** sends `resolution: 1k/2k`, `aspect_ratio`, and `auto`, `low`, `medium` quality. References go to `/images/edits` as JSON: `image` for one source, `images` for multiple sources. Up to five images total, including wardrobe images; errors never trigger a reference-free retry in Grok mode.
@@ -265,6 +271,8 @@ In single-page requests, each panel block contains its own dialogue, inserts and
 In economical mode, shared page information, character lock, references, wardrobe, and context are included once instead of being repeated for every panel.
 
 ## 🖼️ References and wardrobe
+
+In either editor open **Персонажи и референсы → Референсы**. **Персонажи** edits this chat’s character references. **Рисовка** edits shared rendering examples. **Готово** uploads new files and applies changes. Close or press Esc to discard pending edits.
 
 Regular character, NPC, and user references belong to the current context. Upload them or paste them from the clipboard, and optionally add names and text descriptions for providers without image input.
 

@@ -352,7 +352,7 @@
     color: var(--bbcf-muted);
 }
 
-#bbcf-settings .bbcf-ref-card {
+:is(#bbcf-settings, .bbcf-reference-editor) .bbcf-ref-card {
     display: grid;
     grid-template-columns: 64px minmax(0, 1fr);
     gap: 8px;
@@ -364,7 +364,7 @@
     background: rgba(255, 255, 255, 0.035);
 }
 
-#bbcf-settings .bbcf-ref-thumb {
+:is(#bbcf-settings, .bbcf-reference-editor) .bbcf-ref-thumb {
     width: 64px;
     aspect-ratio: 1;
     display: grid;
@@ -376,45 +376,45 @@
     color: var(--bbcf-muted);
 }
 
-#bbcf-settings .bbcf-ref-thumb img {
+:is(#bbcf-settings, .bbcf-reference-editor) .bbcf-ref-thumb img {
     width: 100%;
     height: 100%;
     object-fit: cover;
 }
 
-#bbcf-settings .bbcf-ref-thumb.is-broken {
+:is(#bbcf-settings, .bbcf-reference-editor) .bbcf-ref-thumb.is-broken {
     color: #ffb86b;
     border-color: rgba(255, 184, 107, 0.35);
     background: rgba(255, 184, 107, 0.08);
 }
 
-#bbcf-settings .bbcf-ref-thumb.is-broken i {
+:is(#bbcf-settings, .bbcf-reference-editor) .bbcf-ref-thumb.is-broken i {
     font-size: 20px;
 }
 
-#bbcf-settings .bbcf-ref-main {
+:is(#bbcf-settings, .bbcf-reference-editor) .bbcf-ref-main {
     display: grid;
     gap: 6px;
     min-width: 0;
 }
 
-#bbcf-settings .bbcf-ref-description {
+:is(#bbcf-settings, .bbcf-reference-editor) .bbcf-ref-description {
     min-height: 54px;
     resize: vertical;
 }
 
-#bbcf-settings .bbcf-ref-actions {
+:is(#bbcf-settings, .bbcf-reference-editor) .bbcf-ref-actions {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px;
     gap: 6px;
 }
 
-#bbcf-settings .bbcf-ref-actions .menu_button {
+:is(#bbcf-settings, .bbcf-reference-editor) .bbcf-ref-actions .menu_button {
     min-height: 32px;
     padding: 4px 8px;
 }
 
-#bbcf-settings .bbcf-ref-clear {
+:is(#bbcf-settings, .bbcf-reference-editor) .bbcf-ref-clear {
     width: 34px;
     padding: 0;
 }
@@ -1046,19 +1046,11 @@
 #bbcf-moment-text { width: 100%; max-height: 6em; overflow: auto; line-height: 1.5; border-left: 2px solid var(--bbcf-cyan); padding-left: 10px; }
 #bbcf-moment-text:empty, #bbcf-art-feedback:empty, #bbcf-art-size:empty { display: none; }
 #bbcf-art-size { margin: -7px 0 0; }
-.bbcf-art-options { display: grid; grid-template-columns: minmax(0, 1fr) 100px 64px; gap: 10px; align-items: end; }
-#bbcf-illustration-form .bbcf-art-options { grid-template-columns: minmax(0, 1fr) minmax(184px, 1fr) 64px; }
-@container (max-width: 425px) {
-    #bbcf-illustration-form .bbcf-art-options { grid-template-columns: minmax(0, 1fr) 64px; }
-    #bbcf-illustration-form .bbcf-art-options .bbcf-field:first-child { grid-column: 1 / -1; }
-}
-.bbcf-art-mini { display: grid; place-items: center; height: 62px; background: var(--bbcf-panel); border: 1px solid var(--bbcf-border); border-radius: 8px; }
-.bbcf-art-mini span, .bbcf-art-placeholder {
+.bbcf-art-placeholder {
     --line: rgba(98,214,210,.16);
     background-image: linear-gradient(90deg, transparent 33%, var(--line) 33% 34%, transparent 34% 66%, var(--line) 66% 67%, transparent 67%),
         linear-gradient(transparent 33%, var(--line) 33% 34%, transparent 34% 66%, var(--line) 66% 67%, transparent 67%);
 }
-.bbcf-art-mini span { background-color: #163335; border: 1px solid var(--bbcf-cyan); border-radius: 3px; }
 .bbcf-art-sections .bbcf-advanced { margin: 0; border: 0; border-top: 1px solid var(--bbcf-border); border-radius: 0; background: none; }
 .bbcf-art-sections .bbcf-disclosure-toggle { padding: 13px 2px; font-size: .88rem; font-weight: 600; }
 .bbcf-art-sections .bbcf-disclosure-toggle small { margin-left: auto; color: var(--bbcf-muted); font-weight: 400; }
@@ -1068,10 +1060,6 @@
 #bbcf-art-tags, #bbcf-draft-panel-tags { font: .86rem/1.5 Consolas, monospace; }
 @container (min-width: 364px) {
     .bbcf-modal .bbcf-form .bbcf-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container (max-width: 315px) {
-    .bbcf-art-options { grid-template-columns: minmax(0, 1fr) 64px; }
-    .bbcf-art-options .bbcf-field:first-child { grid-column: 1 / -1; }
 }
 .bbcf-art-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .bbcf-art-row .menu_button { margin: 0; width: auto; min-height: 34px; padding: 5px 10px; }
@@ -3868,11 +3856,9 @@ body.bbcf-lightbox-open {
 .bbcf-recipe-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .bbcf-modal .bbcf-recipe-actions .menu_button { margin: 0; min-height: 32px; font-size: .8rem; }
 .bbcf-recipe-actions [data-revert] { background: transparent; border-color: transparent; color: var(--bbcf-cyan); }
-.bbcf-recipe > .bbcf-advanced, .bbcf-modal .bbcf-framing { background: none; border: 0; margin: 0; }
+.bbcf-recipe > .bbcf-advanced { background: none; border: 0; margin: 0; }
+.bbcf-recipe .bbcf-disclosure-toggle small { margin-left: auto; font-weight: 400; color: var(--bbcf-muted); text-align: right; }
 .bbcf-recipe > .bbcf-advanced > .bbcf-disclosure-toggle { padding: 6px 0; color: var(--bbcf-cyan); }
-.bbcf-modal .bbcf-framing { border-top: 1px solid var(--bbcf-border); border-radius: 0; }
-.bbcf-framing > .bbcf-disclosure-toggle { padding: 12px 2px; }
-.bbcf-framing small, .bbcf-recipe .bbcf-disclosure-toggle small { margin-left: auto; font-weight: 400; color: var(--bbcf-muted); text-align: right; }
 .bbcf-recipe small:empty, .bbcf-modal .bbcf-generate-toolbar .bbcf-generate-ready:has(.fa-circle-check) { display: none; }
 .bbcf-modal .bbcf-generate-toolbar { display: grid; grid-template-columns: minmax(0,1fr); gap: 5px; }
 .bbcf-modal .bbcf-generate-toolbar .bbcf-primary { width: 100%; margin: 0; justify-content: center; }
@@ -3925,7 +3911,6 @@ body.bbcf-lightbox-open {
 .bbcf-modal .bbcf-scene-origin select { width: auto; max-width: 70%; }
 .bbcf-modal .bbcf-moment:has(#bbcf-art-resume.bbcf-hidden):has(#bbcf-moment-text:empty) { display: none; }
 .bbcf-recipe > .bbcf-advanced > .bbcf-disclosure-toggle:after,
-.bbcf-framing > .bbcf-disclosure-toggle:after { margin-left: 4px; }
 .bbcf-recipe > .bbcf-advanced .bbcf-advanced-body { display: grid; gap: 9px; min-width: 0; }
 .bbcf-preview:has([data-page-plan]) .bbcf-preview-actions { display: none; }
 .bbcf-preview [data-page-plan] { width: min(80%,210px); height: 275px; margin: 24px auto; gap: 6px; }
@@ -3933,4 +3918,156 @@ body.bbcf-lightbox-open {
 @media (max-width: 860px) {
     .bbcf-modal-root[data-mobile-view="editor"] .bbcf-form { height: 100%; }
     .bbcf-modal { width: calc(100vw - 12px); }
+}
+
+/* Forge composition and reference editor */
+.bbcf-composition {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.bbcf-size-choice, .bbcf-exact, .bbcf-ref-tabs, .bbcf-reference-editor :is(header, footer) {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+}
+.bbcf-modal .bbcf-size-choice [data-pick] {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 10px;
+    background: var(--bbcf-panel);
+    border: 1px solid #384150;
+    border-radius: 8px;
+    text-align: left;
+    color: var(--bbcf-muted);
+    font-size: 12px;
+}
+.bbcf-size-choice [data-pick] span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bbcf-size-choice strong { display: block; font-size: 13px; color: var(--bbcf-text); }
+.bbcf-size-choice [data-pick] i:first-child, .bbcf-reference-editor strong i { color: var(--bbcf-cyan); }
+.bbcf-size-choice:has(:popover-open) [data-pick] { border-color: var(--bbcf-cyan); }
+.bbcf-size-pop {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: min(390px, calc(100vw - 16px));
+    max-height: min(450px, calc(100dvh - 16px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
+    box-sizing: border-box;
+    background: #191e27;
+    border: 1px solid #455362;
+    box-shadow: 0 12px 35px #020508cc;
+    border-radius: 10px;
+    color: var(--bbcf-text);
+    font-size: 14px;
+}
+.bbcf-size-pop:popover-open { display: grid; gap: 9px; }
+.bbcf-size-pop:has([data-tiers]) { width: min(315px, calc(100vw - 16px)); }
+.bbcf-size-pop [data-tiles] { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.bbcf-size-pop [data-tiers] { display: grid; gap: 5px; }
+.bbcf-size-pop .menu_button, .bbcf-ref-tabs .menu_button {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    background: #202734;
+    color: var(--bbcf-text);
+    border: 1px solid var(--bbcf-border);
+    border-radius: 7px;
+    margin: 0;
+    padding: 7px;
+    font-size: 13px;
+    width: auto;
+}
+.bbcf-size-pop [data-tiles] button { flex-direction: column; justify-content: end; overflow-wrap: anywhere; min-height: 65px; }
+/* Comic layouts include user-defined names. Give the caption its own wrapping column. */
+#bbcf-draft-layout-pop [data-tiles] { grid-template-columns: minmax(0, 1fr); }
+#bbcf-draft-layout-pop [data-tiles] button {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    min-height: 46px;
+    height: auto;
+    padding: 6px 12px;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.35;
+}
+#bbcf-draft-layout-pop .bbcf-layout-thumb { width: 26px; height: 34px; }
+#bbcf-draft-form [data-pick="layout"] strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.bbcf-size-pop [data-tiles] button > span:not(.bbcf-layout-thumb) {
+    border: 1px solid currentColor;
+    border-radius: 2px;
+    background: #85ceff26;
+}
+.bbcf-size-pop [data-tiers] button { justify-content: space-between; }
+.bbcf-size-pop small { color: var(--bbcf-muted); }
+.bbcf-size-pop [role=alert] { color: var(--bbcf-gold); }
+.bbcf-size-pop [role=alert]:empty, .bbcf-exact[hidden], .bbcf-reference-editor .bbcf-ref-body[hidden],
+.bbcf-modal .bbcf-reset-one[hidden], .bbcf-modal .bbcf-size-pop select[hidden] { display: none; }
+.bbcf-size-pop [aria-pressed=true], .bbcf-ref-tabs [aria-pressed=true], .bbcf-modal .bbcf-reference-launch {
+    color: var(--bbcf-cyan);
+    border-color: #458f94;
+    background: #183439;
+    box-shadow: inset 0 -2px var(--bbcf-cyan);
+}
+.bbcf-size-pop button[popovertargetaction], .bbcf-size-pop [data-lock] { flex: 0 0 34px; }
+.bbcf-size-pop [data-confirm] { flex: 0 0 auto; }
+.bbcf-size-pop .menu_button:hover { border-color: var(--bbcf-cyan); }
+.bbcf-modal .bbcf-size-pop #bbcf-draft-count { width: 76px; }
+.bbcf-modal .bbcf-reset-one {
+    display: inline-flex;
+    width: 26px;
+    min-height: 26px;
+    margin: 0 0 0 4px;
+    padding: 4px;
+    color: var(--bbcf-cyan);
+    background: transparent;
+    border: 0;
+}
+.bbcf-exact input { flex: 1; min-width: 0; }
+@container (max-width: 420px) {
+    .bbcf-modal .bbcf-size-choice [data-pick] { padding: 7px; gap: 4px; }
+    .bbcf-size-choice [data-pick] i:first-child { display: none; }
+}
+.bbcf-reference-editor { background: rgba(3, 7, 14, .74); backdrop-filter: blur(4px); }
+.bbcf-reference-editor .bbcf-wardrobe-modal {
+    width: min(540px, calc(100vw - 32px));
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    color: var(--bbcf-text);
+}
+.bbcf-reference-editor :is(header, footer, .bbcf-ref-tabs) { padding: 12px 14px; }
+.bbcf-reference-editor header, .bbcf-reference-editor footer { background: var(--bbcf-panel); }
+.bbcf-reference-editor .bbcf-ref-body {
+    padding: 0 14px 14px;
+    display: grid;
+    gap: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.bbcf-reference-editor :is(small, footer span) { color: var(--bbcf-muted); font-size: 13px; }
+.bbcf-reference-editor .text_pole { width: 100%; min-width: 0; margin: 0; }
+.bbcf-reference-editor .menu_button { display: inline-flex; gap: 6px; justify-content: center; align-items: center; width: auto; }
+.bbcf-reference-editor [data-apply] { background: var(--bbcf-cyan); color: #081a23; padding: 8px 18px; }
+@media (max-width: 480px) {
+    .bbcf-reference-editor .bbcf-ref-actions .menu_button span { display: none; }
+    .bbcf-reference-editor .bbcf-ref-tabs .menu_button { padding: 7px 4px; font-size: 12px; }
 }

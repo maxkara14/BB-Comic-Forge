@@ -71,7 +71,7 @@ export function createProviderSettingsController(dependencies) {
         const modern = ['gpt-image-2', 'gpt-image-2.5', 'grok'].includes(imageMode);
         const sizes = imageMode === 'compatible' ? OPENAI_IMAGE_SIZES : ['1024x1024', '1536x1024', '1024x1536', 'auto'];
         updateSelectOptions(root.querySelector('#bbcf-openai-size'), sizes.map(value => {
-            const label = value === 'auto' ? 'Авто' : value.replace('x', '×');
+            const label = value === 'custom' ? 'Свой размер' : value === 'auto' ? 'Авто' : value.replace('x', '×');
             return option(value, settings.openaiSize, Object.values(NAI_SIZES).includes(value) ? label + ' · NAI' : label);
         }).join(''), settings.openaiSize);
         root.querySelectorAll('.bbcf-openai-row').forEach(node => node.classList.toggle('bbcf-hidden', settings.apiType !== 'openai-images'));
@@ -87,6 +87,14 @@ export function createProviderSettingsController(dependencies) {
         });
         updateSelectOptions(root.querySelector('#bbcf-image-aspect-ratio'), [option('auto', settings.imageAspectRatio, 'По пропорциям панели'), ...ratios.map(value => option(value, settings.imageAspectRatio))].join(''), settings.imageAspectRatio);
         updateSelectOptions(root.querySelector('#bbcf-image-resolution'), (imageMode === 'grok' ? ['1K', '2K'] : ['1K', '2K', '4K']).map(value => option(value, settings.imageSize)).join(''), settings.imageSize);
+        const exact = root.querySelector('#bbcf-compatible-pixels');
+        if (exact?.parentElement) exact.parentElement.hidden = settings.apiType !== 'openai-images' || imageMode !== 'compatible'
+            || settings.openaiSize !== 'custom' || settings.sizePolicy !== 'forge';
+        const eight = root.querySelector('#bbcf-image-size option[value="8K"]');
+        if (eight) {
+            eight.hidden = eight.disabled = settings.apiType !== 'gemini';
+            root.querySelector('#bbcf-image-size').value = settings.imageSize;
+        }
         const endpoint = root.querySelector('#bbcf-endpoint');
         if (endpoint) endpoint.placeholder = getEndpointPlaceholder(settings.apiType);
         const note = root.querySelector('#bbcf-provider-note');
@@ -178,6 +186,7 @@ export function createProviderSettingsController(dependencies) {
             availableModels: filterModelNamesForProvider(settings.availableModels, settings.apiType),
             sizePolicy: settings.sizePolicy,
             openaiSize: settings.openaiSize,
+            compatiblePixels: settings.compatiblePixels || '',
             openaiQuality: settings.openaiQuality,
             openaiImageMode: settings.openaiImageMode,
             imageAspectRatio: settings.imageAspectRatio,
@@ -200,6 +209,7 @@ export function createProviderSettingsController(dependencies) {
         settings.availableModels = filterModelNamesForProvider(profile.availableModels, profile.apiType);
         settings.sizePolicy = profile.sizePolicy || 'forge';
         settings.openaiSize = profile.openaiSize;
+        settings.compatiblePixels = profile.compatiblePixels || '';
         settings.openaiQuality = profile.openaiQuality;
         settings.openaiImageMode = profile.openaiImageMode;
         settings.imageAspectRatio = profile.imageAspectRatio;
@@ -222,6 +232,7 @@ export function createProviderSettingsController(dependencies) {
         setSettingsControlValue(root, '#bbcf-model', settings.model);
         setSettingsControlValue(root, '#bbcf-size-policy', settings.sizePolicy);
         setSettingsControlValue(root, '#bbcf-openai-size', settings.openaiSize);
+        setSettingsControlValue(root, '#bbcf-compatible-pixels', settings.compatiblePixels);
         setSettingsControlValue(root, '#bbcf-openai-quality', settings.openaiQuality);
         setSettingsControlValue(root, '#bbcf-image-parameter-mode', settings.openaiImageMode);
         setSettingsControlValue(root, '#bbcf-image-aspect-ratio', settings.imageAspectRatio);

@@ -1,5 +1,5 @@
 import { VALID_IMAGE_SIZES } from '../core/constants.js';
-import { buildImageRequestOptions, getImageParameterMode } from './image-options.js';
+import { buildImageRequestOptions, getImageParameterMode, pixelRatio } from './image-options.js';
 import { convertDataUrlToPng, fetchUrlAsDataUrl, shareImageReads } from '../images/browser.js';
 import {
     geminiApiHeaders,
@@ -24,7 +24,10 @@ export function createImageProviderGenerator(dependencies) {
     }
 
     function openAiPrompt(settings, panel, references) {
-        const hint = ['compatible', 'gpt-image'].includes(getImageParameterMode(settings)) ? `Aspect ratio target: ${panel.aspectRatio}.` : '';
+        const exact = panel.illustration ? panel.artResolution === 'custom' : settings.openaiSize === 'custom';
+        const ratio = exact && getImageParameterMode(settings) === 'compatible' && !['auto', 'omit'].includes(settings.sizePolicy)
+            ? pixelRatio(panel.illustration ? panel.artPixels : settings.compatiblePixels) : panel.aspectRatio;
+        const hint = ['compatible', 'gpt-image'].includes(getImageParameterMode(settings)) ? `Aspect ratio target: ${ratio}.` : '';
         return imagePrompt(panel, references, hint);
     }
 

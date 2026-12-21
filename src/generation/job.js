@@ -5,7 +5,7 @@ import { createReferenceService } from './references.js';
 
 const IMAGE_OPTIONS = [
     'activeImageConnectionProfileId', 'apiType', 'endpoint', 'model', 'openaiImageMode',
-    'sizePolicy', 'openaiSize', 'openaiQuality', 'openaiCustomSize', 'imageAspectRatio', 'imageSize', 'aspectRatio',
+    'sizePolicy', 'openaiSize', 'compatiblePixels', 'openaiQuality', 'openaiCustomSize', 'imageAspectRatio', 'imageSize', 'aspectRatio',
     'naisteraModel', 'naisteraPreset', 'naisteraAspectRatio', 'previousImageCount',
     'injectChatContextToImagePrompt', 'contextMessages', 'wardrobeEnabled', 'wardrobeSendImages',
     'wardrobeSendDescription', 'references', 'styleReferences', 'wardrobeAssignments', 'wardrobeItems',

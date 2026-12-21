@@ -276,3 +276,16 @@ test('reference headings style upgraded disclosure buttons and interactive style
     const disclosure = readFileSync(new URL('../src/ui/disclosure.js', import.meta.url), 'utf8');
     assert.match(disclosure, /if \(details.hasAttribute\('data-bbcf-native-details'\)\) continue/);
 });
+
+test('reference dialog only applies a complete upload batch to its original chat', async () => {
+    const { commitReferenceEdits } = await load('wardrobe/reference-editor.js');
+    const edits = new Map([['char', { name: 'A', path: dataUrl }], ['style_1', { description: 'Ink', path: dataUrl }]]);
+    let active = true;
+    const upload = async (_, id) => { active = false; return '/' + id; };
+    assert.equal(await commitReferenceEdits(structuredClone(edits), () => active, upload, assert.fail), false);
+    await assert.rejects(commitReferenceEdits(edits, () => true, async () => { throw Error('failed'); }, assert.fail));
+    const applied = [];
+    await commitReferenceEdits(edits, () => true, async (_, id) => '/' + id, batch => applied.push([...batch]));
+    assert.deepEqual(applied, [[['char', { name: 'A', path: '/char' }], ['style_1', { description: 'Ink', path: '/style_1' }]]]);
+    await commitReferenceEdits(new Map(), () => true, assert.fail, assert.fail);
+});

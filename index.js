@@ -33,6 +33,7 @@ import {
 import { createComicHistoryStore } from './src/comic/history.js';
 import { renderComicHistoryHtml } from './src/comic/history-view.js';
 import { createComicLightbox } from './src/comic/lightbox.js';
+import { bindComposition } from './src/ui/art-size.js';
 import { activateDialog } from './src/ui/dialog-focus.js';
 import { createComicPreviewController, pendingPreview } from './src/comic/preview.js';
 import { createComicActions } from './src/comic/actions.js';
@@ -127,6 +128,7 @@ const state = {
 
 const {
     bindReferenceSettings,
+    openReferences,
     bindWardrobeRecoveryButtons,
     openWardrobeModal,
     refreshSettingsUi,
@@ -425,6 +427,8 @@ function handleCharacterMessageRendered(messageId, type, target) {
 }
 
 function handleContextChanged() {
+    state.referenceModal?.closeEditor();
+    state.modal?.querySelector('.bbcf-size-pop:popover-open')?.hidePopover();
     state.chatController.abort(createCancellationError());
     state.chatController = new AbortController();
     if (state.generating) cancelActiveGeneration();
@@ -801,8 +805,9 @@ function bindSettingsUi(root) {
     bindSettingInput(root, '#bbcf-draft-tavern-profile', 'draftTavernProfileId', 'value', () => syncDraftConnectionRows());
     bindSettingInput(root, '#bbcf-endpoint', 'endpoint');
     bindSettingInput(root, '#bbcf-api-key', 'apiKey');
-    bindSettingInput(root, '#bbcf-size-policy', 'sizePolicy', 'value', () => refreshSettingsDashboard(root));
-    bindSettingInput(root, '#bbcf-openai-size', 'openaiSize');
+    bindSettingInput(root, '#bbcf-size-policy', 'sizePolicy', 'value', syncProviderRows);
+    bindSettingInput(root, '#bbcf-openai-size', 'openaiSize', 'value', syncProviderRows);
+    bindSettingInput(root, '#bbcf-compatible-pixels', 'compatiblePixels');
     bindSettingInput(root, '#bbcf-openai-quality', 'openaiQuality');
     bindSettingInput(root, '#bbcf-image-parameter-mode', 'openaiImageMode', 'value', () => {
         syncProviderRows();
@@ -1066,7 +1071,6 @@ function refreshForgeWorkflowSummary(root = state.modal) {
     const settings = getSettings();
     const panelCount = clampInt(valueOf(root, '#bbcf-draft-count'), 1, MAX_PANELS, settings.panelCount);
     const generationMode = valueOf(root, '#bbcf-draft-mode') === 'single' ? 'экономно' : 'по панелям';
-    const layoutLabel = getSelectedControlLabel(root, '#bbcf-draft-layout', settings.layout);
     root.refreshComicGroups?.();
     const format = valueOf(root, '#bbcf-draft-format');
     const tagged = usesTags(format);
@@ -1078,19 +1082,12 @@ function refreshForgeWorkflowSummary(root = state.modal) {
         if (node) node.textContent = value;
     };
     setSummary('#bbcf-draft-context', settings.contextMessages ? `Контекст · до ${settings.contextMessages} сообщ.` : 'Без текста чата');
-    setSummary('#bbcf-forge-page-summary', `${styleLabel} · ${layoutLabel} · ${panelCount} пан. · ${generationMode}`);
+    setSummary('#bbcf-forge-page-summary', `${styleLabel} · ${generationMode}`);
     setSummary('#bbcf-forge-tuning-summary', formatLabel(format));
-    const mini = root.querySelector('.bbcf-layout-mini');
-    if (mini) {
-        const layout = valueOf(root, '#bbcf-draft-layout');
-        mini.dataset.layout = layout;
-        if (mini.childElementCount !== panelCount) mini.replaceChildren(...Array.from({ length: panelCount }, () => document.createElement('i')));
-    }
     const characterText = valueOf(root, '#bbcf-draft-lock').trim();
-    const referenceCount = [...settings.references, ...settings.styleReferences].filter(reference => reference.enabled && reference.path).length;
     const wardrobeCount = settings.wardrobeEnabled ? getWardrobeActiveEntries(settings).length : 0;
     setSummary('#bbcf-forge-character-summary', characterText ? 'Есть описание' : '');
-    setSummary('#bbcf-comic-refs', `Референсов — ${referenceCount}, вещей — ${wardrobeCount}`);
+    setSummary('#bbcf-comic-refs', `Вещей · ${wardrobeCount}`);
     const countLines = id => splitLines(valueOf(root, '#bbcf-draft-' + id)).length;
     const notes = countLines(tagged ? 'panel-tags' : 'notes');
     const lines = countLines('bubbles') + countLines('sfx');
@@ -1180,7 +1177,7 @@ function focusForge(root, options) {
         trigger: options?.trigger || options?.currentTarget,
         initial: window.matchMedia('(pointer: coarse)').matches ? '[data-bbcf-kind][aria-pressed="true"]' : field,
         close: closeForgeModal,
-        covered: () => Boolean(state.wardrobeModal?.isConnected || state.lightboxPopup),
+        covered: () => Boolean(root.querySelector('.bbcf-size-pop:popover-open') || state.referenceModal?.isConnected || state.wardrobeModal?.isConnected || state.lightboxPopup),
         fallback: () => document.getElementById(FAB_ID),
     });
 }
@@ -1223,7 +1220,10 @@ function openForgeModal(options = {}) {
             onSaved: () => root.tagEditors[key === 'art' ? 'draft' : 'art'].refresh(),
         });
     }
+    root.querySelectorAll('.bbcf-reference-launch').forEach(button => button.addEventListener('click', openReferences));
     root.querySelector('#bbcf-comic-wardrobe').addEventListener('click', openWardrobeModal);
+    bindComposition(root.querySelector('#bbcf-illustration-form'), 'art');
+    bindComposition(root.querySelector('#bbcf-draft-form'), 'draft');
     bindRecipes(root, {
         getSettings, readDraft: readActiveDraft,
         refresh: () => { refreshActivePrompt(root); updateRetryButton(root); },
@@ -1316,6 +1316,7 @@ function closeForgeModal() {
         state.historyPreviewPreviousPendingComic = null;
     }
     const root = state.modal;
+    state.referenceModal?.closeEditor();
     clearTimeout(root?.promptPreviewTimer);
     root?.remove();
     state.modal = null;
@@ -1694,6 +1695,7 @@ function describeLayoutIntent(layout, number, total) {
 }
 
 function validateGenerationSettings(settings = getSettings()) {
+    if (settings.invalidResolution) throw new Error('Разрешение недоступно. Выбери другое в Кузнице.');
     if (settings.missingImageProfile) throw new Error('Профиль пресета недоступен. Выбери подключение в Кузнице.');
     if (!settings.endpoint && settings.apiType !== 'naistera') throw new Error('Endpoint не настроен.');
     if (!settings.apiKey) throw new Error('API key не настроен.');

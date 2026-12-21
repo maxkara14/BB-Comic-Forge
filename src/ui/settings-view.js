@@ -185,6 +185,9 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                                     <div class="bbcf-row bbcf-openai-row bbcf-openai-size-row">
                                         <label for="bbcf-openai-size">Размер комикса, пикс.</label>
                                         <select id="bbcf-openai-size" class="text_pole"></select>
+                                        <label hidden>Ширина × высота
+                                            <input id="bbcf-compatible-pixels" class="text_pole" maxlength="32" placeholder="1536x2048" value="${escapeHtml(settings.compatiblePixels || '')}">
+                                        </label>
                                         <small>Для каждой панели или страницы целиком. В иллюстрации размер выбирается отдельно.</small>
                                     </div>
                                     <div class="bbcf-row bbcf-openai-row">
@@ -216,6 +219,7 @@ export function renderSettingsHtml(settings, { draftTavernProfileOptionsHtml = '
                                         ${option('1K', settings.imageSize)}
                                         ${option('2K', settings.imageSize)}
                                         ${option('4K', settings.imageSize)}
+                                        ${option('8K', settings.imageSize, '8K · Nano Banana 3')}
                                     </select>
                                 </div>
                             </div>

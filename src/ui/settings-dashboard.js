@@ -79,6 +79,9 @@ export function bindPresetCreators(root, getSettings, save) {
 export function comicSizeLabel(settings) {
     if (settings.apiType !== 'openai-images') return settings.imageSize;
     if (settings.openaiImageMode === 'grok') return settings.imageSize;
+    if (settings.openaiImageMode === 'compatible' && ['1K', '2K', '4K'].includes(settings.openaiSize)) {
+        return settings.openaiSize + ' · По макету';
+    }
     if (['gpt-image-2', 'gpt-image-2.5'].includes(settings.openaiImageMode)
         && !settings.openaiCustomSize && settings.imageAspectRatio === 'auto') return settings.imageSize + ' · По макету';
     try {

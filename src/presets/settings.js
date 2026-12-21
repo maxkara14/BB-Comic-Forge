@@ -109,6 +109,7 @@ export function createPresetSettingsController(dependencies) {
             setValueSilent(root, '#bbcf-draft-mode', preset.generationMode);
             setValueSilent(root, '#bbcf-draft-insert-mode', preset.insertMode);
             setValueSilent(root, '#bbcf-draft-count', preset.panelCount);
+            setValueSilent(root, '#bbcf-draft-resolution', preset.comicResolution || '');
             setValueSilent(root, '#bbcf-draft-layout', preset.layout);
             setValueSilent(root, '#bbcf-draft-style', preset.stylePreset);
             setValueSilent(root, '#bbcf-draft-format', preset.promptFormat || 'text');
@@ -202,6 +203,7 @@ export function createPresetSettingsController(dependencies) {
             layout: read(forge ? '#bbcf-draft-layout' : '#bbcf-layout', settings.layout),
             stylePreset: read(forge ? '#bbcf-draft-style' : '#bbcf-style-preset', settings.stylePreset),
             promptFormat: read(forge ? '#bbcf-draft-format' : '#bbcf-format', settings.promptFormat),
+            comicResolution: forge ? read('#bbcf-draft-resolution') : '',
             imageProfileId: forge ? read('#bbcf-draft-form [data-binding]') : '',
             converterId: read(forge ? '#bbcf-draft-converter' : '#bbcf-converter', settings.converterId),
             styleTags: read(forge ? '#bbcf-draft-style-tags' : '#bbcf-style-tags', settings.styleTags),
@@ -271,7 +273,10 @@ export function createPresetSettingsController(dependencies) {
         preset.layout = read(forge ? '#bbcf-draft-layout' : '#bbcf-layout', settings.layout);
         preset.stylePreset = read(forge ? '#bbcf-draft-style' : '#bbcf-style-preset', settings.stylePreset);
         preset.promptFormat = read(forge ? '#bbcf-draft-format' : '#bbcf-format', settings.promptFormat);
-        if (forge) preset.imageProfileId = read('#bbcf-draft-form [data-binding]');
+        if (forge) {
+            preset.imageProfileId = read('#bbcf-draft-form [data-binding]');
+            preset.comicResolution = read('#bbcf-draft-resolution');
+        }
         preset.converterId = read(forge ? '#bbcf-draft-converter' : '#bbcf-converter', settings.converterId);
         preset.styleTags = read(forge ? '#bbcf-draft-style-tags' : '#bbcf-style-tags', settings.styleTags);
         preset.customPrompt = read(forge ? '#bbcf-draft-custom-style' : '#bbcf-custom-style', settings.customPrompt);
