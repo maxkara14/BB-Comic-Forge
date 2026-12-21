@@ -57,9 +57,11 @@ async function harness({ recent = 'First: a conversation. Last: a fight.', reply
     draftState.saveDraftFromModal(root, { replaceManualFields: ['characterLock','customPrompt','layout','stylePreset','panelCount','generationMode','negativePrompt','panelNotes','bubbles','inserts','sfx'] });
     draftState.bindDraftPersistence(root);
     const ai = aiModule.createAiDraftController({
-        getSettings: () => settings, getContext: () => ({ chat, generateQuietPrompt: async ({ quietPrompt }) => { prompts.push(quietPrompt); return reply(); } }),
+        getSettings: () => settings, getContext: () => ({ chat,
+            generateRaw: async ({ prompt }) => { requests.push({ raw: true }); prompts.push(prompt); return reply(); },
+            generateQuietPrompt: async ({ quietPrompt }) => { prompts.push(quietPrompt); return reply(); } }),
         getSavedDraftProfileKey: () => scope, readDraftFromModal: draftState.readDraftFromModal,
-        collectRecentChat: () => recent, substituteParams: text => text === '{{persona}}' ? 'My persona' : '',
+        collectRecentChat: count => count ? recent : '', substituteParams: text => text === '{{persona}}' ? 'My persona' : '',
         getSupportedTavernDraftProfiles: () => [{ id: 'profile' }],
         ConnectionManagerRequestService: { sendRequest: async (...args) => { requests.push(args); prompts.push(args[1][1].content); return reply(); } },
         fetchJson: async (url, init) => {
@@ -84,6 +86,41 @@ async function harness({ recent = 'First: a conversation. Last: a fight.', reply
         switchChat() { scope = 'chat-b'; chat = []; }, setBusy(value) { busy = value; actions.updateBusy(root); },
     };
 }
+
+test('zero depth isolates the draft while positive depth keeps quiet generation', async () => {
+    for (const depth of [0, 2]) {
+        const h = await harness({ recent: 'CHAT_MARKER' });
+        h.settings.contextMessages = depth;
+        assert.equal(await h.ai.fillDraftFromAi(h.root), true);
+        assert.equal(h.requests.some(request => request.raw), depth === 0);
+        assert.equal(h.prompts[0].includes('CHAT_MARKER'), depth > 0);
+    }
+});
+
+test('truncated final string cannot replace a draft, complete fenced JSON still works', async () => {
+    const raw = JSON.stringify({ ...response, sfx: [{ panel: 2, text: 'RING' }] });
+    let reply = raw.slice(0, -6);
+    const h = await harness({ reply: async () => reply });
+    const before = h.draftState.readDraftFromModal(h.root);
+    assert.equal(await h.ai.fillDraftFromAi(h.root), false);
+    assert.deepEqual(h.draftState.readDraftFromModal(h.root), before);
+    reply = '```json\n' + raw + '\n```';
+    assert.equal(await h.ai.fillDraftFromAi(h.root), true);
+});
+
+test('invalid panel references preserve editor fields across all overlay types', async () => {
+    for (const key of ['bubbles', 'inserts', 'sfx']) {
+        let panel;
+        const h = await harness({ reply: async () => JSON.stringify({ ...response, [key]: [{ panel, text: 'Test' }] }) });
+        const before = h.draftState.readDraftFromModal(h.root);
+        for (panel of [0, -1, 1.5, 3, true]) {
+            assert.equal(await h.ai.fillDraftFromAi(h.root), false);
+            assert.deepEqual(h.draftState.readDraftFromModal(h.root), before);
+        }
+        panel = 2;
+        assert.equal(await h.ai.fillDraftFromAi(h.root), true);
+    }
+});
 
 test('automatic drafting uses page defaults without writing into the manual editor or its profile', async () => {
     const notes = ['Start', 'Middle', 'Close-up', 'Reaction'];

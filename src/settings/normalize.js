@@ -23,6 +23,10 @@ import { normalizeSavedLayouts, normalizeSavedStyles } from './normalizers.js';
 
 export function normalizeBaseSettings(settings, getTavernProfileLabel = () => '') {
     let dirty = false;
+    if (settings.customPrompt === undefined && settings.customStyle !== undefined) {
+        settings.customPrompt = settings.customStyle;
+        dirty = true;
+    }
     for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
         if (settings[key] === undefined) {
             settings[key] = structuredClone(value);
@@ -62,10 +66,6 @@ export function normalizeBaseSettings(settings, getTavernProfileLabel = () => ''
         dirty = true;
     }
     if (!['new', 'append_last'].includes(settings.insertMode)) settings.insertMode = DEFAULT_SETTINGS.insertMode;
-    if (settings.customPrompt === undefined && settings.customStyle !== undefined) {
-        settings.customPrompt = settings.customStyle;
-        dirty = true;
-    }
     settings.customPrompt = String(settings.customPrompt || '');
     const migratedDraftPrompt = migrateDraftPrompt(settings.draftPrompt);
     if (migratedDraftPrompt !== settings.draftPrompt) {

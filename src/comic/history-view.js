@@ -19,7 +19,7 @@ export function renderComicHistoryHtml(history, scope) {
                 <span>${escapeHtml(formatComicDate(record.createdAt))} · ${escapeHtml(record.mode === 'illustration' ? 'иллюстрация' : record.mode === 'single' ? 'одним запросом' : 'по панелям')} · ${escapeHtml(sourceLabel)}</span>
                 <div class="bbcf-history-actions">
                     <button class="menu_button" type="button" data-bbcf-history-preview><i class="fa-solid fa-eye"></i><span>Показать</span></button>
-                    ${record.profileKey === scope ? '<button class="menu_button" type="button" data-bbcf-history-delete><i class="fa-solid fa-trash-can"></i></button>' : '<span>Старый профиль</span>'}
+                    ${record.profileKey === scope ? `<button class="menu_button" type="button" data-bbcf-history-delete aria-label="Удалить из истории — ${escapeHtml(record.title || 'Comic page')}"><i class="fa-solid fa-trash-can"></i></button>` : '<span>Старый профиль</span>'}
                 </div>
             </div>
         </div>

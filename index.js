@@ -1287,6 +1287,12 @@ function openForgeModal(options = {}) {
     bindPresetLibraryActions(root, { source: 'forge' });
     bindCatalog(root, getSettings);
     bindPresetDeleteActions(root);
+    root.querySelector('#bbcf-draft-form')?.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented || event.target.tagName !== 'INPUT') return;
+        // An implicit form submit would start a potentially paid generation.
+        event.preventDefault();
+        if (event.target.id === 'bbcf-draft-save-style-name') root.querySelector('#bbcf-draft-save-style').click();
+    });
     root.querySelector('#bbcf-draft-form')?.addEventListener('submit', async (event) => {
         event.preventDefault();
         await handleGenerateFromModal(root);
@@ -2148,7 +2154,9 @@ function renderComicHistory(root) {
     panel.querySelector('[data-bbcf-history-clear]')?.addEventListener('click', () => {
         const settings = getSettings();
         const profileKey = getScopedProfileKey();
-        settings.comicHistory = (settings.comicHistory || []).filter(record => record?.profileKey !== profileKey);
+        const count = settings.comicHistory.filter(record => record?.profileKey === profileKey).length;
+        if (!window.confirm(`Очистить историю этого чата? Записей к удалению — ${count}. Файлы и сообщения сохранятся.`)) return;
+        settings.comicHistory = settings.comicHistory.filter(record => record?.profileKey !== profileKey);
         state.lastComic = null;
         saveSettings();
         if (isHistoryPreviewMode(root)) {
@@ -2357,7 +2365,7 @@ async function testDraftSettings(event) {
     button.disabled = true;
     note.textContent = pending;
     try {
-        const raw = await runDraftPrompt('Return exactly this JSON object and nothing else: {"ok":true}');
+        const raw = await runDraftPrompt('Return exactly this JSON object and nothing else: {"ok":true}', null, { isolated: true });
         if (note.textContent !== pending || !button.isConnected) return;
         const parsed = extractJsonObject(raw);
         if (parsed?.ok !== true) throw new Error('Черновик ответил, но JSON-тест не совпал.');

@@ -1,5 +1,5 @@
 export function createComicLightbox({ state, Popup, POPUP_TYPE }) {
-    function openComicLightbox(page) {
+    function openComicLightbox(page, pages = [page]) {
         if (!page) return;
         void state.lightboxPopup?.completeCancelled?.();
         state.lightboxPopup = null;
@@ -27,13 +27,15 @@ export function createComicLightbox({ state, Popup, POPUP_TYPE }) {
 
         const stage = root.querySelector('.bbcf-comic-lightbox-stage');
         const scroll = root.querySelector('.bbcf-comic-lightbox-scroll');
-        const clone = page.cloneNode(true);
-        clone.classList.add('bbcf-lightbox-page');
-        clone.querySelectorAll('.bbcf-panel-action, .bbcf-comic-action').forEach(node => node.remove());
-        clone.querySelectorAll('[data-bbcf-instruction]').forEach(node => node.removeAttribute('data-bbcf-instruction'));
-        clone.querySelectorAll('img').forEach(img => {
-            img.draggable = false;
-        });
+        function clonePage(source) {
+            const copy = source.cloneNode(true);
+            copy.classList.add('bbcf-lightbox-page');
+            copy.querySelectorAll('.bbcf-panel-action, .bbcf-comic-action').forEach(node => node.remove());
+            copy.querySelectorAll('[data-bbcf-instruction]').forEach(node => node.removeAttribute('data-bbcf-instruction'));
+            copy.querySelectorAll('img').forEach(img => { img.draggable = false; });
+            return copy;
+        }
+        let clone = clonePage(page);
         stage.appendChild(clone);
 
         const popup = new Popup(root, POPUP_TYPE.DISPLAY, '', {
@@ -90,6 +92,29 @@ export function createComicLightbox({ state, Popup, POPUP_TYPE }) {
             zoom = Math.max(minZoom, Math.min(maxZoom, Number(nextZoom.toFixed(2))));
             updateZoom(center);
         };
+        if (pages.length > 1) {
+            const controls = root.querySelector('.bbcf-comic-lightbox-controls');
+            const counter = root.querySelector('strong');
+            counter.setAttribute('aria-live', 'polite');
+            let index = 0;
+            counter.textContent = `1 / ${pages.length}`;
+            for (const [step, label, icon] of [[1, 'Следующая страница', 'right'], [-1, 'Предыдущая страница', 'left']]) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.title = label;
+                button.setAttribute('aria-label', label);
+                button.innerHTML = `<i class="fa-solid fa-chevron-${icon}"></i>`;
+                button.onclick = () => {
+                    index = (index + step + pages.length) % pages.length;
+                    counter.textContent = `${index + 1} / ${pages.length}`;
+                    clone = clonePage(pages[index]);
+                    stage.replaceChildren(clone);
+                    setZoom(1);
+                    requestAnimationFrame(() => scroll.scrollTo(0, 0));
+                };
+                controls.prepend(button);
+            }
+        }
         const close = (event = null, force = false) => {
             if (!force && Date.now() < canCloseAt) {
                 event?.preventDefault?.();

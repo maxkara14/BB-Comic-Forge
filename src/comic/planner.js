@@ -35,7 +35,19 @@ export function buildModelDialogue(bubbles) {
 
 export function createPanelPlans(draft, context) {
     const { settings, recentContext, referenceLock, wardrobeLock } = context;
+    const panelCount = clampInt(draft.panelCount, 1, MAX_PANELS, settings.panelCount);
     const notes = splitLines(draft.panelNotes);
+    if (draft.promptFormat !== 'tags') {
+        for (const [label, value] of [['Реплики', draft.bubbles], ['Вставки', draft.inserts], ['Звуки', draft.sfx]]) {
+            for (const [index, line] of splitLines(value).entries()) {
+                if (!line.includes('|')) continue;
+                const number = Number(line.split('|', 1)[0]);
+                if (!Number.isInteger(number) || number < 1 || number > panelCount) {
+                    throw new Error(`${label}, строка ${index + 1}. Проверь номер панели.`);
+                }
+            }
+        }
+    }
     const bubbleMap = parseBubbles(draft.bubbles);
     const sfxMap = parseSfx(draft.sfx);
     const insertMap = parseInserts(draft.inserts);
@@ -43,7 +55,6 @@ export function createPanelPlans(draft, context) {
     const strictTags = draft.promptFormat === 'tags';
     const stylePrompt = tagged ? joinTags(draft.tagBundle?.frames ? '' : draft.styleTags) : buildStylePrompt(draft.stylePreset, draft.customPrompt ?? draft.customStyle, context.resolveStylePreset);
     const layout = draft.layout || settings.layout;
-    const panelCount = clampInt(draft.panelCount, 1, MAX_PANELS, settings.panelCount);
     const plans = [];
     const fixedRatio = draft.generationMode === 'single' ? undefined : fixedComicRatio(settings);
     for (let index = 0; index < panelCount; index++) {

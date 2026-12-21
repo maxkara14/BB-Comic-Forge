@@ -6,6 +6,14 @@
 
 ### 2.1.0 — 2026-12-20
 
+#### Исправления перед выпуском
+
+- Удалённые макросы персоны и карточки персонажа больше не возвращаются в шаблон. Проверка подключения и сборка черновика при глубине 0 через текущую модель SillyTavern больше не добавляют историю чата.
+- Гардероб отменяет описание фото при закрытии окна или смене категории и не отправляет снимок на другое подключение.
+- Оборванный JSON и неверные номера панелей останавливают генерацию и сохраняют прежний черновик. Enter в имени стиля сохраняет стиль без запуска генерации.
+- После смены чата импортированный пресет остаётся в библиотеке без применения. Локальные стиль и макет больше не подменяют общие настройки. Восстановлен перенос старого поля `customStyle`.
+- Если картинка недоступна, экспорт PNG сообщает об ошибке и позволяет повторить попытку. В лупе можно листать страницы одного сообщения. Очистка истории требует подтверждения, а кнопка удаления получила подпись для экранных дикторов.
+
 #### Кузница и подключения
 
 - Меню «Макет» и «Разрешение» открываются поверх обоих редакторов. Разрешение сохраняется в черновиках и локальных пресетах. Отдельные параметры можно сбросить кнопкой ↶.
@@ -128,6 +136,14 @@
 ## English
 
 ### 2.1.0 — 2026-12-20
+
+#### Pre-release fixes
+
+- Removed persona and character card macros stay removed. Connection checks and zero-depth drafts using the current SillyTavern model no longer include chat history.
+- Closing the wardrobe or changing categories cancels photo descriptions. Switching connections no longer redirects a pending photo upload.
+- Truncated JSON and invalid panel numbers stop generation and preserve the previous draft. Pressing Enter in the style name saves the style without starting generation.
+- After a chat switch, imported presets stay in the library without being applied. Local styles and layouts no longer override the displayed defaults. Legacy `customStyle` values migrate again.
+- PNG export reports unavailable images and allows a retry. The viewer can page through comics in one message. Clearing history requires confirmation, and screen readers can identify the delete button.
 
 #### Forge and connections
 

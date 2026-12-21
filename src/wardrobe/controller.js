@@ -93,7 +93,9 @@ export function createWardrobeController(dependencies) {
         });
     }
 
+    let descriptionController;
     function closeWardrobeModal() {
+        descriptionController?.abort();
         const root = state.wardrobeModal;
         root?.remove();
         state.wardrobeModal = null;
@@ -104,6 +106,7 @@ export function createWardrobeController(dependencies) {
     }
 
     function renderWardrobeModal() {
+        descriptionController?.abort();
         const root = state.wardrobeModal;
         const body = root?.querySelector('.bbcf-wardrobe-modal-body');
         if (!body) return;
@@ -477,6 +480,7 @@ export function createWardrobeController(dependencies) {
 
         // A new form is a new editing session, even when reopening the same item.
         async function selectImage(file) {
+            descriptionController?.abort();
             const request = ++selection;
             const current = () => form.isConnected && state.wardrobeEditingId === editingId && selection === request;
             submit.disabled = true;
@@ -525,16 +529,28 @@ export function createWardrobeController(dependencies) {
             state.wardrobeEditingId = null;
             renderWardrobeModal();
         });
+        const categoryInput = form.querySelector('#bbcf-wardrobe-editor-category');
+        categoryInput.addEventListener('change', () => descriptionController?.abort());
         describe.addEventListener('click', async () => {
+            const controller = new AbortController();
+            descriptionController = controller;
+            const { apiType, model, endpoint, apiKey, activeImageConnectionProfileId } = getSettings();
+            const profile = { apiType, model, endpoint, apiKey, activeImageConnectionProfileId };
+            const path = pathInput.value;
             const request = selection;
             const textarea = form.querySelector('#bbcf-wardrobe-editor-description');
             const originalText = textarea.value;
             const category = form.querySelector('#bbcf-wardrobe-editor-category').value || 'full';
-            const current = () => form.isConnected && selection === request;
+            const current = () => {
+                if (controller.signal.aborted || !form.isConnected || selection !== request
+                    || categoryInput.value !== category || pathInput.value !== path || state.wardrobeEditingId !== editingId) return false;
+                const settings = getSettings();
+                return Object.keys(profile).every(key => profile[key] === settings[key]);
+            };
             describing = true;
             try {
                 const description = await withBusyButton(describe, '<i class="fa-solid fa-spinner fa-spin"></i><span>Описываю</span>',
-                    () => describeWardrobeImage(pathInput.value, category));
+                    () => describeWardrobeImage(path, category, profile, current, controller.signal));
                 if (current() && textarea.value === originalText) {
                     textarea.value = description;
                     notifySuccess('Описание готово.');
@@ -542,6 +558,7 @@ export function createWardrobeController(dependencies) {
             } catch (error) {
                 if (current()) notifyError(error?.message || String(error));
             } finally {
+                if (descriptionController === controller) descriptionController = null;
                 describing = false;
                 describe.disabled = submit.disabled || !pathInput.value;
             }
@@ -666,18 +683,19 @@ export function createWardrobeController(dependencies) {
         refreshWardrobeSummary();
     }
 
-    async function describeWardrobeImage(path, category) {
-        const settings = getSettings();
+    async function describeWardrobeImage(path, category, settings, current, signal) {
         if (!settings.apiKey) throw new Error('Для описания нужен API key.');
         const model = settings.model || getKnownModelsForProvider(settings.apiType)[0];
         if (!model && settings.apiType !== 'naistera') throw new Error('Выбери модель для описания.');
-        const dataUrl = await fetchUrlAsDataUrl(path);
+        const dataUrl = await fetchUrlAsDataUrl(path, signal);
+        if (!current()) return;
         const parsed = parseImageDataUrl(dataUrl);
         const prompt = getWardrobeDescriptionPrompt(category);
         if (settings.apiType === 'gemini') {
             const endpoint = settings.endpoint || 'https://generativelanguage.googleapis.com';
             const result = await fetchJson(normalizeGeminiGenerateUrl(endpoint, model), {
                 method: 'POST',
+                signal,
                 headers: geminiApiHeaders({ ...settings, endpoint }),
                 body: JSON.stringify({
                     contents: [{
@@ -697,6 +715,7 @@ export function createWardrobeController(dependencies) {
             if (!settings.endpoint) throw new Error('Для OpenAI chat укажи endpoint.');
             const result = await fetchJson(`${normalizeOpenAiBase(settings.endpoint)}/chat/completions`, {
                 method: 'POST',
+                signal,
                 headers: imageApiHeaders(settings),
                 body: JSON.stringify({
                     model,

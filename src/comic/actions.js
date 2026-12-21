@@ -102,8 +102,8 @@ export function createComicActions(dependencies) {
         const open = event => {
             event.preventDefault();
             event.stopPropagation();
-            const page = getComicPages(chatMessage)[0];
-            if (page) openComicLightbox(page);
+            const pages = getComicPages(chatMessage);
+            if (pages.length) openComicLightbox(pages[0], pages);
         };
         bindTouchSafeAction(button, open);
         button.addEventListener('keydown', event => {

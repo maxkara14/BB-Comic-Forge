@@ -384,7 +384,7 @@ export function createProviderSettingsController(dependencies) {
             const profile = profileId ? getSupportedTavernDraftProfiles().find(item => item.id === profileId) : null;
             if (profile) return `Используется сохранённый профиль SillyTavern: ${profile.name || profile.id}.`;
             if (profileId) return 'Выбранный профиль SillyTavern недоступен или не поддерживает текстовую генерацию.';
-            return 'Используется текущая текстовая модель SillyTavern.';
+            return 'Используется текущая модель SillyTavern. При глубине выше 0 для комикса ST может добавить историю сверх выбранных сообщений.';
         }
         if (mode === 'openai-chat') return 'OpenAI-compatible /chat/completions.';
         if (mode === 'gemini') return 'Gemini-compatible generateContent.';

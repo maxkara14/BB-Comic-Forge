@@ -52,10 +52,15 @@ export function createAiDraftController(dependencies) {
         try {
             throwIfAborted(signal);
             const prompt = buildDraftPrompt(root, autoDefaults) + (revision ? `\n\nRevise the current comic draft according to the user's request below. Use the chat context to select the requested moment, including a later part of the same message if requested. Preserve unaffected details and character continuity. Return the COMPLETE updated draft in the original JSON schema, not a patch. Use empty arrays for removed bubbles, inserts or SFX. The current editor fields below contain plain text and pipe-separated lines. Do not generate an image.\n\nCurrent draft:\n${JSON.stringify({ ...original, tagBundle: undefined, panelTags: undefined })}\n\nUser revision request:\n${revision}` : '');
-            const raw = await runCancellableDraftPrompt(prompt, signal);
+            const raw = await runCancellableDraftPrompt(prompt, signal, { isolated: getSettings().contextMessages === 0 });
             throwIfAborted(signal);
             if (target && !target(getContext())) throw createCancellationError();
-            const draft = extractJsonObject(raw);
+            let draft;
+            try {
+                draft = extractJsonObject(raw);
+            } catch {
+                throw new Error('Модель вернула неполный черновик или некорректный JSON. Прежний черновик сохранён.');
+            }
             const count = (autoDefaults ?? original).panelCount;
             if (Array.isArray(draft.panel_notes) && draft.panel_notes.length !== count) {
                 throw new Error(`Ожидалось описаний панелей: ${count}, получено: ${draft.panel_notes.length}. Прежний черновик сохранён.`);
@@ -64,6 +69,13 @@ export function createAiDraftController(dependencies) {
                 throw new Error(revision
                     ? 'Модель вернула неполную корректировку. Прежний черновик сохранён.'
                     : 'Модель вернула неполный черновик. Прежний черновик сохранён. Попробуйте собрать заново.');
+            }
+            for (const item of [...draft.bubbles, ...draft.inserts, ...draft.sfx]) {
+                if (item.panel === undefined) continue;
+                const number = Number(item.panel);
+                if (!['number', 'string'].includes(typeof item.panel) || !Number.isInteger(number) || number < 1 || number > count) {
+                    throw new Error(`У реплики, вставки или звука неверный номер панели. Ожидается от 1 до ${count}. Прежний черновик сохранён.`);
+                }
             }
             if (!root.isConnected || scope !== getSavedDraftProfileKey() || chat !== getContext().chat) throw createCancellationError();
             if (JSON.stringify(readDraftFromModal(root)) !== JSON.stringify(original)) throw new Error('Черновик изменён во время запроса. Ответ не применён; ваши правки сохранены.');

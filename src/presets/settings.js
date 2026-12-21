@@ -424,8 +424,8 @@ export function createPresetSettingsController(dependencies) {
         const draftRoot = state.modal?.isConnected ? state.modal : null;
         const selectedStyle = getStylePresetById(styleValue, settings) ? styleValue : settings.stylePreset;
         const selectedLayout = getLayoutPresetById(layoutValue, settings) ? layoutValue : settings.layout;
-        updateSelectOptions(settingsRoot?.querySelector('#bbcf-style-preset'), buildStyleOptionsHtml(settings, selectedStyle), selectedStyle);
-        updateSelectOptions(settingsRoot?.querySelector('#bbcf-layout'), buildLayoutOptionsHtml(settings, selectedLayout), selectedLayout);
+        updateSelectOptions(settingsRoot?.querySelector('#bbcf-style-preset'), buildStyleOptionsHtml(settings, settings.stylePreset), settings.stylePreset);
+        updateSelectOptions(settingsRoot?.querySelector('#bbcf-layout'), buildLayoutOptionsHtml(settings, settings.layout), settings.layout);
         const draftStyle = styleValue !== null ? selectedStyle : (getStylePresetById(valueOf(draftRoot, '#bbcf-draft-style'), settings) ? valueOf(draftRoot, '#bbcf-draft-style') : selectedStyle);
         const draftLayout = layoutValue !== null ? selectedLayout : (getLayoutPresetById(valueOf(draftRoot, '#bbcf-draft-layout'), settings) ? valueOf(draftRoot, '#bbcf-draft-layout') : selectedLayout);
         updateSelectOptions(draftRoot?.querySelector('#bbcf-draft-style'), buildStyleOptionsHtml(settings, draftStyle), draftStyle);
@@ -738,7 +738,7 @@ export function createPresetSettingsController(dependencies) {
             event.target.value = '';
             if (!file) return;
             try {
-                const outcome = await importPortablePresetFile(file, root, source);
+                const outcome = await importPortablePresetFile(file, root, source, canApply);
                 if (!outcome) return;
                 if (outcome.applied) {
                     await popup.completeAffirmative();
@@ -934,7 +934,7 @@ export function createPresetSettingsController(dependencies) {
         };
     }
 
-    async function importPortablePresetFile(file, root, source) {
+    async function importPortablePresetFile(file, root, source, canApply) {
         if (file.size > 1024 * 1024) throw new Error('Файл пресета больше 1 МБ.');
         let raw;
         try {
@@ -946,7 +946,8 @@ export function createPresetSettingsController(dependencies) {
         const result = await showPortablePresetPreview(portable);
         if (result !== POPUP_RESULT.AFFIRMATIVE && result !== POPUP_RESULT.CUSTOM1) return null;
         const imported = installPortablePreset(portable);
-        const apply = result === POPUP_RESULT.AFFIRMATIVE;
+        const requestedApply = result === POPUP_RESULT.AFFIRMATIVE;
+        const apply = requestedApply && canApply();
         if (apply && source !== 'forge') {
             const settings = getSettings();
             settings.activeDraftPromptPresetId = imported.id;
@@ -958,7 +959,8 @@ export function createPresetSettingsController(dependencies) {
             applyDraftPromptPreset(root, { source, notify: false, presetId: imported.id });
             notifySuccess('Пресет импортирован и применён.');
         } else {
-            notifySuccess('Пресет импортирован. Он доступен в списке наборов.');
+            if (requestedApply) notifyWarning('Пресет импортирован без применения. Чат или редактор изменился. Открой библиотеку заново.');
+            else notifySuccess('Пресет импортирован. Он доступен в списке наборов.');
         }
         return { preset: imported, applied: apply };
     }

@@ -19,10 +19,8 @@ export function migrateDraftPrompt(value) {
         '- Place inserts only where they improve readability and do not overcrowd the panel.',
     ].join('\n');
     const rawPrompt = String(value || '');
-    const isLegacyDefaultPrompt = rawPrompt.includes('Create a concise comic page draft from the roleplay context.')
-        && rawPrompt.includes('"scene": "page-level visual scene summary for image generation"')
-        && rawPrompt.includes('"panel_notes": ["panel 1 visual beat", "panel 2 visual beat"]');
-    let prompt = isLegacyDefaultPrompt ? DEFAULT_DRAFT_PROMPT : String(value || DEFAULT_DRAFT_PROMPT);
+    // A user may deliberately omit persona and card data, even in a legacy template.
+    let prompt = rawPrompt || DEFAULT_DRAFT_PROMPT;
     prompt = prompt.replace(
         '- Bubble text must be in Russian, 4 to 8 words per bubble.',
         '- Bubble text must be in Russian, usually 4 to 12 words per bubble; allow up to 16 only for plot-critical clarity.',
@@ -45,12 +43,6 @@ export function migrateDraftPrompt(value) {
             `${newInsertRules}\n- Do not write explicit sexual content.`,
         );
         prompt = prompt.replace(/"fanservice_panel"\s*:\s*0/g, insertExample);
-    }
-    if (prompt.includes('{{recent_chat}}') && prompt.includes('{{character_lock}}') && !prompt.includes('{{user_persona}}')) {
-        prompt = prompt.replace(
-            'Existing character lock:\n{{character_lock}}',
-            'Existing character lock:\n{{character_lock}}\n\nUser persona:\n{{user_persona}}\n\nCurrent character card:\n{{character_context}}',
-        );
     }
     return prompt;
 }

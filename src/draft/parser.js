@@ -6,7 +6,6 @@ export function extractJsonObject(raw) {
         text,
         ...extractCodeFenceBodies(text),
         findBalancedJsonObject(text),
-        repairTruncatedJsonObject(text),
         text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1),
     ].filter(Boolean));
     for (const candidate of candidates) {
@@ -55,42 +54,6 @@ function findBalancedJsonObject(text) {
         }
     }
     return '';
-}
-
-function repairTruncatedJsonObject(text) {
-    const source = String(text || '');
-    const start = source.indexOf('{');
-    if (start === -1) return '';
-    let out = '';
-    const stack = [];
-    let inString = false;
-    let escaped = false;
-    for (let index = start; index < source.length; index++) {
-        const char = source[index];
-        out += char;
-        if (inString) {
-            if (escaped) escaped = false;
-            else if (char === '\\') escaped = true;
-            else if (char === '"') inString = false;
-            continue;
-        }
-        if (char === '"') {
-            inString = true;
-        } else if (char === '{') {
-            stack.push('}');
-        } else if (char === '[') {
-            stack.push(']');
-        } else if (char === '}' || char === ']') {
-            const expected = stack[stack.length - 1];
-            if (char === expected) stack.pop();
-            if (!stack.length) return out;
-        }
-    }
-    if (!out || !stack.length) return '';
-    if (inString) out += '"';
-    out = out.replace(/,\s*$/, '');
-    while (stack.length) out += stack.pop();
-    return out;
 }
 
 function loosenDraftJson(text) {

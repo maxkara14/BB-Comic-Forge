@@ -116,25 +116,35 @@ export async function renderComicPageToPng(page) {
 }
 
 async function waitForImages(root) {
-    const images = Array.from(root.querySelectorAll('img'));
-    await Promise.all(images.map(img => {
-        if (img.complete && img.naturalWidth) return Promise.resolve();
-        return new Promise(resolve => {
-            img.addEventListener('load', resolve, { once: true });
-            img.addEventListener('error', resolve, { once: true });
-        });
+    await Promise.all(Array.from(root.querySelectorAll('img'), async (img, index) => {
+        img.loading = 'eager';
+        let timer;
+        try {
+            await Promise.race([
+                img.decode(),
+                new Promise((_, reject) => { timer = setTimeout(reject, 30000); }),
+            ]);
+        } catch {
+            throw new Error(`Не удалось загрузить изображение №${index + 1}. Проверь файл и повтори экспорт.`);
+        } finally {
+            clearTimeout(timer);
+        }
     }));
 }
 
 async function inlineCloneImages(root) {
     const images = Array.from(root.querySelectorAll('img'));
-    for (const img of images) {
+    for (const [index, img] of images.entries()) {
         const src = img.getAttribute('src') || '';
-        if (!src || /^data:image\//i.test(src)) continue;
+        if (/^data:image\//i.test(src)) continue;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 30000);
         try {
-            img.setAttribute('src', await fetchUrlAsDataUrl(src));
-        } catch (error) {
-            console.warn('[BB Comic Forge] export image inline failed', src, error);
+            img.setAttribute('src', await fetchUrlAsDataUrl(src, controller.signal));
+        } catch {
+            throw new Error(`Не удалось встроить изображение №${index + 1} в PNG. Проверь файл и повтори экспорт.`);
+        } finally {
+            clearTimeout(timer);
         }
     }
 }

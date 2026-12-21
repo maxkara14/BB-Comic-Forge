@@ -19,6 +19,32 @@ async function load(path, globals = {}) {
     return module.namespace;
 }
 
+test('normalizing an edited draft template never restores removed context macros', async () => {
+    const { normalizeBaseSettings } = await load('settings/normalize.js');
+    const draftPrompt = '{{recent_chat}}\nExisting character lock:\n{{character_lock}}';
+    const settings = { draftPrompt };
+    normalizeBaseSettings(settings);
+    normalizeBaseSettings(settings);
+    assert.equal(settings.draftPrompt, draftPrompt);
+});
+
+test('legacy customStyle migrates only when customPrompt is absent', async () => {
+    const { normalizeBaseSettings } = await load('settings/normalize.js');
+    const settings = { customStyle: 'old' };
+    normalizeBaseSettings(settings);
+    assert.equal(settings.customPrompt, 'old');
+    settings.customPrompt = '';
+    normalizeBaseSettings(settings);
+    assert.equal(settings.customPrompt, '');
+});
+
+test('PNG export rejects a broken panel image before creating the canvas', async () => {
+    const { renderComicPageToPng } = await load('comic/page-export.js');
+    const image = { complete: true, naturalWidth: 0, decode: async () => { throw Error('404'); } };
+    const page = { classList: { contains: () => false }, querySelectorAll: () => [image] };
+    await assert.rejects(renderComicPageToPng(page), /\u21161/);
+});
+
 test('returning to the original chat does not revive its cancelled panel job', async () => {
     const { captureChat } = await load('generation/job.js');
     let scope = 'A';
