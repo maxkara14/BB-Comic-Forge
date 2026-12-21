@@ -1,10 +1,9 @@
-import { imageSettings, recipeCard } from './recipe.js';
+import { imageSettings, recipeCard, referenceRows, refreshReferenceRows, updateFormatBadge } from './recipe.js';
 import { tagSource } from '../draft/converter.js';
 import { formatPicker, groupEditor } from './converter.js';
-import { usesTags, formatLabel } from '../draft/formats.js';
+import { usesTags } from '../draft/formats.js';
 import { getIllustrationSource, illustrationDraft, illustrationRatios } from '../draft/illustration.js';
 import { buildStyleOptionsHtml } from '../presets/view.js';
-import { getWardrobeActiveEntries } from '../wardrobe/selectors.js';
 import { option } from './html.js';
 import { makeId } from '../core/id.js';
 import { artPresets, artRecipe } from '../presets/illustration.js';
@@ -85,11 +84,7 @@ export function renderIllustrationForm(settings = {}) {
             <details class="bbcf-advanced">
                 <summary><i class="fa-solid fa-user"></i> Персонажи и референсы <small id="bbcf-art-cast"></small></summary>
                 <div class="bbcf-advanced-body">
-                    <div class="bbcf-art-row">
-                        <span class="bbcf-hint" id="bbcf-art-refs"></span>
-                        <button class="menu_button bbcf-reference-launch" type="button"><i class="fa-solid fa-images"></i> Референсы <span></span></button>
-                        <button class="menu_button" id="bbcf-art-wardrobe" type="button"><i class="fa-solid fa-shirt"></i> Гардероб</button>
-                    </div>
+                    ${referenceRows('art')}
                     <div class="bbcf-field"><label for="bbcf-art-lock">Описание персонажей</label><textarea class="text_pole" rows="3" name="characterLock" id="bbcf-art-lock"></textarea></div>
                     <div class="bbcf-field"><label for="bbcf-art-insert">Отправка</label><select class="text_pole" name="insertMode" id="bbcf-art-insert"><option value="new">Новым сообщением</option><option value="append_last">В последнее сообщение персонажа</option></select></div>
                 </div>
@@ -346,7 +341,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         const tags = usesTags(fields.promptFormat.value);
         form.querySelectorAll('[data-art-tags]').forEach(node => node.classList.toggle('bbcf-hidden', !tags));
         form.querySelector('[data-art-text]').classList.toggle('bbcf-hidden', tags);
-        find('format-label').textContent = formatLabel(fields.promptFormat.value);
+        updateFormatBadge(find('format-label'), fields.promptFormat.value);
         find('cast').textContent = fields.characterLock.value?.trim() ? 'Есть описание' : '';
         find('update').classList.toggle('bbcf-hidden', !settings.illustrationPresets.some(p => p.id === fields.presetId.value));
         root.refreshArtGroups?.();
@@ -370,9 +365,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
     }
 
     function refreshReferences() {
-        const settings = getSettings();
-        const outfits = settings.wardrobeEnabled ? getWardrobeActiveEntries(settings).length : 0;
-        form.querySelector('#bbcf-art-refs').textContent = `Вещей · ${outfits}`;
+        refreshReferenceRows(form, getSettings());
     }
 
     function read(includeRevision = revising) {

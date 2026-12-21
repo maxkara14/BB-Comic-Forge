@@ -289,3 +289,31 @@ test('reference dialog only applies a complete upload batch to its original chat
     assert.deepEqual(applied, [[['char', { name: 'A', path: '/char' }], ['style_1', { description: 'Ink', path: '/style_1' }]]]);
     await commitReferenceEdits(new Map(), () => true, assert.fail, assert.fail);
 });
+
+test('both Forge editors count active references and worn items separately', async () => {
+    const { referenceRows, refreshReferenceRows } = await load('ui/recipe.js');
+    for (const key of ['comic', 'art']) {
+        const html = referenceRows(key);
+        assert.match(html, /bbcf-reference-launch[^>]*>[^]*?data-reference-count[^]*?<\/button>/);
+        assert.ok(html.includes('id="bbcf-' + key + '-wardrobe"'));
+        const refs = {}, clothes = {};
+        const form = { querySelector: selector => selector === '[data-reference-count]' ? refs : clothes };
+        const settings = {
+            references: [{ enabled: false, path: '/off' }, { enabled: true, path: '' }],
+            styleReferences: [{ enabled: true, path: '/style' }],
+            wardrobeEnabled: true, wardrobeItems: [{ id: 'coat' }, { id: 'hat' }],
+            wardrobeAssignments: { char: { full: 'coat' } },
+        };
+        refreshReferenceRows(form, settings);
+        assert.equal(refs.textContent, '1 активен');
+        assert.equal(clothes.textContent, '1 вещь');
+        settings.references[0].enabled = true;
+        settings.wardrobeAssignments.char.accessories = 'hat';
+        refreshReferenceRows(form, settings);
+        assert.equal(refs.textContent, '2 активных');
+        assert.equal(clothes.textContent, '2 вещи');
+        settings.wardrobeEnabled = false;
+        refreshReferenceRows(form, settings);
+        assert.equal(clothes.textContent, '0 вещей');
+    }
+});

@@ -988,3 +988,19 @@ test('chat restore routes to its own profile and drops one-time overrides even f
     form.syncRecipe(settings, true);
     assert.equal(form.imageSettings(settings).model, 'general');
 });
+
+test('Forge preset badges distinguish text, strict tags and legacy hybrid formats', async () => {
+    const { updateFormatBadge } = await load('ui/recipe.js');
+    const badge = {};
+    for (const [value, icon, label] of [
+        ['text', 'fa-file-lines', 'Текстовый промпт'],
+        ['tags', 'fa-tags', 'Danbooru'],
+        ['danbooru', 'fa-puzzle-piece', 'Гибридный промпт'],
+        ['unknown', 'fa-file-lines', 'Текстовый промпт'],
+    ]) {
+        updateFormatBadge(badge, value);
+        assert.ok(badge.innerHTML.includes(icon));
+        assert.ok(badge.innerHTML.includes(label));
+        assert.ok(badge.className.endsWith(value === 'unknown' ? 'text' : value));
+    }
+});

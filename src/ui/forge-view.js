@@ -1,5 +1,5 @@
 import { compositionControls } from './art-size.js';
-import { recipeCard } from './recipe.js';
+import { recipeCard, referenceRows } from './recipe.js';
 import { formatPicker, groupEditor } from './converter.js';
 import { MAX_PANELS } from '../core/constants.js';
 import { buildDraftPromptPresetOptionsHtml } from '../draft/view.js';
@@ -149,11 +149,7 @@ export function renderForgeHtml(settings, savedDraft) {
                         <details class="bbcf-advanced">
                             <summary><i class="fa-solid fa-user"></i> Персонажи и референсы <small id="bbcf-forge-character-summary"></small></summary>
                             <div class="bbcf-advanced-body">
-                                <div class="bbcf-art-row">
-                                    <span id="bbcf-comic-refs" class="bbcf-hint"></span>
-                                    <button class="menu_button bbcf-reference-launch" type="button"><i class="fa-solid fa-images"></i> Референсы <span></span></button>
-                                    <button class="menu_button" id="bbcf-comic-wardrobe" type="button"><i class="fa-solid fa-shirt"></i> Гардероб</button>
-                                </div>
+                                ${referenceRows('comic')}
                                 <div class="bbcf-field">
                                     <label for="bbcf-draft-lock">Описание персонажей</label>
                                     <textarea id="bbcf-draft-lock" class="text_pole" rows="4">${escapeHtml(savedDraft.characterLock)}</textarea>

@@ -1,10 +1,47 @@
+import { getWardrobeActiveEntries } from '../wardrobe/selectors.js';
 import { option } from './html.js';
 import { artPresets, artRecipe } from '../presets/illustration.js';
 import { getLayoutPresetById, getBuiltinSinglePageAspectRatio } from '../presets/resolvers.js';
 import { comicExamples } from '../draft/view.js';
-import { formatLabel, usesTags } from '../draft/formats.js';
+import { formatLabel, normalizeFormat, usesTags } from '../draft/formats.js';
 import { selectedReferenceCount } from '../providers/view.js';
 import { comicImageSettings, previousImageLimit, buildImageRequestOptions } from '../providers/image-options.js';
+
+const formatBadges = {
+    text: ['fa-file-lines', 'Текстовый промпт'],
+    tags: ['fa-tags', 'Danbooru'],
+    danbooru: ['fa-puzzle-piece', 'Гибридный промпт'],
+};
+
+export function updateFormatBadge(node, value) {
+    if (!node) return;
+    const format = normalizeFormat(value);
+    const className = `bbcf-format-badge bbcf-format-${format}`;
+    if (node.className === className) return;
+    const [icon, label] = formatBadges[format];
+    node.className = className;
+    node.innerHTML = `<i class="fa-solid ${icon}" aria-hidden="true"></i><span>${label}</span>`;
+}
+
+export function referenceRows(key) {
+    return `<div class="bbcf-reference-rows">
+        <button class="menu_button bbcf-reference-launch" type="button">
+            <i class="fa-solid fa-images"></i>Референсы<span data-reference-count></span><i class="fa-solid fa-chevron-right"></i>
+        </button>
+        <button class="menu_button" id="bbcf-${key}-wardrobe" type="button">
+            <i class="fa-solid fa-shirt"></i>Гардероб<span data-outfit-count></span><i class="fa-solid fa-chevron-right"></i>
+        </button>
+    </div>`;
+}
+
+const plurals = new Intl.PluralRules('ru');
+export function refreshReferenceRows(form, settings) {
+    const refs = [...settings.references, ...settings.styleReferences].filter(item => item.enabled && item.path).length;
+    const outfits = settings.wardrobeEnabled ? getWardrobeActiveEntries(settings).length : 0;
+    const things = { one: 'вещь', few: 'вещи', many: 'вещей' };
+    form.querySelector('[data-reference-count]').textContent = refs + (plurals.select(refs) === 'one' ? ' активен' : ' активных');
+    form.querySelector('[data-outfit-count]').textContent = outfits + ' ' + things[plurals.select(outfits)];
+}
 
 export function recipeCard(key, options, controls) {
     const art = key === 'art';
@@ -161,8 +198,7 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
         const model = image.missingImageProfile ? 'Профиль недоступен'
             : (image.apiType === 'naistera' ? image.naisteraModel : image.model) || 'Не выбрана';
         const refs = selectedReferenceCount(image);
-        const badge = form.querySelector('.bbcf-reference-launch span');
-        if (badge) badge.textContent = [...settings.references, ...settings.styleReferences].filter(item => item.enabled && item.path).length;
+        refreshReferenceRows(form, settings);
         const previous = previousImageLimit(image);
         const count = draft.generationMode === 'panels' ? draft.panelCount : 1;
         const tags = usesTags(draft.promptFormat);
