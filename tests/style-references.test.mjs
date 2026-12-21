@@ -277,6 +277,13 @@ test('reference headings style upgraded disclosure buttons and interactive style
     assert.match(disclosure, /if \(details.hasAttribute\('data-bbcf-native-details'\)\) continue/);
 });
 
+test('reference dialog scrolls the list instead of squeezing cards and clipping actions', () => {
+    const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+    const body = css.match(/\.bbcf-reference-editor \.bbcf-ref-body \{([^}]*)\}/)?.[1];
+    assert.match(body, /grid-auto-rows: max-content;/);
+    assert.match(body, /overflow-y: auto;/);
+});
+
 test('reference dialog only applies a complete upload batch to its original chat', async () => {
     const { commitReferenceEdits } = await load('wardrobe/reference-editor.js');
     const edits = new Map([['char', { name: 'A', path: dataUrl }], ['style_1', { description: 'Ink', path: dataUrl }]]);

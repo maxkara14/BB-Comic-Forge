@@ -4105,6 +4105,8 @@ body.bbcf-lightbox-open {
 .bbcf-reference-editor .bbcf-ref-body {
     padding: 0 14px 14px;
     display: grid;
+    grid-auto-rows: max-content;
+    align-content: start;
     gap: 10px;
     overflow-y: auto;
     overscroll-behavior: contain;
