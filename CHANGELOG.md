@@ -4,6 +4,15 @@
 
 ## Русский
 
+### Ещё не выпущено
+
+- В общей библиотеке появились разделы «Пресеты генерации», «Стили» и «Макеты». Обе коллекции пресетов можно просматривать без смены редактора.
+- Меню «⋯» в редакторе и библиотеке позволяет переименовать, дублировать и удалить свой пресет. Встроенные пресеты можно копировать. При удалении только пресета сохраняются сцены, стили и макеты.
+- В иллюстрациях доступен каталог с поиском и сохранением стилей и макетов страниц. Выбор размера кадра и раскладки комикса разделён на «Пропорции» и «Макет страницы».
+- Теги NAI из пресетов иллюстраций получили пометку «Из пресета». Их можно сохранить как самостоятельный стиль.
+- Меню «⋯» остаётся в границах библиотеки. Исправлены отступы у стрелок раскрытия и значков удаления. «Оставить мои» находится под «Обновить теги».
+- Генерацию изображений можно отменить в Кузнице. При раздельной генерации готовые панели остаются в превью.
+
 ### 2.1.0 — 2026-12-20
 
 #### Исправления перед выпуском
@@ -134,6 +143,15 @@
 История начата с этого файла. Ранние изменения не реконструируются полностью; даты и ссылки на коммиты выше взяты из Git.
 
 ## English
+
+### Unreleased
+
+- The shared library now groups generation presets, styles, and layouts. Browse illustration and comic presets without changing editors.
+- Use the **⋯** menu in the editor or library to rename, duplicate, or delete your presets. Built-in presets can be copied. Deleting only a preset keeps scenes, styles, and layouts intact.
+- The illustration editor now includes a searchable catalog for finding and saving styles and comic layouts. Separate labels identify illustration aspect ratios and comic page layouts.
+- NAI tags from illustration presets are marked **Из пресета** (From preset) and can be saved as independent styles.
+- The **⋯** menu stays within the library. Disclosure arrows and delete icons have more spacing. **Оставить мои** (Keep mine) now sits below **Обновить теги** (Update tags).
+- Image generation can be canceled in the Forge. When generating panels separately, finished panels stay in the preview.
 
 ### 2.1.0 — 2026-12-20
 

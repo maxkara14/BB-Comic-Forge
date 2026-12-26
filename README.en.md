@@ -16,7 +16,7 @@ This README is available in English; translating the extension interface is a se
 | --- | --- |
 | 📝 **Drafting** | AI drafts from the chat, character card, and user persona; edit the scene, character lock, panels, dialogue, SFX, and insets |
 | 🎨 **Generation** | Generate panels separately or a whole page as one image; up to 6 panels and 6 concurrent requests |
-| 🧩 **Presets** | Styles, layouts, draft sets, and portable `*.bbcf-preset.json` files; a library with search, filters, import, and export |
+| 🧩 **Presets** | One library for generation presets, text styles, NAI tags, and page layouts. Import and export comic presets as `*.bbcf-preset.json` files |
 | 🖼️ **Visual references** | Character, NPC, and user references; a shared wardrobe library with outfits selected separately for each chat |
 | 🔎 **Review** | Inspect the final image prompt, regenerate a panel, enlarge a page, export PNG, and send to chat |
 | 📚 **History** | Up to 24 saved comics and illustrations in total. The workshop shows entries for the current chat |
@@ -96,9 +96,9 @@ Pick a preset, framing and aspect ratio. Use **Черновик из чата** 
 
 An illustration preset saves the draft instruction, format, style, framing, ratio and negative prompt. Scene text, cast and dialogue stay in the draft. The illustration default instruction is separate from the comic prompt. Additional ratios such as 3:4 require compatible endpoints to accept the requested dimensions. Classic GPT Image retains 1:1, 2:3 and 3:2.
 
-### Layout and resolution
+### Aspect ratio, page layout, and resolution
 
-Use **Макет** for illustration proportions or a comic layout. The panel count is independent. **Разрешение** applies to one illustration, a whole page or each panel depending on the mode. Changes stay in the draft. Save a preset to reuse them. The **↶** arrow restores one value from the preset or defaults and keeps other edits.
+Use **Пропорции** (Aspect ratio) for an illustration and **Макет страницы** (Page layout) for a comic. You can change the panel count separately. **Разрешение** applies to one illustration, a whole page or each panel depending on the mode. Changes stay in the draft. Save a preset to reuse them. The **↶** arrow restores one value from the preset or defaults and keeps other edits.
 
 - OpenAI-compatible Images with **Из Кузницы** supports standard dimensions, 1K, 2K, 4K and **Своё…**. For example, 3:4 at 2K requests 1536×2048. The chain button links width and height in custom mode. The server must accept the requested dimensions.
 - Gemini / Nano Banana can request up to 8K on supported models such as Nano Banana 3. Grok offers 1K and 2K. GPT Image 2/2.5 enforces pixel limits.
@@ -128,7 +128,7 @@ Click **Собрать теги** or generate an image. If tags are missing, the
 
 Edit the instructions under **Настройки черновика → Преобразование в теги**, click **Сохранить как…** and select the new preset. The Forge appends the JSON schema. The macros `{{scene}}`, `{{character_lock}}`, `{{panel_notes}}`, `{{framing}}` and `{{style_tags}}` supply draft fields. Built-in presets also pass descriptions of enabled references via `{{references}}` and equipped items via `{{wardrobe}}` when wardrobe descriptions are enabled. Remove a macro to omit that input. The conversion request excludes photos and chat history.
 
-Both editors share **Пресеты → Стили NAI**. Edit style tags directly in the current draft. To reuse a variation, enter a name and click **Сохранить как новый**. Use **Обновить** to update your own library style. Existing drafts keep their copy of the tags.
+Both editors share **Пресеты → Стили → Теги NAI** (Presets → Styles → NAI tags). **Из пресета** marks tags from an illustration preset. To edit them independently, select the style, enter a name, and click **Сохранить как отдельный стиль** (Save as a separate style). For custom tags, use **Сохранить как новый** (Save as new). Use **Обновить** to update your own library style. Existing drafts keep their copy of the tags.
 
 Each chat has separate comic and illustration drafts. Opening another message shows empty description and direction fields. Return to the previous message to resume your work. The first edit or a successful AI draft replaces the saved illustration draft. Both modes share references, wardrobe, history and connections. Illustration and comic sizes are independent. Automatic generation still creates comics.
 
@@ -171,7 +171,7 @@ OpenAI Images uses `images/generations` without references and `images/edits` wh
 
 For OpenAI Images, under **Image parameters → Model parameters** (labelled “Параметры модели”), select the API format and save it in the connection profile:
 
-- **OpenAI-compatible** supports three size policies (see below). If your NAI proxy requires exact dimensions, choose **Из Кузницы**, then select **13:19** under **Макет** and **По умолчанию** under **Разрешение** for 832×1216. For comics, choose **832×1216 · NAI** under **Размер комикса, пикс.** in connection settings. This applies to each separately generated panel or the whole page for a single request. A landscape option of 1216×832 is also available. The proxy must support the requested size.
+- **OpenAI-compatible** supports three size policies (see below). If your NAI proxy requires exact dimensions, choose **Из Кузницы**, then select **13:19** under **Пропорции** and **По умолчанию** under **Разрешение** for 832×1216. For comics, choose **832×1216 · NAI** under **Размер комикса, пикс.** in connection settings. This applies to each separately generated panel or the whole page for a single request. A landscape option of 1216×832 is also available. The proxy must support the requested size.
 - **GPT Image 1 / 1.5 / Mini** offers standard sizes and `auto`, `low`, `medium`, `high` quality.
 - **GPT Image 2 / 2.5** maps resolution and aspect ratio to `size`. The 2.5 mode also offers `xhigh` and `max`. An optional exact size such as `2560x1440` overrides the resolution and ratio presets.
 - **Grok Imagine Image 2.0** sends `resolution: 1k/2k`, `aspect_ratio`, and `auto`, `low`, `medium` quality. References go to `/images/edits` as JSON: `image` for one source, `images` for multiple sources. Up to five images total, including wardrobe images; errors never trigger a reference-free retry in Grok mode.
@@ -237,9 +237,23 @@ Draft sets support recurring scenarios such as action, quiet dialogue, vertical 
 
 Automatic generation prepares the page separately and replaces the manual draft only when the entire page succeeds. Errors and cancellation preserve your work. For a partial result, check the preview and retry the failed panels. If you edit your draft while images are being generated, the finished page stays in the preview for manual posting.
 
+## 📚 Preset library
+
+Open **Пресеты** (Presets) in the Forge toolbar. The library starts in the current editor mode.
+
+- **Пресеты генерации** (Generation presets). Switch between **Иллюстрации** (Illustrations) and **Комиксы** (Comics) to browse both collections. To apply a preset, open the matching editor mode.
+- **Стили** (Styles). Choose **Текстовые** for written style descriptions or **Теги NAI** for tag sets. If your prompt uses tags, the Forge asks for confirmation before switching to a text prompt.
+- **Макеты** (Layouts). Inspect panel ratios and page descriptions. You can apply layouts in comic mode.
+
+In either editor, open **Настроить → Каталог стилей и макетов** (Configure → Style and layout catalog) to find or save styles and layouts without leaving your draft. For example, you can save a comic layout while working on an illustration. The current frame keeps its aspect ratio.
+
+Use **⋯** next to the preset name or on its library card to duplicate any preset. You can also rename your own presets or delete them after confirmation. Deleting only the preset keeps scenes intact and switches linked drafts to **Текущие настройки** (Current settings). Styles and layouts stay in the library.
+
+Choose 2, 4, or 6 columns on desktop. Phones show one column and retain your desktop preference.
+
 If the chat changes while the preset library is open, reopen the library to apply a preset in the current chat.
 
-### Portable presets
+### Portable comic presets
 
 Export creates a versioned `*.bbcf-preset.json` file containing:
 
@@ -252,7 +266,7 @@ Export creates a versioned `*.bbcf-preset.json` file containing:
 
 Portable files exclude API keys, endpoints, connection profiles, the current scene, characters, panels, dialogue, insets, SFX, references, and wardrobe items. Before import, Comic Forge previews the contents and offers to add the preset to the library or add and apply it immediately.
 
-The library supports search, filters, preview, application, updating from current settings, renaming, duplication, export, and deletion. On desktop, choose 2, 4, or 6 library columns. On phones, the library temporarily uses one column without changing the saved preference.
+Under **Пресеты генерации → Комиксы**, use search or filter by **Мои** (Mine) and **Импортированные** (Imported). To export a built-in preset, first make a copy with **⋯ → Дублировать** (Duplicate).
 
 After applying a draft preset, the selected style and layout names are refreshed in the editor and settings summary. The deletion dialog lists the linked saved style and layout and where they are used. Delete only the preset to retain these library items, or explicitly delete it together with them. Combined deletion switches affected settings, other presets and saved drafts to the default style and layout while preserving scenes, dialogue and references. Cancel changes nothing. Direct deletion of a style or layout shows every affected reference before confirmation.
 
@@ -307,7 +321,7 @@ After an error, click **Скопировать диагностику** below th
 
 Before posting, click **Повторить неудачные** to retry only the remaining failed panels using the original plan. Completed panels stay in place. After changing the draft, connection or references, retry individual panels with the current settings. Post the result manually after a retry.
 
-You can also send the finished panels without retrying. Automatic posting and PNG export require a complete page. Switching chats cancels generation. Connection changes apply to the next run.
+Click **Отменить генерацию** (Cancel generation) to stop the current run in the Forge. When generating panels separately, completed panels stay in the preview. You can send them without retrying. Automatic posting and PNG export require a complete page. Switching chats cancels generation. Connection changes apply to the next run.
 
 **Tab** and **Shift+Tab** move focus within the open dialog. **Escape** closes the topmost dialog. Closing or minimizing the forge returns focus to the launcher.
 
