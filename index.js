@@ -1282,6 +1282,8 @@ function openForgeModal(options = {}) {
     bindFinalPromptPreview(root);
     renderComicHistory(root);
     draftActions.bind(root);
+    root.querySelector('#bbcf-art-save-style')?.addEventListener('click', () => saveStyleFromDraft(root, true));
+    root.querySelector('#bbcf-art-save-layout')?.addEventListener('click', () => saveLayoutFromDraft(root, true));
     root.querySelector('#bbcf-draft-save-style')?.addEventListener('click', () => saveStyleFromDraft(root));
     root.querySelector('#bbcf-draft-save-layout')?.addEventListener('click', () => saveLayoutFromDraft(root));
     bindPresetLibraryActions(root, { source: 'forge' });

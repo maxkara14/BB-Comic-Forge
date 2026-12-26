@@ -17,7 +17,7 @@ export function compositionControls(key, layoutFields) {
             </div>
         </div>`;
     return `<div class="bbcf-composition">
-        ${menu('layout', 'table-cells-large', 'Макет', layoutFields + '<div data-tiles></div>')}
+        ${menu('layout', 'table-cells-large', key === 'art' ? 'Пропорции' : 'Макет страницы', layoutFields + '<div data-tiles></div>')}
         ${menu('size', 'expand', 'Разрешение', `
             <small data-scope></small>
             <div data-tiers></div>

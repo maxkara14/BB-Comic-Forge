@@ -1,8 +1,9 @@
 // Centralizes current preset editing so import/export can build on one UI controller later.
-import { DRAFT_SYNC_FIELDS, MAX_PANELS, SETTINGS_ID } from '../core/constants.js';
+import { DRAFT_SYNC_FIELDS, MAX_PANELS, SETTINGS_ID, VALID_ASPECT_RATIOS } from '../core/constants.js';
 import { makeId } from '../core/id.js';
 import { comicDraftPrompt } from '../draft/prompts.js';
 import { buildDraftPromptPresetOptionsHtml, comicExamples } from '../draft/view.js';
+import { artPresets } from './illustration.js';
 import { bindTagEditor } from './tag-styles.js';
 import { clampInt } from '../core/numbers.js';
 import { getLayoutPresetById as resolveLayoutPresetById, getStylePresetById as resolveStylePresetById } from './resolvers.js';
@@ -11,7 +12,7 @@ import {
     buildPresetLibraryCardsHtml,
     buildPresetLibraryHtml,
 } from './library-view.js';
-import { buildLayoutOptionsHtml, buildStyleOptionsHtml } from './view.js';
+import { bindCatalog, buildLayoutOptionsHtml, buildStyleOptionsHtml } from './view.js';
 import { DEFAULT_DRAFT_PROMPT, DEFAULT_SETTINGS } from '../settings/defaults.js';
 import { normalizeAspectPattern } from '../settings/normalizers.js';
 import { escapeHtml } from '../ui/html.js';
@@ -224,40 +225,53 @@ export function createPresetSettingsController(dependencies) {
         return preset;
     }
 
-    async function renameDraftPromptPreset(presetId) {
+    async function managePreset(action, id, art) {
         const settings = getSettings();
-        const preset = settings.draftPromptPresets.find(item => item.id === presetId);
-        if (!preset) return false;
-        const value = await Popup.show.input('Переименовать пресет', '', preset.label, {
-            okButton: 'Сохранить',
-            cancelButton: 'Отмена',
-        });
-        if (value === null) return false;
-        const label = String(value || '').trim();
-        if (!label) {
-            notifyWarning('Название пресета не может быть пустым.');
-            return false;
-        }
-        preset.label = label;
+        const list = art ? settings.illustrationPresets : settings.draftPromptPresets;
+        const presets = art ? artPresets(settings) : [...comicExamples(settings), ...list];
+        const own = list.find(p => p.id === id);
+        const source = presets.find(p => p.id === id);
+        if (!source || (!own && action !== 'duplicate')) return false;
+        if (action === 'rename') {
+            const value = await Popup.show.input('Переименовать пресет', '', own.label, {
+                okButton: 'Сохранить', cancelButton: 'Отмена',
+            });
+            if (value == null || settings !== getSettings()) return false;
+            const label = value.trim();
+            if (!label || label.length > 80 || presets.some(p => p.id !== id && p.label === label)) {
+                notifyWarning('Укажи уникальное название до 80 символов.');
+                return false;
+            }
+            // Settings normalization can replace the comic array while the dialog is open.
+            const current = (art ? settings.illustrationPresets : settings.draftPromptPresets).find(p => p.id === id);
+            if (!current) return false;
+            current.label = label;
+        } else if (action === 'duplicate') {
+            let label, n = 1;
+            do {
+                const suffix = ' — копия' + (n === 1 ? '' : ' ' + n);
+                label = source.label.slice(0, 80 - suffix.length) + suffix;
+                n++;
+            } while (presets.some(p => p.label === label));
+            const copy = { ...structuredClone(source), id: makeId(art ? 'art' : 'draft-prompt'), label };
+            if (!art) copy.importedAt = '';
+            list.unshift(copy);
+        } else if (action === 'delete') {
+            if (!art) return deleteDraftPromptPreset(id);
+            if (!window.confirm('Удалить пресет «' + own.label + '»? Черновики и их параметры сохранятся.')) return false;
+            list.splice(list.indexOf(own), 1);
+            for (const draft of Object.values(settings.illustrationDrafts)) {
+                if (draft?.presetId === id) draft.presetId = 'current';
+            }
+        } else return false;
         saveSettings();
-        syncDraftPromptPresetUi();
-        notifySuccess('Пресет переименован.');
+        if (art) {
+            state.modal?.artEditor?.refreshPresets();
+            for (const editor of Object.values(state.modal?.tagEditors || {})) editor.refresh();
+            refreshForgeWorkflowSummary(state.modal);
+        } else syncDraftPromptPresetUi();
+        notifySuccess({ rename: 'Пресет переименован.', duplicate: 'Копия пресета создана.', delete: 'Пресет удалён.' }[action]);
         return true;
-    }
-
-    function duplicateDraftPromptPreset(presetId) {
-        const settings = getSettings();
-        const sourcePreset = settings.draftPromptPresets.find(item => item.id === presetId);
-        if (!sourcePreset) return null;
-        const preset = structuredClone(sourcePreset);
-        preset.id = makeId('draft-prompt');
-        preset.label = `${sourcePreset.label} — копия`;
-        preset.importedAt = '';
-        settings.draftPromptPresets.unshift(preset);
-        saveSettings();
-        syncDraftPromptPresetUi();
-        notifySuccess('Копия пресета создана.');
-        return preset;
     }
 
     function updateDraftPromptPresetFromCurrent(presetId, root, source) {
@@ -336,6 +350,9 @@ export function createPresetSettingsController(dependencies) {
         const removeLinked = result === POPUP_RESULT.CUSTOM1 && linkedNotes.length > 0;
         settings.draftPromptPresets = settings.draftPromptPresets.filter(item => item.id !== selectedId);
         if (settings.activeDraftPromptPresetId === selectedId) settings.activeDraftPromptPresetId = '';
+        for (const draft of [settings.savedDraft, ...Object.values(settings.savedDraftProfiles || {})]) {
+            if (draft?.presetId === selectedId) draft.presetId = '';
+        }
         if (removeLinked) {
             if (styleId && linkedStyle) {
                 replaceDraftPresetStyleReferences(settings, styleId);
@@ -351,7 +368,7 @@ export function createPresetSettingsController(dependencies) {
         saveSettings();
         syncDraftPromptPresetUi();
         syncPresetUi();
-        saveDraftFromModal(state.modal);
+        if (state.modal?.dataset.kind === 'comic') saveDraftFromModal(state.modal);
         notifySuccess('Пресет удалён.');
         return true;
     }
@@ -407,6 +424,7 @@ export function createPresetSettingsController(dependencies) {
                 event.preventDefault();
                 event.stopPropagation();
                 deleteSavedStyle(styleButton.getAttribute('data-bbcf-delete-style'));
+                styleButton.closest?.('[data-bbcf-preset-list]')?.dispatchEvent(new Event('bbcf:refresh'));
                 return;
             }
             const layoutButton = event.target.closest?.('[data-bbcf-delete-layout]');
@@ -414,6 +432,7 @@ export function createPresetSettingsController(dependencies) {
                 event.preventDefault();
                 event.stopPropagation();
                 deleteSavedLayout(layoutButton.getAttribute('data-bbcf-delete-layout'));
+                layoutButton.closest?.('[data-bbcf-preset-list]')?.dispatchEvent(new Event('bbcf:refresh'));
             }
         });
     }
@@ -426,13 +445,17 @@ export function createPresetSettingsController(dependencies) {
         const selectedLayout = getLayoutPresetById(layoutValue, settings) ? layoutValue : settings.layout;
         updateSelectOptions(settingsRoot?.querySelector('#bbcf-style-preset'), buildStyleOptionsHtml(settings, settings.stylePreset), settings.stylePreset);
         updateSelectOptions(settingsRoot?.querySelector('#bbcf-layout'), buildLayoutOptionsHtml(settings, settings.layout), settings.layout);
+        const artStyle = draftRoot?.querySelector('#bbcf-art-style');
+        if (artStyle) {
+            const id = getStylePresetById(artStyle.value, settings) ? artStyle.value : 'cinematic';
+            updateSelectOptions(artStyle, buildStyleOptionsHtml(settings, id), id);
+        }
         const draftStyle = styleValue !== null ? selectedStyle : (getStylePresetById(valueOf(draftRoot, '#bbcf-draft-style'), settings) ? valueOf(draftRoot, '#bbcf-draft-style') : selectedStyle);
         const draftLayout = layoutValue !== null ? selectedLayout : (getLayoutPresetById(valueOf(draftRoot, '#bbcf-draft-layout'), settings) ? valueOf(draftRoot, '#bbcf-draft-layout') : selectedLayout);
         updateSelectOptions(draftRoot?.querySelector('#bbcf-draft-style'), buildStyleOptionsHtml(settings, draftStyle), draftStyle);
         updateSelectOptions(draftRoot?.querySelector('#bbcf-draft-layout'), buildLayoutOptionsHtml(settings, draftLayout), draftLayout);
         for (const root of [settingsRoot, draftRoot].filter(Boolean)) {
-            const list = root.querySelector('[data-bbcf-preset-list]');
-            list?.dispatchEvent(new Event('bbcf:refresh'));
+            for (const list of root.querySelectorAll('[data-bbcf-preset-list]')) list.dispatchEvent(new Event('bbcf:refresh'));
         }
         refreshSettingsDashboard(settingsRoot);
         refreshForgeWorkflowSummary(draftRoot);
@@ -454,7 +477,7 @@ export function createPresetSettingsController(dependencies) {
         removeSavedStyleReferences(settings, savedId);
         saveSettings();
         syncPresetUi();
-        saveDraftFromModal(state.modal);
+        if (state.modal?.dataset.kind === 'comic') saveDraftFromModal(state.modal);
         notifySuccess('\u0421\u0442\u0438\u043b\u044c \u0443\u0434\u0430\u043b\u0451\u043d.');
     }
 
@@ -474,7 +497,7 @@ export function createPresetSettingsController(dependencies) {
         removeSavedLayoutReferences(settings, savedId);
         saveSettings();
         syncPresetUi();
-        saveDraftFromModal(state.modal);
+        if (state.modal?.dataset.kind === 'comic') saveDraftFromModal(state.modal);
         notifySuccess('\u041c\u0430\u043a\u0435\u0442 \u0443\u0434\u0430\u043b\u0451\u043d.');
     }
 
@@ -535,19 +558,31 @@ export function createPresetSettingsController(dependencies) {
         return true;
     }
 
-    function saveStyleFromDraft(root) {
+    function saveStyleFromDraft(root, art = false) {
+        const prefix = art ? '#bbcf-art-' : '#bbcf-draft-';
         const settings = getSettings();
-        const customPrompt = String(root.querySelector('#bbcf-draft-custom-style')?.value || '').trim();
-        const savedPrompt = String(root.querySelector('#bbcf-draft-save-style-prompt')?.value || '').trim();
-        const currentStyle = getStylePresetById(valueOf(root, '#bbcf-draft-style') || settings.stylePreset, settings);
+        const customPrompt = art ? '' : String(root.querySelector('#bbcf-draft-custom-style')?.value || '').trim();
+        const savedPrompt = String(root.querySelector(prefix + 'save-style-prompt')?.value || '').trim();
+        const currentStyle = getStylePresetById(valueOf(root, prefix + 'style') || settings.stylePreset, settings);
         const prompt = savedPrompt || customPrompt || currentStyle?.prompt || '';
         if (!prompt) {
             notifyWarning('Добавь описание стиля или выбери готовый стиль.');
             return;
         }
-        const label = String(root.querySelector('#bbcf-draft-save-style-name')?.value || '').trim() || `Мой стиль ${settings.savedStyles.length + 1}`;
+        const label = String(root.querySelector(prefix + 'save-style-name')?.value || '').trim() || `Мой стиль ${settings.savedStyles.length + 1}`;
         const style = { id: makeId('style'), label, prompt };
         settings.savedStyles.unshift(style);
+        if (art) {
+            saveSettings();
+            syncPresetUi();
+            const select = root.querySelector('#bbcf-art-style');
+            if (root.querySelector('#bbcf-art-format').value === 'text') {
+                select.value = 'saved:' + style.id;
+                select.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            notifySuccess('Стиль сохранён.');
+            return;
+        }
         settings.stylePreset = `saved:${style.id}`;
         saveSettings();
         syncPresetUi({ styleValue: `saved:${style.id}` });
@@ -560,15 +595,28 @@ export function createPresetSettingsController(dependencies) {
         notifySuccess('Стиль сохранён.');
     }
 
-    function saveLayoutFromDraft(root) {
+    function saveLayoutFromDraft(root, art = false) {
+        const prefix = art ? '#bbcf-art-' : '#bbcf-draft-';
         const settings = getSettings();
-        const label = String(root.querySelector('#bbcf-draft-save-layout-name')?.value || '').trim() || `Мой макет ${settings.savedLayouts.length + 1}`;
-        const rawPattern = String(root.querySelector('#bbcf-draft-save-layout-pattern')?.value || '').trim();
-        const selectedLayout = getLayoutPresetById(valueOf(root, '#bbcf-draft-layout') || settings.layout, settings);
+        const label = String(root.querySelector(prefix + 'save-layout-name')?.value || '').trim() || `Мой макет ${settings.savedLayouts.length + 1}`;
+        const rawPattern = String(root.querySelector(prefix + 'save-layout-pattern')?.value || '').trim();
+        const selectedLayout = art ? null : getLayoutPresetById(valueOf(root, '#bbcf-draft-layout') || settings.layout, settings);
+        if (art) {
+            const ratios = rawPattern.split(/[\s,;|]+/);
+            if (ratios.length > MAX_PANELS || ratios.some(r => !VALID_ASPECT_RATIOS.includes(r))) {
+                return notifyWarning('Укажи допустимые пропорции панелей, например 1:1, 3:4.');
+            }
+        }
         const pattern = rawPattern ? normalizeAspectPattern(rawPattern) : normalizeAspectPattern(selectedLayout?.pattern || '');
-        const intent = String(root.querySelector('#bbcf-draft-save-layout-intent')?.value || '').trim() || selectedLayout?.intent || describeLayoutIntent(selectedLayout?.id || settings.layout, 1, 4);
+        const intent = String(root.querySelector(prefix + 'save-layout-intent')?.value || '').trim() || (art ? '' : selectedLayout?.intent || describeLayoutIntent(selectedLayout?.id || settings.layout, 1, 4));
         const layout = { id: makeId('layout'), label, pattern, intent, singleAspect: pattern[0] || '3:4' };
         settings.savedLayouts.unshift(layout);
+        if (art) {
+            saveSettings();
+            syncPresetUi();
+            notifySuccess('Макет сохранён для комиксов.');
+            return;
+        }
         settings.layout = `saved:${layout.id}`;
         saveSettings();
         syncPresetUi({ layoutValue: `saved:${layout.id}` });
@@ -579,6 +627,26 @@ export function createPresetSettingsController(dependencies) {
         }
         saveDraftFromModal(root);
         notifySuccess('Макет сохранён.');
+    }
+
+    function applyCatalogItem(root, source, button) {
+        const art = source === 'forge' && root.dataset.kind === 'illustration';
+        const style = button.dataset.itemType === 'style';
+        if (!style && art) return false;
+        const prefix = source === 'settings' ? '#bbcf-' : art ? '#bbcf-art-' : '#bbcf-draft-';
+        const control = root.querySelector(prefix + (style ? source === 'settings' ? 'style-preset' : 'style' : 'layout'));
+        if (!control || !Array.from(control.options).some(o => o.value === button.dataset.applyItem)) return false;
+        const format = root.querySelector(prefix + 'format');
+        if (style && format && format.value !== 'text') {
+            if (!window.confirm('Переключиться на текстовый промпт для применения стиля?')) return false;
+            format.value = 'text';
+            format.dispatchEvent(new Event('input', { bubbles: true }));
+            format.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        control.value = button.dataset.applyItem;
+        control.dispatchEvent(new Event('input', { bubbles: true }));
+        control.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
     }
 
     function bindPresetLibraryActions(root, { source = 'settings' } = {}) {
@@ -615,11 +683,23 @@ export function createPresetSettingsController(dependencies) {
             applyDraftPromptPreset(root, { source, presetId: event.target.value });
         });
         root.addEventListener('click', async event => {
+            const item = event.target.closest?.('[data-apply-item]');
+            if (item) return applyCatalogItem(root, source, item);
             const openButton = event.target.closest?.('[data-bbcf-open-preset-library]');
-            if (!openButton) return;
+            const manage = event.target.closest?.('[data-manage]');
+            const menu = event.target.closest?.('.bbcf-preset-action-menu');
+            if (!openButton && !manage) {
+                if (menu) return;
+                for (const menu of root.querySelectorAll('.bbcf-preset-action-menu[open]')) menu.open = false;
+                return;
+            }
+            menu?.removeAttribute('open');
             event.preventDefault();
             try {
-                await openPresetLibrary(root, source);
+                if (manage) {
+                    const picker = manage.form.querySelector('.bbcf-recipe-head select');
+                    await managePreset(manage.dataset.manage, picker.value, picker.name === 'presetId');
+                } else await openPresetLibrary(root, source);
             } catch (error) {
                 reportPresetError('preset action failed', error);
             }
@@ -631,6 +711,7 @@ export function createPresetSettingsController(dependencies) {
         let query = '';
         const content = document.createElement('div');
         const illustration = source === 'forge' && root.dataset.kind === 'illustration';
+        let browseArt = illustration;
         const prefix = source === 'settings' ? '#bbcf-' : illustration ? '#bbcf-art-' : '#bbcf-draft-';
         const librarySettings = () => {
             const settings = getSettings();
@@ -642,6 +723,8 @@ export function createPresetSettingsController(dependencies) {
             allowVerticalScrolling: true,
         });
         popup.dlg.classList.add('bbcf-preset-library-popup');
+        bindCatalog(content, getSettings);
+        bindPresetDeleteActions(content);
         const tags = root.querySelector(prefix + 'style-tags');
         const format = root.querySelector(prefix + 'format');
         const owner = getSavedDraftProfileKey();
@@ -652,7 +735,7 @@ export function createPresetSettingsController(dependencies) {
         const refreshStyles = () => {
             for (const editor of Object.values(state.modal?.tagEditors || {})) editor.refresh();
         };
-        bindTagEditor(content.querySelector('[data-tag-editor]'), {
+        const libraryTags = bindTagEditor(content.querySelector('[data-tag-editor]'), {
             getSettings, saveSettings, initial: tags?.value, onSaved: refreshStyles,
             apply: async value => {
                 if (!canApply()) return;
@@ -670,8 +753,24 @@ export function createPresetSettingsController(dependencies) {
             const tab = button.dataset.librarySection;
             content.querySelectorAll('[data-library-section]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
             content.querySelectorAll('[data-library-panel]').forEach(panel => panel.hidden = panel.dataset.libraryPanel !== tab);
-            content.querySelector('.bbcf-preset-library-header-actions').hidden = illustration || tab === 'styles';
+            content.querySelector('.bbcf-preset-library-header-actions').hidden = illustration || browseArt || tab !== 'presets';
         }));
+        content.querySelectorAll('[data-style-tab]').forEach(button => button.onclick = () => {
+            for (const item of content.querySelectorAll('[data-style-tab]')) item.setAttribute('aria-pressed', String(item === button));
+            for (const panel of content.querySelectorAll('[data-style-panel]')) panel.hidden = panel.dataset.stylePanel !== button.dataset.styleTab;
+        });
+        content.querySelectorAll('[data-library-mode]').forEach(button => button.onclick = () => {
+            browseArt = button.dataset.libraryMode === 'art';
+            for (const item of content.querySelectorAll('[data-library-mode]')) item.setAttribute('aria-pressed', String(item === button));
+            filter = 'all';
+            query = '';
+            content.querySelector('[data-bbcf-library-search]').value = '';
+            content.querySelector('.bbcf-preset-library-filters').hidden = browseArt;
+            content.querySelector('.bbcf-preset-library-header-actions').hidden = illustration || browseArt;
+            content.querySelector('[data-mode-note]').hidden = illustration === browseArt;
+            refreshCards();
+        });
+        if (format && format.value !== 'text') content.querySelector('[data-style-tab="tags"]')?.click();
         const updateLibraryLayout = () => {
             const configuredColumns = Number(getSettings().presetLibraryColumns);
             const columns = [2, 4, 6].includes(configuredColumns) ? configuredColumns : DEFAULT_SETTINGS.presetLibraryColumns;
@@ -693,19 +792,32 @@ export function createPresetSettingsController(dependencies) {
             const popover = menu.querySelector(':scope > .bbcf-preset-action-popover');
             if (!summary || !popover || !menu.open) return;
             menu.classList.remove('opens-upward');
-            const boundary = popup.content.getBoundingClientRect();
+            const contentBox = popup.content.getBoundingClientRect();
+            const dialog = popup.dlg.getBoundingClientRect();
             const trigger = summary.getBoundingClientRect();
+            const left = Math.max(contentBox.left, dialog.left, 0) + 4;
+            const right = Math.min(contentBox.left + popup.content.clientWidth, dialog.left + popup.dlg.clientWidth, window.innerWidth) - 4;
+            popover.style.maxWidth = Math.max(0, right - left) + 'px';
+            const width = popover.offsetWidth;
+            const x = Math.max(left, Math.min(trigger.right - width, right - width));
+            popover.style.right = (trigger.right - x - width) + 'px';
+
             const requiredSpace = popover.scrollHeight + 8;
-            const spaceBelow = boundary.bottom - trigger.bottom;
-            const spaceAbove = trigger.top - boundary.top;
+            const spaceBelow = Math.min(contentBox.bottom, dialog.bottom, window.innerHeight) - trigger.bottom;
+            const spaceAbove = trigger.top - Math.max(contentBox.top, dialog.top, 0);
             const opensUpward = spaceBelow < requiredSpace && spaceAbove > spaceBelow;
             const availableSpace = opensUpward ? spaceAbove : spaceBelow;
             menu.classList.toggle('opens-upward', opensUpward);
-            popover.style.setProperty('--bbcf-preset-menu-max-height', `${Math.max(120, Math.floor(availableSpace - 8))}px`);
+            popover.style.setProperty('--bbcf-preset-menu-max-height', `${Math.max(0, Math.floor(availableSpace - 8))}px`);
         };
         const refreshCards = () => {
             const grid = content.querySelector('.bbcf-preset-library-grid');
-            if (grid) grid.innerHTML = buildPresetLibraryCardsHtml(librarySettings(), { filter, query, illustration });
+            if (grid) grid.innerHTML = buildPresetLibraryCardsHtml(librarySettings(), { filter, query, illustration: browseArt });
+            if (browseArt !== illustration) {
+                for (const button of grid.querySelectorAll('[data-bbcf-library-action]')) {
+                    if (['art', 'apply', 'update'].includes(button.dataset.bbcfLibraryAction)) button.hidden = true;
+                }
+            }
             content.querySelectorAll('[data-bbcf-library-filter]').forEach(button => {
                 const active = button.dataset.bbcfLibraryFilter === filter;
                 button.classList.toggle('is-active', active);
@@ -754,6 +866,11 @@ export function createPresetSettingsController(dependencies) {
             }
         });
         content.addEventListener('click', async event => {
+            const item = event.target.closest?.('[data-apply-item]');
+            if (item) {
+                if (canApply() && applyCatalogItem(root, source, item)) await popup.completeAffirmative();
+                return;
+            }
             const menuSummary = event.target.closest?.('.bbcf-preset-action-menu > summary');
             if (menuSummary) {
                 event.preventDefault();
@@ -810,15 +927,14 @@ export function createPresetSettingsController(dependencies) {
             const actionButton = event.target.closest?.('[data-bbcf-library-action]');
             if (!actionButton) return;
             const action = actionButton.dataset.bbcfLibraryAction;
+            if (['art', 'apply', 'update'].includes(action) && (browseArt !== illustration || !canApply())) return;
             const presetId = actionButton.dataset.presetId;
             event.target.closest?.('details')?.removeAttribute('open');
             try {
                 if (action === 'art') {
-                    if (!canApply()) return;
                     root.artEditor.choosePreset(presetId);
                     await popup.completeAffirmative();
                 } else if (action === 'apply') {
-                    if (!canApply()) return;
                     applyDraftPromptPreset(root, { source, presetId });
                     refreshCards();
                     await popup.completeAffirmative();
@@ -826,29 +942,39 @@ export function createPresetSettingsController(dependencies) {
                     await showDraftPromptPresetDetails(presetId);
                 } else if (action === 'update') {
                     if (updateDraftPromptPresetFromCurrent(presetId, root, source)) refreshCards();
-                } else if (action === 'rename') {
-                    if (await renameDraftPromptPreset(presetId)) refreshCards();
-                } else if (action === 'duplicate') {
-                    if (duplicateDraftPromptPreset(presetId)) refreshCards();
+                } else if (['rename', 'duplicate', 'delete'].includes(action)) {
+                    if (await managePreset(action, presetId, browseArt)) {
+                        libraryTags.refresh();
+                        refreshCards();
+                        for (const list of content.querySelectorAll('[data-bbcf-preset-list]')) list.dispatchEvent(new Event('bbcf:refresh'));
+                    }
                 } else if (action === 'export') {
                     exportPortablePreset(root, source, presetId);
-                } else if (action === 'delete') {
-                    if (await deleteDraftPromptPreset(presetId)) refreshCards();
                 }
             } catch (error) {
                 reportPresetError(`preset ${action} failed`, error);
             }
         });
         updateLibraryLayout();
-        await popup.show();
+        const reposition = () => {
+            const menu = content.querySelector('.bbcf-preset-action-menu[open]');
+            if (menu) positionActionMenu(menu);
+        };
+        window.addEventListener('resize', reposition);
+        try {
+            await popup.show();
+        } finally {
+            window.removeEventListener('resize', reposition);
+        }
     }
 
     async function showDraftPromptPresetDetails(presetId) {
         const settings = getSettings();
         const preset = settings.draftPromptPresets.find(item => item.id === presetId);
-        if (!preset) return;
+        const entry = preset || comicExamples(settings).find(item => item.id === presetId);
+        if (!entry) return;
         const content = document.createElement('div');
-        content.innerHTML = buildPresetDetailsHtml(settings, preset);
+        content.innerHTML = buildPresetDetailsHtml(settings, entry);
         const popup = new Popup(content, POPUP_TYPE.DISPLAY, '', {
             wider: true,
             leftAlign: true,

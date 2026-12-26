@@ -50,9 +50,9 @@ export function catalogPage(settings, kind, query, page) {
     const layouts = kind === 'layout';
     const builtin = layouts
         ? Object.entries(ASPECT_PATTERNS).map(([id, pattern]) => ({
-            label: id, pattern, layout: id, intent: describeLayoutIntent(id, 1, 4, settings),
+            label: id, pattern, layout: id, id, intent: describeLayoutIntent(id, 1, 4, settings),
         }))
-        : Object.values(STYLE_PRESETS).filter(item => item.prompt);
+        : Object.entries(STYLE_PRESETS).filter(([, item]) => item.prompt).map(([id, item]) => ({ ...item, id }));
     const saved = layouts ? settings.savedLayouts : settings.savedStyles;
     const items = [...saved.map(item => ({ ...item, savedId: item.id })), ...builtin];
     const search = query.trim().toLowerCase();
@@ -71,6 +71,7 @@ export function catalogPage(settings, kind, query, page) {
             <div class="bbcf-catalog-description">
                 ${ratios ? `<small class="bbcf-layout-pattern">${ratios}</small>` : ''}
                 ${description ? `<p>${description}</p>` : ''}
+                <button type="button" class="menu_button" data-apply-item="${escapeHtml(item.savedId ? 'saved:' + item.savedId : item.id)}" data-item-type="${kind}">Применить</button>
                 ${item.savedId ? `<button type="button" class="menu_button bbcf-danger" data-bbcf-delete-${layouts ? 'layout' : 'style'}="${escapeHtml(item.savedId)}"><i class="fa-solid fa-trash-can"></i>Удалить ${layouts ? 'макет' : 'стиль'}</button>` : ''}
             </div>
         </details>`;
@@ -78,9 +79,9 @@ export function catalogPage(settings, kind, query, page) {
     return { html, pages, current, total: matches.length };
 }
 
-export function buildCatalogHtml() {
-    return `<div class="bbcf-catalog" data-bbcf-preset-list>
-        <div class="bbcf-catalog-tabs" role="group" aria-label="Категория">
+export function buildCatalogHtml(fixed = '') {
+    return `<div class="bbcf-catalog" data-bbcf-preset-list="${fixed}">
+        <div class="bbcf-catalog-tabs" ${fixed ? 'hidden' : ''} role="group" aria-label="Категория">
             <button type="button" data-kind="style" aria-pressed="true">Стили</button>
             <button type="button" data-kind="layout" aria-pressed="false">Макеты</button>
         </div>
@@ -95,18 +96,24 @@ export function buildCatalogHtml() {
 }
 
 export function bindCatalog(root, getSettings) {
-    const catalog = root.querySelector('[data-bbcf-preset-list]');
+    for (const catalog of root.querySelectorAll('[data-bbcf-preset-list]')) bindList(catalog, getSettings);
+}
+
+function bindList(catalog, getSettings) {
     const tabs = catalog.querySelectorAll('[data-kind]');
     const search = catalog.querySelector('input');
     const items = catalog.querySelector('[data-items]');
     const prev = catalog.querySelector('[data-prev]');
     const next = catalog.querySelector('[data-next]');
-    let kind = 'style';
+    let kind = catalog.dataset.bbcfPresetList || 'style';
     let page = 0;
     function render() {
         const result = catalogPage(getSettings(), kind, search.value, page);
         page = result.current;
         items.innerHTML = result.html;
+        if (kind === 'layout' && catalog.closest('#bbcf-illustration-form, [data-art-context]')) {
+            for (const button of items.querySelectorAll('[data-apply-item]')) button.hidden = true;
+        }
         prev.hidden = next.hidden = result.pages < 2;
         prev.disabled = page === 0;
         next.disabled = page + 1 >= result.pages;
@@ -140,4 +147,29 @@ export function bindCatalog(root, getSettings) {
     }, true);
     catalog.addEventListener('bbcf:refresh', render);
     render();
+}
+
+export function editorCatalog(key) {
+    return `
+    <details class="bbcf-advanced">
+        <summary><i class="fa-solid fa-palette"></i><span>Каталог стилей и макетов</span></summary>
+        <div class="bbcf-advanced-body bbcf-preset-examples">
+            ${buildCatalogHtml()}
+            <div class="bbcf-preset-save-grid">
+                <details class="bbcf-preset-save-card">
+                    <summary><i class="fa-solid fa-plus"></i> Сохранить стиль</summary>
+                    <input id="bbcf-${key}-save-style-name" class="text_pole" type="text" placeholder="Название стиля">
+                    <textarea id="bbcf-${key}-save-style-prompt" class="text_pole" rows="4" placeholder="Линия, цвет, свет, детализация, настроение."></textarea>
+                    <button class="menu_button" type="button" id="bbcf-${key}-save-style"><i class="fa-solid fa-floppy-disk"></i><span>Сохранить стиль</span></button>
+                </details>
+                <details class="bbcf-preset-save-card">
+                    <summary><i class="fa-solid fa-plus"></i> Сохранить макет</summary>
+                    <input id="bbcf-${key}-save-layout-name" class="text_pole" type="text" placeholder="Название макета">
+                    <input id="bbcf-${key}-save-layout-pattern" class="text_pole" type="text" placeholder="9:16, 1:1, 16:9, 3:4">
+                    <input id="bbcf-${key}-save-layout-intent" class="text_pole" type="text" placeholder="Коротко: какой ритм у страницы">
+                    <button class="menu_button" type="button" id="bbcf-${key}-save-layout"><i class="fa-solid fa-table-cells-large"></i><span>Сохранить макет</span></button>
+                </details>
+            </div>
+        </div>
+    </details>`;
 }

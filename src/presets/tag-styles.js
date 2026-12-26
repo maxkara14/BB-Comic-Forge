@@ -59,6 +59,8 @@ export function bindTagEditor(editor, { getSettings, saveSettings, initial, appl
     function select(style) {
         name.value = style?.editable ? style.label : '';
         update.hidden = !style?.editable;
+        editor.querySelector('[data-tag-save]').textContent = style && !style.editable
+            ? 'Сохранить как отдельный стиль' : 'Сохранить как новый';
         status.textContent = '';
     }
     function refresh(id) {
@@ -66,7 +68,7 @@ export function bindTagEditor(editor, { getSettings, saveSettings, initial, appl
         const style = styles.find(s => id ? s.id === id : s.tags === tags.value && s.id === picker.value)
             || styles.find(s => s.tags === tags.value);
         picker.innerHTML = option('', style?.id || '', 'Свои теги')
-            + styles.map(s => option(s.id, style?.id, (s.editable ? '★ ' : '') + s.label)).join('');
+            + styles.map(s => option(s.id, style?.id, s.editable ? '★ ' + s.label : s.label + ' · Из пресета')).join('');
         select(style);
     }
     function save(replace) {

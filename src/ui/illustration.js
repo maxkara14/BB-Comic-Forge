@@ -3,7 +3,7 @@ import { tagSource } from '../draft/converter.js';
 import { formatPicker, groupEditor } from './converter.js';
 import { usesTags } from '../draft/formats.js';
 import { getIllustrationSource, illustrationDraft, illustrationRatios } from '../draft/illustration.js';
-import { buildStyleOptionsHtml } from '../presets/view.js';
+import { editorCatalog, buildStyleOptionsHtml } from '../presets/view.js';
 import { option } from './html.js';
 import { makeId } from '../core/id.js';
 import { artPresets, artRecipe } from '../presets/illustration.js';
@@ -30,6 +30,7 @@ export function renderIllustrationForm(settings = {}) {
                 <div class="bbcf-grid-2">
                     <div class="bbcf-field" data-art-text><label for="bbcf-art-style">Стиль</label><select class="text_pole" id="bbcf-art-style" name="stylePreset"></select></div>
                 </div>
+                ${editorCatalog('art')}
                 <div class="bbcf-field"><label for="bbcf-art-negative">Негативный промпт</label><textarea class="text_pole" rows="2" name="negativePrompt" id="bbcf-art-negative"></textarea></div>
             `)}
             <div class="bbcf-scene-origin">
@@ -283,7 +284,7 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
 
     function savePreset(update) {
         if (!fields.aspectRatio.value) {
-            find('feedback').textContent = 'Выбери пропорции в меню «Макет».';
+            find('feedback').textContent = 'Выбери пропорции в меню «Пропорции».';
             return;
         }
         if (scope !== getScope()) return;
@@ -455,5 +456,11 @@ export function createIllustrationEditor(root, { getSettings, getScope, getChat,
         changed();
     }
 
-    return { load, read, setTags, validateSource, applyScene, updateBusy, refreshReferences, refreshFormat, refreshSizes, choosePreset };
+    function refreshPresets() {
+        if (!base) return;
+        populatePresets(getSettings(), fields.presetId.value);
+        refreshFormat();
+    }
+
+    return { load, read, setTags, validateSource, applyScene, updateBusy, refreshReferences, refreshFormat, refreshSizes, choosePreset, refreshPresets };
 }

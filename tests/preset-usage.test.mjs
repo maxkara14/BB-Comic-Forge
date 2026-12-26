@@ -102,13 +102,14 @@ async function deletionHarness(answer, { builtin = false } = {}) {
     const results = { AFFIRMATIVE: 1, NEGATIVE: 0, CANCELLED: null, CUSTOM1: 1001 };
     const types = { DISPLAY: 4, CONFIRM: 2 };
     class Popup {
+        static show = { input: async () => 'Renamed' };
         constructor(content, type, input, options) {
             Object.assign(this, { content, type, options, dlg: { classList: { add() {} }, style: { setProperty() {} } } });
             popups.push(this);
         }
         async show() { return this.type === types.CONFIRM ? (typeof answer === 'function' ? answer(settings) : answer) : undefined; }
     }
-    const api = await loadController(createContext({ console, document: { createElement: element, getElementById: () => null } }));
+    const api = await loadController(createContext({ console, window: new EventTarget(), document: { createElement: element, getElementById: () => null } }));
     const noop = () => {};
     const getSettings = () => {
         // Production normalization recreates preset records on each settings read.
@@ -210,4 +211,64 @@ test('a preset changed while deletion is pending cannot delete its former linked
     assert.equal(h.settings.savedLayouts.length, 2);
     assert.equal(h.saved.length, 0);
     assert.equal(h.warnings.length, 1);
+});
+
+test('comic rename survives normalization without changing the preset id', async () => {
+    const h = await deletionHarness(null);
+    await h.clickAction('rename');
+    assert.equal(h.settings.draftPromptPresets[0].label, 'Renamed');
+    assert.equal(h.settings.activeDraftPromptPresetId, 'target');
+    assert.equal(h.saved.length, 1);
+});
+
+test('comic deletion detaches only the affected drafts', async () => {
+    const h = await deletionHarness(1);
+    const { savedDraftProfiles: profiles, savedDraft } = h.settings;
+    savedDraft.presetId = profiles.active.presetId = 'target';
+    profiles.another.presetId = 'other';
+    await h.clickAction('delete');
+    assert.equal(savedDraft.presetId, '');
+    assert.equal(profiles.active.presetId, '');
+    assert.equal(profiles.another.presetId, 'other');
+    assert.equal(savedDraft.scene, 'Keep this scene');
+});
+
+test('illustration menu protects builtins and keeps drafts and linked styles on deletion', async () => {
+    let confirmed = false;
+    const api = await loadController(createContext({
+        crypto, structuredClone, window: { confirm: () => confirmed },
+    }));
+    const settings = {
+        illustrationPresets: [{ id: 'one', label: 'Original', imageProfileId: 'connection', stylePreset: 'saved:x' }],
+        illustrationDrafts: { a: { presetId: 'one', scene: 'A', aspectRatio: '3:2' }, b: { presetId: 'ink' } },
+        savedStyles: [{ id: 'x' }],
+    };
+    const noop = () => {};
+    const root = { dataset: {}, querySelector: () => null, addEventListener(type, fn) { this[type] = fn; } };
+    const controller = api.createPresetSettingsController({
+        getSettings: () => settings, state: {}, saveSettings: noop, refreshForgeWorkflowSummary: noop,
+        Popup: { show: { input: async () => 'Updated' } }, notifySuccess: noop,
+    });
+    controller.bindPresetLibraryActions(root, { source: 'forge' });
+    async function manage(action, value = 'one') {
+        const button = { dataset: { manage: action }, form: { querySelector: () => ({ value, name: 'presetId' }) } };
+        await root.click({ preventDefault: noop, target: { closest: s => s === '[data-manage]' ? button : null } });
+    }
+    await manage('rename');
+    assert.equal(settings.illustrationPresets[0].label, 'Updated');
+    await manage('duplicate');
+    await manage('duplicate');
+    const [copy, other] = settings.illustrationPresets;
+    assert.notEqual(copy.id, other.id);
+    assert.notEqual(copy.label, other.label);
+    assert.equal(copy.imageProfileId, 'connection');
+    await manage('delete');
+    assert.equal(settings.illustrationPresets.length, 3);
+    confirmed = true;
+    await manage('delete', 'ink');
+    assert.equal(settings.illustrationDrafts.b.presetId, 'ink');
+    await manage('delete');
+    assert.equal(settings.illustrationPresets.length, 2);
+    assert.deepEqual(settings.illustrationDrafts.a, { presetId: 'current', scene: 'A', aspectRatio: '3:2' });
+    assert.equal(settings.savedStyles[0].id, 'x');
 });

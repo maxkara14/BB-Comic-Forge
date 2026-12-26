@@ -55,6 +55,15 @@ export function recipeCard(key, options, controls) {
                 <select class="text_pole" id="bbcf-${key}-preset" ${art ? 'name="presetId"' : ''}>${options}</select>
                 <small data-recipe-info></small>
             </label>
+            <details class="bbcf-preset-action-menu" data-bbcf-native-details>
+                <summary class="menu_button" aria-label="Действия с пресетом"><i class="fa-solid fa-ellipsis"></i></summary>
+                <div class="bbcf-preset-action-popover">
+                    <button type="button" data-manage="rename">Переименовать</button>
+                    <button type="button" data-manage="duplicate">Дублировать</button>
+                    <button type="button" data-bbcf-open-preset-library>Открыть в библиотеке</button>
+                    <button type="button" data-manage="delete" class="is-danger">Удалить…</button>
+                </div>
+            </details>
         </div>
         <details class="bbcf-advanced" id="bbcf-${art ? 'art' : 'comic'}-recipe">
             <summary><i class="fa-solid fa-sliders"></i> Настроить <small id="${art ? 'bbcf-art-format-label' : 'bbcf-forge-tuning-summary'}"></small></summary>
@@ -119,7 +128,10 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
             const title = current?.label || (settings.apiType === 'naistera' ? settings.naisteraModel : settings.model) || 'Подключение не настроено';
             const next = JSON.stringify([title, list.map(p => [p.id, p.label])]);
             const changed = reset || previousId !== picker.value;
-            if (changed && !keepOverride) override = undefined;
+            // Removing the selected preset should not reroute the job in progress.
+            const detached = previousId && !preset && !presets.some(p => p.id === previousId) && previousId !== 'current';
+            if (detached) override = quick.value;
+            else if (changed && !keepOverride) override = undefined;
             const bound = changed ? preset?.imageProfileId || '' : binding.value;
             if (changed || signature !== next) {
                 for (const select of [binding, quick]) {
@@ -170,6 +182,9 @@ export function bindRecipes(root, { getSettings, readDraft, refresh }) {
             const dirty = preset && (binding.value !== (preset.imageProfileId || '')
                 || (preset.converterId || settings.converterId) !== draft.converterId
                 || fields.some(k => String(preset[k] ?? '') !== String(draft[k] ?? '')));
+            for (const button of form.querySelectorAll('[data-manage]')) {
+                button.hidden = button.dataset.manage === 'duplicate' ? !preset : !own;
+            }
             find('update').hidden = !own;
             find('update').disabled = !dirty;
             find('revert').hidden = !dirty || (!art && preset?.kind !== 'comic');

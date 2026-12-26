@@ -61,7 +61,7 @@ export function converterEditor(settings) {
 export function groupEditor(art) {
     return `<div class="bbcf-tag-groups" ${art ? 'data-art-tags' : 'data-bbcf-tags'}>
         <div class="bbcf-art-row"><small role="status" data-tag-state></small>
-            ${button('keep', 'Оставить мои')}${button('convert', 'Собрать теги')}
+            <div class="bbcf-tag-actions">${button('convert', 'Собрать теги')}${button('keep', 'Оставить мои')}</div>
         </div>
         <details class="bbcf-advanced" data-groups>
             <summary><i class="fa-solid fa-tags"></i><span>Группы тегов</span><small data-count></small></summary>

@@ -4,7 +4,7 @@ import { formatPicker, groupEditor } from './converter.js';
 import { MAX_PANELS } from '../core/constants.js';
 import { buildDraftPromptPresetOptionsHtml } from '../draft/view.js';
 import { renderTagEditor } from '../presets/tag-styles.js';
-import { buildCatalogHtml, buildLayoutOptionsHtml, buildStyleOptionsHtml } from '../presets/view.js';
+import { editorCatalog, buildLayoutOptionsHtml, buildStyleOptionsHtml } from '../presets/view.js';
 import { escapeHtml, option } from './html.js';
 import { renderIllustrationForm } from './illustration.js';
 
@@ -85,27 +85,7 @@ export function renderForgeHtml(settings, savedDraft) {
                             <label for="bbcf-draft-negative">Негативный промпт</label>
                             <textarea id="bbcf-draft-negative" class="text_pole" rows="3">${escapeHtml(savedDraft.negativePrompt)}</textarea>
                         </div>
-                        <details class="bbcf-advanced">
-                            <summary><i class="fa-solid fa-palette"></i><span>Каталог стилей и макетов</span></summary>
-                            <div class="bbcf-advanced-body bbcf-preset-examples">
-                                ${buildCatalogHtml()}
-                                <div class="bbcf-preset-save-grid">
-                                    <details class="bbcf-preset-save-card">
-                                        <summary><i class="fa-solid fa-plus"></i> Сохранить стиль</summary>
-                                        <input id="bbcf-draft-save-style-name" class="text_pole" type="text" placeholder="Название стиля">
-                                        <textarea id="bbcf-draft-save-style-prompt" class="text_pole" rows="4" placeholder="Линия, цвет, свет, детализация, настроение."></textarea>
-                                        <button class="menu_button" type="button" id="bbcf-draft-save-style"><i class="fa-solid fa-floppy-disk"></i><span>Сохранить стиль</span></button>
-                                    </details>
-                                    <details class="bbcf-preset-save-card">
-                                        <summary><i class="fa-solid fa-plus"></i> Сохранить макет</summary>
-                                        <input id="bbcf-draft-save-layout-name" class="text_pole" type="text" placeholder="Название макета">
-                                        <input id="bbcf-draft-save-layout-pattern" class="text_pole" type="text" placeholder="9:16, 1:1, 16:9, 3:4">
-                                        <input id="bbcf-draft-save-layout-intent" class="text_pole" type="text" placeholder="Коротко: какой ритм у страницы">
-                                        <button class="menu_button" type="button" id="bbcf-draft-save-layout"><i class="fa-solid fa-table-cells-large"></i><span>Сохранить макет</span></button>
-                                    </details>
-                                </div>
-                            </div>
-                        </details>
+                        ${editorCatalog('draft')}
                     `)}
                     <output class="bbcf-context-label" id="bbcf-draft-context"></output>
                     <div class="bbcf-field bbcf-scene-field">
