@@ -2,13 +2,32 @@
 
 [Русский](README.md) · **English** · [Changelog](CHANGELOG.md#english)
 
+![2.1.0](https://img.shields.io/badge/version-2.1.0-258783) ![SillyTavern](https://img.shields.io/badge/SillyTavern-extension-394457) ![Comics and illustrations](https://img.shields.io/badge/comics-%2B%20illustrations-c27635)
+
 **BB Comic Forge** turns a **SillyTavern** chat scene into a comic or a standalone illustration. Open the workshop to choose a moment from the recent conversation, or use the button on a message to illustrate it directly.
 
 In either mode, you can draft with AI or describe the scene yourself, edit characters and dialogue, choose a style, and review the prompt before generating an image.
 
-This README is available in English; translating the extension interface is a separate task.
+The interface is in Russian. This guide keeps the on-screen button labels so you can find them in the editor.
 
----
+[Install](#install) · [Quick start](#start) · [Illustrations](#illustration) · [Comics](#comics) · [Formats](#formats) · [Presets](#library) · [Connections](#connections) · [Wardrobe](#wardrobe) · [FAQ](#faq)
+
+![Comic Forge with the scene draft and three panels of The Last Tram](docs/images/comic.png)
+
+*These mockups use Comic Forge components and sample data. The artwork was created separately for this guide.*
+
+<details>
+<summary>Four more previews — illustration, library, wardrobe, and chat message</summary>
+
+![Mira’s portrait in the illustration editor](docs/images/illustration.png)
+
+![Built-in and custom comic presets](docs/images/library.png)
+
+![Mira’s jacket, headphones, and hairstyle in the wardrobe](docs/images/wardrobe.png)
+
+![The finished page in a chat message from Mira](docs/images/chat.png)
+
+</details>
 
 ## ✨ Features
 
@@ -23,55 +42,9 @@ This README is available in English; translating the extension interface is a se
 | 📱 **Mobile layout** | A centered full-screen workshop, separate editor/result tabs, and a single-column preset library |
 | ⚡ **Automation** | Optional sequence after a character reply: AI draft → generation → send the finished comic to chat |
 
-## 🧭 Workflow
+<a name="install"></a>
 
-```mermaid
-flowchart LR
-    subgraph INPUT["1 · Context"]
-        CHAT["Chat"]
-        CARD["Character card and persona"]
-        REFS["References and wardrobe"]
-    end
-    subgraph FORGE["2 · Workshop"]
-        DRAFT["AI draft"]
-        EDITOR["Comic · Illustration"]
-        PRESETS["Styles · layouts · presets"]
-        PROMPT["Image prompt assembly"]
-    end
-    subgraph GENERATION["3 · Generation"]
-        PROVIDER["API connection"]
-        ART["Single illustration"]
-        PANELS["Individual panels"]
-        PAGE["Whole page in one request"]
-    end
-    subgraph RESULT["4 · Result"]
-        PREVIEW["Preview and regeneration"]
-        CHAT_OUT["Send to chat"]
-        PNG["Save PNG"]
-        HISTORY["History"]
-    end
-    CHAT --> DRAFT
-    CARD --> DRAFT
-    DRAFT --> EDITOR
-    PRESETS --> EDITOR
-    EDITOR --> PROMPT
-    REFS --> PROMPT
-    PROMPT --> PROVIDER
-    PROVIDER --> ART
-    ART --> PREVIEW
-    PROVIDER --> PANELS
-    PROVIDER --> PAGE
-    PANELS --> PREVIEW
-    PAGE --> PREVIEW
-    PREVIEW --> CHAT_OUT
-    PREVIEW --> PNG
-    CHAT_OUT --> HISTORY
-    PNG --> HISTORY
-```
-
-Drafting and image generation are separate steps. You can stop after drafting, edit any field, and then send the assembled prompt to your chosen provider.
-
-## 📦 Installation
+## 📦 Installation and updates
 
 1. Open SillyTavern.
 2. Go to **Extensions → Install extension**.
@@ -86,51 +59,9 @@ Drafting and image generation are separate steps. You can stop after drafting, e
 
 Neither sillyimages nor SLAYimages is required.
 
-## 🖼️ Illustration
+**Updating from 2.0.1.** Update **BB Comic Forge** in SillyTavern’s installed extensions list, then reload the page. Check your selected connection in the Forge. Older Danbooru presets open in hybrid mode to preserve dialogue. If a draft is missing, [check older profiles](#restore) before starting a new one.
 
-Click the image icon on a character or user message to open the workshop directly in **Иллюстрация** (Illustration) mode. Opening the editor makes no generation requests.
-
-Opening the illustration editor normally lets AI pick a moment from the last N messages, using the draft context setting. The message shortcut pins that moment and uses earlier context for continuity. **Своё описание** excludes chat text and is the default when N is zero.
-
-Pick a preset, framing and aspect ratio. Use **Черновик из чата** to inspect and edit the draft first or **Создать иллюстрацию** to generate immediately. **Реплики** accepts manual dialogue such as `1|speech|top-left|Mira|Hello!` or AI suggestions when drafting. The image model renders lettering, so changes after generation require a new image.
-
-An illustration preset saves the draft instruction, format, style, framing, ratio and negative prompt. Scene text, cast and dialogue stay in the draft. The illustration default instruction is separate from the comic prompt. Additional ratios such as 3:4 require compatible endpoints to accept the requested dimensions. Classic GPT Image retains 1:1, 2:3 and 3:2.
-
-### Aspect ratio, page layout, and resolution
-
-Use **Пропорции** (Aspect ratio) for an illustration and **Макет страницы** (Page layout) for a comic. You can change the panel count separately. **Разрешение** applies to one illustration, a whole page or each panel depending on the mode. Changes stay in the draft. Save a preset to reuse them. The **↶** arrow restores one value from the preset or defaults and keeps other edits.
-
-- OpenAI-compatible Images with **Из Кузницы** supports standard dimensions, 1K, 2K, 4K and **Своё…**. For example, 3:4 at 2K requests 1536×2048. The chain button links width and height in custom mode. The server must accept the requested dimensions.
-- Gemini / Nano Banana can request up to 8K on supported models such as Nano Banana 3. Grok offers 1K and 2K. GPT Image 2/2.5 enforces pixel limits.
-- If the preset is incompatible, choose another resolution or connection. **По умолчанию** uses standard dimensions for the selected ratio or the connection default.
-
-Both editors ask AI for English scene and character descriptions and Russian dialogue by default. Review appearance details under **Персонажи и референсы**. Click **Скорректировать** for illustrations or **Скорректировать черновик** for comics to open the revision field. Only **Применить правки** sends those instructions.
-
-Edit the illustration template under **Настройки черновика → Иллюстрация · инструкция** or **Настроить → Инструкция черновика** in the Forge. Macros determine which values Comic Forge includes in the draft request. Omitted fields stay out. For compatibility, a short instruction without macros supplements the default template with its full context.
-
-| Macros | Values |
-|---|---|
-| `{{recent_chat}}`, `{{selected_message}}` | Recent messages and the pinned moment. History stops before that moment. Both are empty in manual mode. |
-| `{{character_lock}}`, `{{user_persona}}`, `{{character_context}}` | Appearance notes, user persona and the character card's name, description, personality and scenario. |
-| `{{current_scene}}`, `{{user_direction}}` | Current scene and revision instructions. |
-| `{{source_rule}}`, `{{framing}}`, `{{aspect_ratio}}` | Moment selection rule, framing and aspect ratio. `{{panel_count}}` is 1 for illustrations. |
-| `{{format_rules}}`, `{{dialogue_rules}}` | Shot description and dialogue rules. Tag conversion runs separately. |
-
-### Prompt format and tag converter
-
-Choose a default format and converter under **Подключения → Изображения** and save the image profile. Override either in the Forge for a single draft.
-
-- **Текст** uses prose and dialogue.
-- **Danbooru** sends only tags in the prompt. Dialogue, sound effects, negative prompts and prose instructions stay in the editor. Reference images can still be attached. Use panel generation for precise separation. Single-page generation combines all panel tags.
-- **Гибридный** combines tags with prose and dialogue. Existing Danbooru drafts and presets open in this mode.
-
-Click **Собрать теги** or generate an image. If tags are missing, the Forge makes one separate text-model request for all panels. Edit the tag groups for style, appearance, clothing, action, environment and composition. Subsequent generations reuse the saved tags. After edits, choose **Обновить теги** to rebuild or **Оставить мои** to keep them.
-
-Edit the instructions under **Настройки черновика → Преобразование в теги**, click **Сохранить как…** and select the new preset. The Forge appends the JSON schema. The macros `{{scene}}`, `{{character_lock}}`, `{{panel_notes}}`, `{{framing}}` and `{{style_tags}}` supply draft fields. Built-in presets also pass descriptions of enabled references via `{{references}}` and equipped items via `{{wardrobe}}` when wardrobe descriptions are enabled. Remove a macro to omit that input. The conversion request excludes photos and chat history.
-
-Both editors share **Пресеты → Стили → Теги NAI** (Presets → Styles → NAI tags). **Из пресета** marks tags from an illustration preset. To edit them independently, select the style, enter a name, and click **Сохранить как отдельный стиль** (Save as a separate style). For custom tags, use **Сохранить как новый** (Save as new). Use **Обновить** to update your own library style. Existing drafts keep their copy of the tags.
-
-Each chat has separate comic and illustration drafts. Opening another message shows empty description and direction fields. Return to the previous message to resume your work. The first edit or a successful AI draft replaces the saved illustration draft. Both modes share references, wardrobe, history and connections. Illustration and comic sizes are independent. Automatic generation still creates comics.
+<a name="start"></a>
 
 ## 🚀 Quick start
 
@@ -152,16 +83,122 @@ On phones, the editor and result have separate tabs so the long form does not co
 
 Each chat remembers the preset selected in its manual comic draft. New chats and older drafts without a preset ID start with the default connection. Temporary overrides are never saved. Automatic mode uses the global draft instructions.
 
+<a name="illustration"></a>
+
+## 🖼️ Illustration
+
+Click the image icon on a character or user message to open the workshop directly in **Иллюстрация** (Illustration) mode. Opening the editor makes no generation requests.
+
+Opening the illustration editor normally lets AI pick a moment from the last N messages, using the draft context setting. The message shortcut pins that moment and uses earlier context for continuity. **Своё описание** excludes chat text and is the default when N is zero.
+
+Pick a preset, framing and aspect ratio. Use **Черновик из чата** to inspect and edit the draft first or **Создать иллюстрацию** to generate immediately. **Реплики** accepts manual dialogue such as `1|speech|top-left|Mira|Hello!` or AI suggestions when drafting. The image model renders lettering, so changes after generation require a new image.
+
+An illustration preset saves the draft instruction, format, style, framing, ratio and negative prompt. Scene text, cast and dialogue stay in the draft. The illustration default instruction is separate from the comic prompt. Additional ratios such as 3:4 require compatible endpoints to accept the requested dimensions. Classic GPT Image retains 1:1, 2:3 and 3:2.
+
+Each chat has separate comic and illustration drafts. Opening another message shows empty description and direction fields. Return to the previous message to resume your work. The first edit or a successful AI draft replaces the saved illustration draft. Both modes share references, wardrobe, history and connections. Illustration and comic sizes are independent. Automatic generation still creates comics.
+
+Both editors ask AI for English scene and character descriptions and Russian dialogue by default. Review appearance details under **Персонажи и референсы**. Click **Скорректировать** for illustrations or **Скорректировать черновик** for comics to open the revision field. Only **Применить правки** sends those instructions.
+
+Edit the illustration template under **Настройки черновика → Иллюстрация · инструкция** or **Настроить → Инструкция черновика** in the Forge. Macros determine which values Comic Forge includes in the draft request. Omitted fields stay out. For compatibility, a short instruction without macros supplements the default template with its full context.
+
+| Macros | Values |
+|---|---|
+| `{{recent_chat}}`, `{{selected_message}}` | Recent messages and the pinned moment. History stops before that moment. Both are empty in manual mode. |
+| `{{character_lock}}`, `{{user_persona}}`, `{{character_context}}` | Appearance notes, user persona and the character card's name, description, personality and scenario. |
+| `{{current_scene}}`, `{{user_direction}}` | Current scene and revision instructions. |
+| `{{source_rule}}`, `{{framing}}`, `{{aspect_ratio}}` | Moment selection rule, framing and aspect ratio. `{{panel_count}}` is 1 for illustrations. |
+| `{{format_rules}}`, `{{dialogue_rules}}` | Shot description and dialogue rules. Tag conversion runs separately. |
+
+<a name="comics"></a>
+
+## 📖 Comics
+
+Start with **Кино · 3 панели** and describe three moments in one scene. For example, show a tram above the bay, then Mira at the window, then a paper crane landing in her hand. Use **Панели и вставки** to plan each shot.
+
+Open **Настроить → Режим генерации** (Configure → Generation mode) and choose how to render the page.
+
+- **Вся страница сразу** (Whole page). The model composes and draws all panels in one request.
+- **По одной панели** (One panel at a time). Each shot gets its own request. Regenerate one panel and keep the others.
+
+**Default page** provides the starting settings for new drafts and automatic generation: mode, sending to chat, panel count, layout, style, character lock, panel plan, dialogue, insets, SFX, and additional prompts.
+
+Changes within a chat override only the fields you edit. For example, you can change the layout for the current scene while leaving the other fields linked to the defaults.
+
+Draft sets support recurring scenarios such as action, quiet dialogue, vertical webtoons, or detailed anime drafts. They do not store the current scene and can be used across chats.
+
+### Aspect ratio, page layout, and resolution
+
+Use **Пропорции** (Aspect ratio) for an illustration and **Макет страницы** (Page layout) for a comic. You can change the panel count separately. **Разрешение** applies to one illustration, a whole page or each panel depending on the mode. Changes stay in the draft. Save a preset to reuse them. The **↶** arrow restores one value from the preset or defaults and keeps other edits.
+
+- OpenAI-compatible Images with **Из Кузницы** supports standard dimensions, 1K, 2K, 4K and **Своё…**. For example, 3:4 at 2K requests 1536×2048. The chain button links width and height in custom mode. The server must accept the requested dimensions.
+- Gemini / Nano Banana can request up to 8K on supported models such as Nano Banana 3. Grok offers 1K and 2K. GPT Image 2/2.5 enforces pixel limits.
+- If the preset is incompatible, choose another resolution or connection. **По умолчанию** uses standard dimensions for the selected ratio or the connection default.
+
+<a name="formats"></a>
+
+## 🎨 Prompt format and tag converter
+
+Choose a default format and converter under **Подключения → Изображения** and save the image profile. Override either in the Forge for a single draft.
+
+- **Текст** uses prose and dialogue.
+- **Danbooru** sends only tags in the prompt. Dialogue, sound effects, negative prompts and prose instructions stay in the editor. Reference images can still be attached. Use panel generation for precise separation. Single-page generation combines all panel tags.
+- **Гибридный** combines tags with prose and dialogue. Existing Danbooru drafts and presets open in this mode.
+
+Click **Собрать теги** or generate an image. If tags are missing, the Forge makes one separate text-model request for all panels. Edit the tag groups for style, appearance, clothing, action, environment and composition. Subsequent generations reuse the saved tags. After edits, choose **Обновить теги** to rebuild or **Оставить мои** to keep them.
+
+Edit the instructions under **Настройки черновика → Преобразование в теги**, click **Сохранить как…** and select the new preset. The Forge appends the JSON schema. The macros `{{scene}}`, `{{character_lock}}`, `{{panel_notes}}`, `{{framing}}` and `{{style_tags}}` supply draft fields. Built-in presets also pass descriptions of enabled references via `{{references}}` and equipped items via `{{wardrobe}}` when wardrobe descriptions are enabled. Remove a macro to omit that input. The conversion request excludes photos and chat history.
+
+Both editors share **Пресеты → Стили → Теги NAI** (Presets → Styles → NAI tags). **Из пресета** marks tags from an illustration preset. To edit them independently, select the style, enter a name, and click **Сохранить как отдельный стиль** (Save as a separate style). For custom tags, use **Сохранить как новый** (Save as new). Use **Обновить** to update your own library style. Existing drafts keep their copy of the tags.
+
+<a name="library"></a>
+
+## 📚 Preset library
+
+Open **Пресеты** (Presets) in the Forge toolbar. The library starts in the current editor mode.
+
+- **Пресеты генерации** (Generation presets). Switch between **Иллюстрации** (Illustrations) and **Комиксы** (Comics) to browse both collections. To apply a preset, open the matching editor mode.
+- **Стили** (Styles). Choose **Текстовые** for written style descriptions or **Теги NAI** for tag sets. If your prompt uses tags, the Forge asks for confirmation before switching to a text prompt.
+- **Макеты** (Layouts). Inspect panel ratios and page descriptions. You can apply layouts in comic mode.
+
+In either editor, open **Настроить → Каталог стилей и макетов** (Configure → Style and layout catalog) to find or save styles and layouts without leaving your draft. For example, you can save a comic layout while working on an illustration. The current frame keeps its aspect ratio.
+
+Use **⋯** next to the preset name or on its library card to duplicate any preset. You can also rename your own presets or delete them after confirmation. Deleting only the preset keeps scenes intact and switches linked drafts to **Текущие настройки** (Current settings). Styles and layouts stay in the library.
+
+Choose 2, 4, or 6 columns on desktop. Phones show one column and retain your desktop preference.
+
+If the chat changes while the preset library is open, reopen the library to apply a preset in the current chat.
+
+### Portable comic presets
+
+Export creates a versioned `*.bbcf-preset.json` file containing:
+
+- generation mode, sending behavior, and panel count;
+- the selected style's full prompt;
+- the full layout, including pacing and aspect ratios;
+- the AI drafting prompt;
+- additional instructions and a negative prompt;
+- optional recommendations for API type, model, size, and quality.
+
+Portable files exclude API keys, endpoints, connection profiles, the current scene, characters, panels, dialogue, insets, SFX, references, and wardrobe items. Before import, Comic Forge previews the contents and offers to add the preset to the library or add and apply it immediately.
+
+Under **Пресеты генерации → Комиксы**, use search or filter by **Мои** (Mine) and **Импортированные** (Imported). To export a built-in preset, first make a copy with **⋯ → Дублировать** (Duplicate).
+
+After applying a draft preset, the selected style and layout names are refreshed in the editor and settings summary. The deletion dialog lists the linked saved style and layout and where they are used. Delete only the preset to retain these library items, or explicitly delete it together with them. Combined deletion switches affected settings, other presets and saved drafts to the default style and layout while preserving scenes, dialogue and references. Cancel changes nothing. Direct deletion of a style or layout shows every affected reference before confirmation.
+
+<a name="connections"></a>
+
 ## 🔌 Connections
 
 ### Image generation
 
-Supported connection types:
+Choose **Текст** (text), **Danbooru** (tags), or **Гибридный** (hybrid) to control the prompt content. Image input and size support depend on the model and server.
 
-- Gemini / Nano Banana-compatible endpoints;
-- OpenAI-compatible Chat Completions with image output;
-- OpenAI Images through `images/generations` and `images/edits`;
-- Naistera.
+| Connection | Reference input | Size controls |
+|---|---|---|
+| Gemini / Nano Banana | Images alongside text | Aspect ratio and resolution in `imageConfig`, up to 8K on supported models |
+| OpenAI Chat Completions | `image_url` message parts. Requires image output | Aspect ratio and size in the prompt text |
+| OpenAI Images | `images/edits` with images or `images/generations` without them | Depends on API mode. Compatible endpoints can receive exact dimensions, `auto`, or no `size` field |
+| Naistera | Labeled `reference_images` | `aspect_ratio` with the model and preset selected in the profile |
 
 Save multiple profiles to switch between providers, endpoints, keys, models, and related settings. Connecting loads model suggestions from the provider when available; built-in names serve as fallback suggestions, and you can always enter a model manually. Naistera uses a built-in list. A model listing does not guarantee image-generation support.
 
@@ -225,64 +262,7 @@ Both tabs use the same actions:
 
 Update and delete are disabled when no saved profile is selected. Cancelling the name or deletion dialog leaves the saved profiles unchanged.
 
-## 📝 Pages, drafts, and automation
-
-**Default page** provides the starting settings for new drafts and automatic generation: mode, sending to chat, panel count, layout, style, character lock, panel plan, dialogue, insets, SFX, and additional prompts.
-
-Changes within a chat override only the fields you edit. For example, you can change the layout for the current scene while leaving the other fields linked to the defaults.
-
-Draft sets support recurring scenarios such as action, quiet dialogue, vertical webtoons, or detailed anime drafts. They do not store the current scene and can be used across chats.
-
-**Automatically after a bot reply** runs the full sequence only after a normal character reply preceded by a user message. First messages, system entries, and the extension's own comics do not retrigger automation.
-
-Automatic generation prepares the page separately and replaces the manual draft only when the entire page succeeds. Errors and cancellation preserve your work. For a partial result, check the preview and retry the failed panels. If you edit your draft while images are being generated, the finished page stays in the preview for manual posting.
-
-## 📚 Preset library
-
-Open **Пресеты** (Presets) in the Forge toolbar. The library starts in the current editor mode.
-
-- **Пресеты генерации** (Generation presets). Switch between **Иллюстрации** (Illustrations) and **Комиксы** (Comics) to browse both collections. To apply a preset, open the matching editor mode.
-- **Стили** (Styles). Choose **Текстовые** for written style descriptions or **Теги NAI** for tag sets. If your prompt uses tags, the Forge asks for confirmation before switching to a text prompt.
-- **Макеты** (Layouts). Inspect panel ratios and page descriptions. You can apply layouts in comic mode.
-
-In either editor, open **Настроить → Каталог стилей и макетов** (Configure → Style and layout catalog) to find or save styles and layouts without leaving your draft. For example, you can save a comic layout while working on an illustration. The current frame keeps its aspect ratio.
-
-Use **⋯** next to the preset name or on its library card to duplicate any preset. You can also rename your own presets or delete them after confirmation. Deleting only the preset keeps scenes intact and switches linked drafts to **Текущие настройки** (Current settings). Styles and layouts stay in the library.
-
-Choose 2, 4, or 6 columns on desktop. Phones show one column and retain your desktop preference.
-
-If the chat changes while the preset library is open, reopen the library to apply a preset in the current chat.
-
-### Portable comic presets
-
-Export creates a versioned `*.bbcf-preset.json` file containing:
-
-- generation mode, sending behavior, and panel count;
-- the selected style's full prompt;
-- the full layout, including pacing and aspect ratios;
-- the AI drafting prompt;
-- additional instructions and a negative prompt;
-- optional recommendations for API type, model, size, and quality.
-
-Portable files exclude API keys, endpoints, connection profiles, the current scene, characters, panels, dialogue, insets, SFX, references, and wardrobe items. Before import, Comic Forge previews the contents and offers to add the preset to the library or add and apply it immediately.
-
-Under **Пресеты генерации → Комиксы**, use search or filter by **Мои** (Mine) and **Импортированные** (Imported). To export a built-in preset, first make a copy with **⋯ → Дублировать** (Duplicate).
-
-After applying a draft preset, the selected style and layout names are refreshed in the editor and settings summary. The deletion dialog lists the linked saved style and layout and where they are used. Delete only the preset to retain these library items, or explicitly delete it together with them. Combined deletion switches affected settings, other presets and saved drafts to the default style and layout while preserving scenes, dialogue and references. Cancel changes nothing. Direct deletion of a style or layout shows every affected reference before confirmation.
-
-## 🧠 Image prompt assembly
-
-**Image prompt** shows the base page text. At submission, the provider adds role instructions for loaded references and its format-specific parameters. Images are attached separately and do not appear in this block as base64; console diagnostics show the submitted reference composition.
-
-In per-panel mode, copy one panel's prompt or all prompts. Whole-page mode provides a single page prompt.
-
-**Chat message context** is used only by AI drafting by default. Enable **Add message context to the image prompt** to include it directly in image generation.
-
-Dialogue and SFX retain the language supplied by the draft. Chibi inserts are not limited to comedy; their descriptions define expressions, treatment and placement. Wrapper instructions do not impose borders, identical lighting or an unchanged mood across panels. Selected style, layout, negative prompt and reference settings still contribute to the request.
-
-In single-page requests, each panel block contains its own dialogue, inserts and SFX. Consecutive lines from one speaker are grouped without changing their order or text. The default draft prompt coordinates speaker and balloon placement; saved user prompts are not automatically rewritten.
-
-In economical mode, shared page information, character lock, references, wardrobe, and context are included once instead of being repeated for every panel.
+<a name="wardrobe"></a>
 
 ## 🖼️ References and wardrobe
 
@@ -299,6 +279,8 @@ The editor uploads the new photo to SillyTavern for preview. **Сохранит�
 Comic Forge does not independently truncate the active reference list. It sends all successfully loaded, enabled images; the model and provider determine the actual limit.
 
 Files are stored in SillyTavern under `/user/images/bbcf_refs`. **Restore** can recover wardrobe images into the library when the files still exist but their library entries have been lost.
+
+<a name="preview"></a>
 
 ## 🔎 Preview, export, and history
 
@@ -325,6 +307,8 @@ Click **Отменить генерацию** (Cancel generation) to stop the cu
 
 **Tab** and **Shift+Tab** move focus within the open dialog. **Escape** closes the topmost dialog. Closing or minimizing the forge returns focus to the launcher.
 
+<a name="restore"></a>
+
 ### Connecting an older profile
 
 Open the intended chat and expand **Восстановить данные из старой версии** in Comic Forge settings. This section appears only when older records are available. Choose an entry and click **Проверить перед восстановлением**. Older versions could shorten different chat names to the same identifier, so confirm only if you recognize the entry.
@@ -332,6 +316,34 @@ Open the intended chat and expand **Восстановить данные из �
 Linking copies only missing sections and leaves the originals intact. Link before creating a new draft if possible. Older history entries can be viewed or sent again. Clearing the current chat's history leaves them intact. The shared 24-entry limit still applies.
 
 For versions predating profiles, Comic Forge keeps a backup of the old draft and character description under **Без привязки**. Linking the backup to a chat requires manual confirmation.
+
+<a name="automation"></a>
+
+## ⚡ Automation
+
+**Automatically after a bot reply** runs the full sequence only after a normal character reply preceded by a user message. First messages, system entries, and the extension's own comics do not retrigger automation.
+
+Automatic generation prepares the page separately and replaces the manual draft only when the entire page succeeds. Errors and cancellation preserve your work. For a partial result, check the preview and retry the failed panels. If you edit your draft while images are being generated, the finished page stays in the preview for manual posting.
+
+<a name="faq"></a>
+
+## ❓ FAQ
+
+**Do I need a separate draft connection?** You can use the current SillyTavern model. With a manually written scene and a text prompt, you can go straight to image generation.
+
+**How many requests does a page take?** One image request for a whole page, or three for three separate panels. AI drafting, tag conversion, and retries add requests.
+
+**Why did the server reject my size?** Start with **По умолчанию** (Default) and check the API mode under [Connections](#connections). For compatible OpenAI Images servers, try `auto` or omit the size if the server requires it.
+
+**How does hybrid differ from Danbooru?** Hybrid includes prose and dialogue alongside tags. Danbooru sends only tags in the prompt. See [prompt formats](#formats).
+
+**Why are my tags out of date?** The source changed after conversion. Click **Обновить теги** to rebuild or **Оставить мои** to keep your edits.
+
+**How do I share a comic preset?** In the [library](#library), open **⋯ → Экспортировать** on your preset card. The recipient can load the file with **Импорт**.
+
+**What if the image failed to save in chat?** Click **Повторить сохранение** in the same preview. You can retry without generating another image.
+
+**Where is my old draft?** Open the original chat and [review older profiles](#restore) before restoring one.
 
 ## 🔒 Storage and privacy
 
@@ -352,7 +364,74 @@ For versions predating profiles, Comic Forge keeps a backup of the old draft and
 - Clipboard paste depends on browser support and page permissions.
 - Most image APIs do not report a real completion percentage; the progress indicator shows the current stage and elapsed time.
 
-## 🛠️ Console API
+## 🛠️ Technical details
+
+<details>
+<summary>🧭 Workflow</summary>
+
+```mermaid
+flowchart LR
+    subgraph INPUT["1 · Context"]
+        CHAT["Chat"]
+        CARD["Character card and persona"]
+        REFS["References and wardrobe"]
+    end
+    subgraph FORGE["2 · Workshop"]
+        DRAFT["AI draft"]
+        EDITOR["Comic · Illustration"]
+        PRESETS["Styles · layouts · presets"]
+        PROMPT["Image prompt assembly"]
+    end
+    subgraph GENERATION["3 · Generation"]
+        PROVIDER["API connection"]
+        ART["Single illustration"]
+        PANELS["Individual panels"]
+        PAGE["Whole page in one request"]
+    end
+    subgraph RESULT["4 · Result"]
+        PREVIEW["Preview and regeneration"]
+        CHAT_OUT["Send to chat"]
+        PNG["Save PNG"]
+        HISTORY["History"]
+    end
+    CHAT --> DRAFT
+    CARD --> DRAFT
+    DRAFT --> EDITOR
+    PRESETS --> EDITOR
+    EDITOR --> PROMPT
+    REFS --> PROMPT
+    PROMPT --> PROVIDER
+    PROVIDER --> ART
+    ART --> PREVIEW
+    PROVIDER --> PANELS
+    PROVIDER --> PAGE
+    PANELS --> PREVIEW
+    PAGE --> PREVIEW
+    PREVIEW --> CHAT_OUT
+    PREVIEW --> PNG
+    CHAT_OUT --> HISTORY
+    PNG --> HISTORY
+```
+
+Drafting and image generation are separate steps. You can stop after drafting, edit any field, and then send the assembled prompt to your chosen provider.
+
+</details>
+
+### 🧠 Image prompt assembly
+
+**Image prompt** shows the base page text. At submission, the provider adds role instructions for loaded references and its format-specific parameters. Images are attached separately and do not appear in this block as base64; console diagnostics show the submitted reference composition.
+
+In per-panel mode, copy one panel's prompt or all prompts. Whole-page mode provides a single page prompt.
+
+**Chat message context** is used only by AI drafting by default. Enable **Add message context to the image prompt** to include it directly in image generation.
+
+Dialogue and SFX retain the language supplied by the draft. Chibi inserts are not limited to comedy; their descriptions define expressions, treatment and placement. Wrapper instructions do not impose borders, identical lighting or an unchanged mood across panels. Selected style, layout, negative prompt and reference settings still contribute to the request.
+
+In single-page requests, each panel block contains its own dialogue, inserts and SFX. Consecutive lines from one speaker are grouped without changing their order or text. The default draft prompt coordinates speaker and balloon placement; saved user prompts are not automatically rewritten.
+
+In economical mode, shared page information, character lock, references, wardrobe, and context are included once instead of being repeated for every panel.
+
+### Console API
 
 ```js
 BBComicForge.open()

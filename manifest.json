@@ -8,7 +8,7 @@
     "css": "style.css",
     "author": "BruniikBron",
     "version": "2.1.0",
-    "description": "Standalone comic page generator with per-panel image generation, custom API settings, layouts, bubbles, and panel regeneration.",
-    "homePage": "",
+    "description": "Create comics and illustrations from SillyTavern chats with AI-assisted drafts, reusable presets, visual references, a character wardrobe, and per-panel regeneration.",
+    "homePage": "https://github.com/maxkara14/BB-Comic-Forge",
     "auto_update": false
 }
